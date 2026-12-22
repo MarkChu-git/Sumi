@@ -72,9 +72,11 @@ for (const file of readdirSync(join(icons, 'icons'))) {
 }
 writeFileSync(join(out, 'icons.json'), JSON.stringify({ names, nodes }));
 
-// What a site may load beside the widgets in its pages.
-const host = await Bun.build({ entrypoints: [join(root, 'src/client/widgets-anywhere.ts')], target: 'browser', format: 'iife', minify: true });
-if (!host.success) throw new AggregateError(host.logs, 'widgets.js');
-await Bun.write(join(root, 'dist/widgets.js'), host.outputs[0]!);
+// What a site may load beside the widgets and the readings in its pages.
+for (const name of ['widgets', 'speech']) {
+  const host = await Bun.build({ entrypoints: [join(root, `src/client/${name}-anywhere.ts`)], target: 'browser', format: 'iife', minify: true });
+  if (!host.success) throw new AggregateError(host.logs, `${name}.js`);
+  await Bun.write(join(root, `dist/${name}.js`), host.outputs[0]!);
+}
 
 console.log(readdirSync(out).map((file) => `${file} ${Math.round(Bun.file(join(out, file)).size / 1024)} KB`).join('\n'));
