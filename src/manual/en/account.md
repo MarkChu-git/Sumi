@@ -2,7 +2,9 @@
 
 ## Face and name
 
-Press your face for five others, and the arrow in the middle for five more. An author of the same name who has a picture under **Authors** lends you that picture instead.
+Press your face for five others, and the arrow in the middle for five more. The picture button takes one of your own, and you can also drop it on your face.
+
+You have one face everywhere: at sign-in, beside comments, on your caret, and as the author of posts. An author who has no account here gets one the same way under **Authors**.
 
 Choose the language at the top right of the sign-in page, or later under **Settings → Appearance**.
 

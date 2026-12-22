@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { placeOf, readDoc } from '../src/client/docs.ts';
 import { zh } from '../src/shared/words/zh.ts';
 
-const FOLDER = join(import.meta.dir, '../docs');
+const FOLDER = join(import.meta.dir, '../src/manual');
 const pages = (tongue: string) => readdirSync(join(FOLDER, tongue)).sort();
 const source = (tongue: string, page: string) => readFileSync(join(FOLDER, tongue, page), 'utf8');
 

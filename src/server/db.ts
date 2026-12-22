@@ -171,8 +171,8 @@ CREATE TABLE IF NOT EXISTS people (
   email TEXT NOT NULL UNIQUE,
   password TEXT,
   created_at TEXT NOT NULL,
-  /* The number their face is drawn from: shared/face.ts. */
-  face INTEGER,
+  /* What they look like: shared/face/address.ts. Empty is for People to settle. */
+  avatar TEXT,
   /* As for agents. */
   may TEXT NOT NULL DEFAULT 'publish',
   without TEXT,
@@ -262,7 +262,7 @@ const SINCE: Record<string, Record<string, string>> = {
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
   links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
-  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', face: 'INTEGER' },
+  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT' },
   agents: { spaces: 'TEXT', without: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
   // What the change took the place of, and what its writer sent where it came to something else.
@@ -284,7 +284,5 @@ export function prepare<Of extends Database>(db: Of): Of {
   }
   // Whatever was out before addresses were kept.
   db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
-  // Whoever was here before there were faces.
-  db.exec('UPDATE people SET face = abs(random()) % 4294967296 WHERE face IS NULL');
   return db;
 }

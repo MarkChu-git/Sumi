@@ -175,8 +175,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-none { padding: 6px 8px; color: var(--ink-3); }
 .side-group { margin-bottom: 4px; }
 .side-more { margin-top: 14px; }
-.side-new { color: var(--ink-3); }
-:is(.side-space, .side-note) { position: relative; }
+.side-new, .side-others { color: var(--ink-3); }
+:is(.side-space, .side-note, .side-list) { position: relative; }
 :is(.side-space, .side-note) > .button { position: absolute; top: 2px; right: 2px; color: var(--ink-3); }
 .side-note > .button { top: 1px; opacity: 0; }
 .side-note:is(:hover, :focus-within) > .button { opacity: 1; }
@@ -203,8 +203,10 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-group ul::before { content: ''; position: absolute; top: 2px; bottom: 2px; left: 0; width: 1px; background: var(--line-2); opacity: 0.7; }
 .side-group ul .side-row { height: 30px; }
 .side-group ul ul { margin: 0 0 2px 15.5px; padding-left: 4px; }
-.side-group ul:has(> li > .side-note) { padding-left: 4px; }
-.side-group ul.side-rest { margin-top: 0; padding-left: 30px; }
+.side-group ul:has(> li > :is(.side-note, .side-list)) { padding-left: 4px; }
+.side-group ul.side-rest { margin-top: 0; }
+/* Where the arrow stands, or would: the names are in one line with those of notes. */
+:is(.side-list > .side-row, .side-others) { padding-left: 34px; }
 .path { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--ink-3); }
 .path a { overflow: hidden; max-width: 200px; padding: 3px 6px; border-radius: 6px; text-overflow: ellipsis; white-space: nowrap; }
 .path a:has(> .icon) { display: flex; align-items: center; gap: 4px; padding-left: 2px; }
@@ -218,14 +220,15 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-demo button:hover { background: var(--hover); color: var(--ink); }
 .side-foot { flex: none; padding: 8px 10px 12px; }
 .side-me { height: 38px; padding-left: 5px; gap: 7px; color: var(--ink); }
-.face { display: inline-grid; flex: none; place-items: center; text-align: center; border-radius: 50%; background: var(--press); font-weight: 600; line-height: 1; color: var(--ink-2); object-fit: cover; }
+.face { flex: none; border-radius: 50%; background: var(--press); object-fit: cover; }
 /* A drawn one: face/draw.ts makes hard shapes, and a wash is softened here, by the same part of its size everywhere. */
 .face-drawn { display: block; overflow: hidden; background: none; clip-path: circle(50%); }
 .face-drawn svg { display: block; width: 100%; height: 100%; }
 .face-wash { overflow: visible; filter: blur(calc(var(--face, 24px) * 0.088)); }
 .face-own { flex: none; border-radius: 50%; touch-action: none; user-select: none; -webkit-touch-callout: none; transition: scale 160ms var(--ease); }
 .face-own:is(:active, [aria-expanded='true']) { scale: 0.88; }
-.face-own .face { animation: face-lands 360ms var(--spring); }
+.face-own[aria-busy] { opacity: 0.5; }
+.face-own .face { display: block; animation: face-lands 360ms var(--spring); }
 @keyframes face-lands { from { opacity: 0.3; scale: 0.6; } }
 /* No size of its own: it stands on the middle of the face it came from, and they go out from there. */
 .face-fan { position: fixed; z-index: 90; inset: auto; width: 0; height: 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; pointer-events: none; }
@@ -240,14 +243,18 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .face-fan button:hover { scale: 1.1; }
 .face-fan button:active { scale: 0.92; }
 .face-fan button[data-folded], .face-fan:not([data-out]) button { transform: none; scale: 0.4; opacity: 0; transition: transform 180ms ease-in, scale 180ms ease-in, opacity 140ms; }
-.face-fan [data-at='more'] { display: grid; place-items: center; background: var(--raise); box-shadow: var(--shadow); color: var(--ink); }
+.face-fan :is([data-at='more'], [data-at='file']) { display: grid; place-items: center; background: var(--raise); box-shadow: var(--shadow); color: var(--ink); }
 .face-fan [data-at='more'] .icon { rotate: calc(var(--turn) * 360deg); transition: rotate 460ms var(--ease); }
 
 .row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-hint { flex: 0 1 auto; max-width: 55%; overflow: hidden; font-size: 12px; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 
 .dot { flex: none; fill: none; stroke: var(--ink-3); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.dot[data-state='draft'], .dot[data-state='archived'] { stroke-dasharray: 2.1 2.02; }
+.dot[data-state='idea'] { stroke-dasharray: 2.1 2.02; }
+.dot[data-state='ready'] { stroke: var(--ink-2); }
+/* A ring as wide as its radius is a disc, and a part of it a slice. */
+.dot .dot-pie { stroke: var(--ink-3); stroke-width: 3; stroke-linecap: butt; rotate: -90deg; transform-origin: center; }
+.dot[data-state='ready'] .dot-pie { stroke: var(--ink-2); }
 .dot[data-state='archived'] { opacity: 0.6; }
 /* Most posts are out and settled; only what is on its way or waiting has colour. */
 .dot[data-state='live'] { opacity: 0.75; }
@@ -283,8 +290,10 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .head-now[data-shown] { opacity: 1; translate: 0; }
 .around { display: flex; align-items: center; gap: 12px; color: var(--ink-3); white-space: nowrap; }
 .around-agent { display: flex; align-items: center; gap: 6px; }
-.around-people { display: flex; align-items: center; gap: 7px; }
-.around-one { --one: oklch(0.62 0.15 var(--hue)); display: flex; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--page), 0 0 0 3px var(--one); animation: appear 160ms; }
+.around-people { display: flex; align-items: center; }
+.around-one:not(:first-child) { margin-inline-start: -4px; }
+.around-people > span:not(.around-one) { margin-inline-start: 7px; }
+.around-one { --one: oklch(0.62 0.15 var(--hue)); display: flex; border-radius: 50%; background: var(--page); box-shadow: 0 0 0 1.5px var(--page), 0 0 0 3px var(--one); animation: appear 160ms; }
 
 .tabs { display: flex; gap: 2px; }
 .tabs button { height: 28px; padding: 0 10px; border-radius: 7px; color: var(--ink-2); white-space: nowrap; }
@@ -364,7 +373,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .hang:not([data-placed]), .ed-floating:not([data-placed]) { opacity: 0; }
 @keyframes appear { from { opacity: 0; } }
 
-.menu { min-width: 180px; max-height: min(440px, var(--room, 100vh)); padding: 4px; overflow-y: auto; overscroll-behavior: none; }
+.menu { min-width: 180px; max-width: min(460px, calc(100vw - 16px)); max-height: min(440px, var(--room, 100vh)); padding: 4px; overflow-y: auto; overscroll-behavior: none; }
 .row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 4px 10px; border-radius: 7px; cursor: pointer; }
 .row > .icon, .row .mark { color: var(--ink-2); }
 .row:is([aria-selected='true'], :focus-visible, :focus) { background: var(--hover); outline: 0; }
@@ -409,7 +418,9 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dialog-sure .dialog-in { gap: 6px; padding: 20px; }
 .dialog-sure h2 { font-size: 15px; font-weight: 600; text-wrap: balance; }
 .dialog-sure p { color: var(--ink-2); }
-.dialog-sure .dialog-in > div:not(.invite) { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.dialog-sure form { display: grid; gap: 10px; }
+.dialog-sure form input { width: 100%; height: 34px; padding: 0 10px; border-radius: 8px; background: var(--hover); }
+.dialog-sure :is(.dialog-in, form) > div:not(.invite) { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .dialog-password { display: grid; gap: 8px; margin-top: 8px; }
 .dialog-password [role='alert'] { color: var(--danger); }
 .dialog-password > div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
@@ -526,10 +537,34 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-mark { display: flex; flex: none; color: var(--ink-3); }
 .entry-date { color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .entry-opening { overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
-.entry-tags { display: flex; gap: 6px; min-width: 0; overflow: hidden; }
+.entry-foot { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.entry-foot:empty { display: none; }
+/* When there is too much of everything the tags go first, each as a whole: one that does not fit goes to a line that is not seen. */
+.entry-tags { display: flex; flex: 0 99999 auto; flex-wrap: wrap; gap: 6px; min-width: 0; height: 22px; margin-left: -6px; overflow: hidden; }
+.entry-tags::before { content: ''; height: 22px; }
 .entry-tags a { position: relative; z-index: 1; flex: none; height: 22px; padding: 0 8px; border-radius: 6px; background: var(--hover); font-size: 12px; line-height: 22px; color: var(--ink-2); }
 .entry-tags a:hover { color: var(--ink); background: var(--hover); }
-.entry-state { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: 4px; font-size: 12px; font-weight: 450; color: var(--ink-2); }
+.entry-state, .entry-need { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 22px; font-size: 12px; font-weight: 450; color: var(--ink-2); white-space: nowrap; }
+.entry-need { flex: 0 1 auto; min-width: 0; }
+.entry-state + .entry-need { margin-left: -4px; }
+button.entry-need { position: relative; z-index: 1; margin-inline: -6px; padding-inline: 6px; border-radius: 6px; }
+.entry-state + button.entry-need { margin-left: -10px; }
+button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
+.entry-words { overflow: hidden; text-overflow: ellipsis; }
+.entry-rest { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* Several who belong together, each in front of the one before. The edge between
+   two is cut out of the one behind, so it is clean on any ground. */
+.whose { --face: 18px; --over: 5px; --edge: 1.5px; display: inline-flex; flex: none; align-items: center; }
+.whose > :is(.mark, .face) { width: var(--face); height: var(--face); transition: translate 380ms var(--spring); }
+.whose > :not(:last-child) { margin-inline-end: calc(var(--over) * -1); mask: radial-gradient(circle at calc(var(--face) * 1.5 - var(--over)) 50%, #0000 calc(var(--face) / 2 + var(--edge)), #000 calc(var(--face) / 2 + var(--edge) + 0.5px)); }
+.whose > :hover { translate: 0 -3px; }
+.whose > :has(+ :hover), .whose > :hover + * { translate: 0 -1px; }
+.whose:has(> :nth-child(2)) > :is(.mark, .face:not(.face-drawn)) { border-radius: 50%; background: color-mix(in oklab, var(--ink) 13%, transparent); }
+.whose:has(> :nth-child(2)) > .mark i { width: calc(var(--face) * 0.62); height: calc(var(--face) * 0.62); }
+/* A letter stands in the middle of what is left of its circle. */
+.whose > .mark:not(:last-child) { padding-inline-end: calc(var(--over) - 1px); }
+.agent-bar .whose { --face: 24px; --over: 7px; --edge: 2px; }
+.agent-bar .whose > .mark-letter { font-size: 11px; }
 .entry-state[data-state='trouble'] { color: var(--danger); }
 .entry-cover { background: var(--hover); object-fit: cover; outline: 1px solid var(--line); outline-offset: -1px; }
 .entry-more { position: absolute; z-index: 1; opacity: 0; transition: opacity 40ms; }
@@ -548,7 +583,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-title { font-size: 17px; line-height: 28px; }
 :is(.entry-title > a, .entry-opening) { unicode-bidi: plaintext; text-align: match-parent; }
 .entry-opening { margin-top: 1px; font-size: 13.5px; line-height: 21px; }
-.entry-tags { grid-area: tags; }
+.entry-foot { grid-area: tags; }
 .entry-cover { grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
 .entry:hover .entry-cover { scale: 1.03; }
 .entry-more { top: 14px; right: -8px; }
@@ -602,8 +637,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .writers { display: grid; }
 .writer { display: flex; gap: 16px; padding: 18px 0; }
 .writer + .writer { border-top: 1px solid var(--line); }
-.writer-face { flex: none; align-self: flex-start; border-radius: 50%; }
-.writer-face:hover { opacity: 0.8; }
+.writer > :is(.face, .face-own) { align-self: flex-start; }
 .writer-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .writer-name { display: flex; align-items: center; gap: 8px; }
 .writer-first { flex: none; color: var(--ink-3); }
@@ -784,47 +818,63 @@ svg.logo { border-radius: 0; color: var(--ink); }
 
 /* The door: the stone on the left, what it asks on the right. When it opens, the
    stone goes to the logo's place and the page behind it shows. */
-.door { position: fixed; z-index: 70; inset: 0; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; overflow: hidden auto; background: var(--ground); }
+.door { position: fixed; z-index: 70; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; overflow: hidden auto; background: var(--ground); }
 .door-brand { position: absolute; top: 24px; left: 28px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
 .door-tongue { position: absolute; z-index: 1; top: 20px; right: 24px; font-size: 14px; }
 .door-tongue button[aria-pressed='true'] { background: none; }
 .door-tongue button:not([aria-pressed='true']) { color: var(--ink-3); }
-.door-you { display: flex; align-items: end; gap: 12px; }
+.door-you { display: flex; align-items: end; gap: 16px; }
 .door-you > label { flex: 1; min-width: 0; }
-.door-ask > .door-you { display: flex; order: 0; margin-top: 0; }
+.door-ask > .door-you { flex-wrap: nowrap; align-items: end; gap: 16px; order: 0; margin-top: 0; }
 .door-well { display: grid; place-items: center; }
 .stone { width: min(100%, 88dvh, 780px); aspect-ratio: 1; color: var(--ink); touch-action: pan-y; }
 .stone-flat { display: grid; place-items: center; }
-.door-ask { display: grid; justify-self: start; gap: 16px; width: min(336px, 100%); margin-left: clamp(0px, 3vw, 64px); animation: door-ask 500ms var(--ease) backwards; }
+.door-ask { display: grid; justify-self: start; gap: 22px; width: min(344px, 100%); margin-left: clamp(0px, 3vw, 64px); animation: door-ask 500ms var(--ease) backwards; }
 @keyframes door-ask { from { opacity: 0; translate: 0 8px; } }
-.door-ask header { display: grid; gap: 8px; margin-bottom: 10px; }
-.door-ask header .logo { margin-bottom: 6px; }
-.door-ask h1 { font-size: 28px; font-weight: 600; line-height: 38px; letter-spacing: -0.012em; overflow-wrap: anywhere; text-wrap: balance; }
-.door-ask p { color: var(--ink-2); font-size: 15px; line-height: 24px; }
-.door-ask label { display: grid; gap: 7px; color: var(--ink-2); font-size: 14px; }
-.door-ask label input { width: 100%; height: 46px; padding: 0 14px; border-radius: 11px; background: var(--page); box-shadow: 0 0 0 1px var(--line-2); color: var(--ink); font-size: 16px; transition: box-shadow var(--quick); }
-.door-ask label input:focus { box-shadow: 0 0 0 1.5px var(--ink-2); }
-.door-ask > div { display: grid; gap: 8px; margin-top: 10px; }
+.door-ask header { display: grid; gap: 10px; margin-bottom: 14px; }
+.door-ask header .logo { margin-bottom: 10px; }
+.door-ask h1 { font-family: 'Source Serif 4 Variable', 'Noto Serif SC Variable', 'Songti SC', serif; font-size: 34px; font-weight: 500; line-height: 46px; overflow-wrap: anywhere; text-wrap: balance; transition: opacity 300ms; }
+.door-ask h1:not([data-here]) { opacity: 0; }
+.door-ask p { color: var(--ink-3); font-size: 14px; line-height: 22px; }
+/* Written on a line, not into a box: the words then stand right under the title. */
+.door-ask label { display: grid; color: var(--ink-3); font-size: 13px; }
+.door-ask label input { width: 100%; height: 42px; padding: 0; border-radius: 0; background: linear-gradient(var(--ink), var(--ink)) 0 100% / 0 1.5px no-repeat, linear-gradient(var(--line-2), var(--line-2)) 0 100% / 100% 1px no-repeat; box-shadow: none; color: var(--ink); font-size: 17px; transition: background-size 420ms var(--ease); }
+.door-ask label input:focus { outline: none; background-size: 100% 1.5px, 100% 1px; }
+/* The browser paints what it filled in itself, and only lets a shadow over that. */
+.door-ask label input:autofill { box-shadow: inset 0 0 0 60px var(--ground), inset 0 -1px var(--line-2); -webkit-text-fill-color: var(--ink); }
+.door-ask > div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 12px; }
 .door-ask > header + div { margin-top: 0; }
-.door-ask .button { height: 46px; border-radius: 11px; font-size: 15px; }
-.door-ask .door-less, .door-ask .door-less:hover:not(:disabled) { justify-self: start; height: 32px; padding: 0; background: none; color: var(--ink-3); font-size: 14px; }
+.door-ask .button[type='submit'] { height: 42px; padding: 0 24px; border-radius: 21px; font-size: 14.5px; }
+.door-ask .door-less, .door-ask .door-less:hover:not(:disabled) { height: 32px; padding: 0; background: none; color: var(--ink-3); font-size: 14px; }
 .door-ask .door-less:hover:not(:disabled) { color: var(--ink); }
 .door-ask code { font: 13px var(--code); color: var(--ink); }
-/* What went wrong stands between what was typed and the button. */
 .door-ask > div { order: 2; }
-.door-ask > :is(.door-less, .door-less ~ p:not([role])) { order: 3; }
+.door-ask > .door-lost { order: 3; }
 .door-ask [role='alert'] { order: 1; color: var(--danger); font-size: 14px; }
+/* The maker's row, as on their other sites. */
+.maker { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 0 28px; padding: 16px 0 max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }
+.maker a { display: flex; align-items: center; gap: 12px; color: inherit; }
+.maker svg { flex: none; width: 40px; height: 40px; }
+.maker path { stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.maker .maker-dots { stroke-width: 0.56; stroke-linecap: round; vector-effect: none; opacity: 0.2; color: var(--ink); }
+.maker .maker-frame { opacity: 0.45; color: var(--ink); }
+.maker .maker-wave { fill: var(--ground); color: var(--ink); transition: fill 300ms; }
+.maker b { color: var(--ink); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; transition: text-decoration-color var(--quick); }
+@media (hover: hover) { .maker a:hover .maker-wave { fill: var(--ink); } .maker a:hover b { text-decoration-color: currentColor; } }
 .door[data-open] { background: transparent; pointer-events: none; transition: background-color 450ms 750ms; }
-.door[data-open] :is(.door-ask, .door-brand, .door-tongue) { opacity: 0; animation: none; transition: opacity 250ms; }
+.door[data-open] :is(.door-ask, .door-brand, .door-tongue, .maker) { opacity: 0; animation: none; transition: opacity 250ms; }
 .door[data-open] .stone { transition: transform 950ms 450ms cubic-bezier(0.55, 0, 0.12, 1), opacity 500ms 450ms; }
 @media (max-width: 860px) {
-  .door { grid-template-columns: 100%; align-content: start; padding: calc(52px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom)); }
+  .door { grid-template: auto 1fr auto / 100%; align-items: start; padding: calc(52px + env(safe-area-inset-top)) 24px 0; }
   .door-tongue { top: calc(12px + env(safe-area-inset-top)); right: 14px; }
   .door-brand { top: calc(18px + env(safe-area-inset-top)); left: 20px; }
+  .maker { margin: 16px 0 0; }
+  .maker p { display: none; }
   .stone { width: min(304px, 40dvh); }
   .door-ask { justify-self: center; width: 100%; max-width: 400px; margin: 0; }
-  .door-ask h1 { font-size: 25px; line-height: 34px; }
+  .door-ask h1 { font-size: 29px; line-height: 40px; }
 }
+@media (min-width: 861px) and (max-height: 600px) { .door-ask { padding-top: 60px; } }
 @media (prefers-reduced-motion: reduce) { .door-ask { animation: none; } }
 .login { display: grid; gap: 14px; justify-items: center; align-content: center; min-height: 100dvh; padding: 24px; color: var(--ink-2); text-align: center; }
 .login h1 { font-size: 20px; font-weight: 600; color: var(--ink); }
@@ -1516,6 +1566,9 @@ textarea.title::placeholder { opacity: 0.45; }
   .ed-link-image { width: 108px; }
   .tag-slug { visibility: hidden; }
   .entry-more { display: none; }
+  .entry-foot { gap: 10px; }
+  /* What waits is said, and where it stands is a mark. */
+  .entry-state:has(+ .entry-need > .entry-words) > span { display: none; }
   .dialog-history .dialog-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 34%; }
   .history-top { grid-template-columns: minmax(0, 1fr) auto; height: auto; padding: 8px 8px 8px 16px; row-gap: 0; }
   .history-top > .tabs { grid-row: 2; grid-column: 1 / -1; margin-left: -10px; }
@@ -1530,8 +1583,10 @@ textarea.title::placeholder { opacity: 0.45; }
   .set-sites .set-row:has(.line) { display: grid; gap: 2px; padding: 10px 0 6px; }
   .set-sites .line { width: 100%; }
   .set-sites .line input { margin: 0 -8px; width: calc(100% + 16px); text-align: start; }
-  .agent-bar { flex-wrap: wrap; width: calc(100% - 24px); }
-  .agent-bar p { flex: 1; white-space: normal; }
+  .agent-bar { flex-wrap: wrap; justify-content: flex-end; width: calc(100% - 24px); }
+  /* Beside the faces, and as wide as that leaves it: what there is to press goes below when it does not fit. */
+  .agent-bar p { flex: 1 1 auto; max-width: calc(100% - 84px); white-space: normal; }
+  .agent-bar p span { white-space: nowrap; }
 }
 
 @media (pointer: coarse) {

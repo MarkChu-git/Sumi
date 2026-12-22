@@ -71,6 +71,9 @@ interface Text {
   closed: boolean;
   /** What the disk has of it is in. */
   ready: boolean;
+  /** Words are being composed in it. What comes for it meanwhile waits here, that of the server's `online`. */
+  composing: boolean;
+  late: { online: boolean; run: () => void }[];
 }
 
 export type Here = Extract<FromServer, { type: 'here' }>;
@@ -421,7 +424,7 @@ export class Sync {
 
   private load(body: string): Text {
     const doc = new Y.Doc();
-    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, sent: 0, acked: 0, level: false, covers: new Map(), apart: 0, mended: false, unfit: false, near: false, closed: false, ready: false };
+    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, sent: 0, acked: 0, level: false, covers: new Map(), apart: 0, mended: false, unfit: false, near: false, closed: false, ready: false, composing: false, late: [] };
     this.texts.set(body, text);
     doc.on('update', (update: Uint8Array, origin: unknown) => {
       if ((origin === REMOTE && !text.mended) || text.closed) return;
@@ -429,7 +432,7 @@ export class Sync {
       this.owe(body, update);
       this.tell({ body, data: update });
       text.waiting.push(update);
-      if (!text.timer) text.timer = window.setTimeout(() => this.sendText(body, text), TEXT_AFTER_MS);
+      if (!text.timer) text.timer = window.setTimeout(() => { text.timer = 0; if (!text.composing) this.sendText(body, text); }, TEXT_AFTER_MS);
       if (text.waiting.length === 1) this.changed();
       this.turned(body);
     });
@@ -564,12 +567,13 @@ export class Sync {
     if (this.old) return;
     if ('body' in message) {
       const text = this.texts.get(message.body);
-      if (text) void text.loaded.then(() => {
+      const hear = () => {
         // First: what the other tab did unseen is not known to the server either.
-        text.near = true;
-        this.receive(message.body, text, message.data, null);
+        text!.near = true;
+        this.receive(message.body, text!, message.data, null);
         this.turned(message.body);
-      });
+      };
+      if (text) void text.loaded.then(() => { if (text.composing) text.late.push({ online: false, run: hear }); else hear(); });
     } else if (!this.greeted) {
       // With a line, the server tells of it soon enough.
       void this.recall().then(() => this.changed(...MODELS));
@@ -584,6 +588,7 @@ export class Sync {
       const text = this.texts.get(meta.body);
       const news = Object.entries(meta.open).some(([tab, number]) => tab !== this.tab && this.meta.get(meta.body)?.open[tab] !== number);
       // To know of a change and not have it would be to call it sent when it is not.
+      if (text?.composing && news) continue;
       if (text && news) await this.fill(meta.body, text).catch(() => undefined);
       else if (!text) this.learn(meta);
     }
@@ -617,13 +622,33 @@ export class Sync {
     this.changed(...MODELS);
   }
 
+  /**
+   * Letters are being composed into a word. A change from elsewhere put around
+   * them would make the keyboard lose that word, so until the end of it changes wait,
+   * as they would on a slow line. Nor are the bare letters sent to anybody.
+   * Gives what ends it.
+   */
+  compose(body: string): () => void {
+    const text = this.texts.get(body);
+    if (!text || text.composing) return () => undefined;
+    text.composing = true;
+    return () => {
+      if (!text.composing) return;
+      text.composing = false;
+      if (text.closed) return;
+      if (text.waiting.length) this.sendText(body, text);
+      for (const { run } of text.late.splice(0)) run();
+      this.letGo(body);
+    };
+  }
+
   private turned(body: string): void {
     for (const listener of this.turns) listener(body);
   }
 
   private letGo(body: string): void {
     const text = this.texts.get(body);
-    if (!text || text.held > 0 || text.waiting.length || text.acked < text.sent) return;
+    if (!text || text.held > 0 || text.composing || text.late.length || text.waiting.length || text.acked < text.sent) return;
     if (this.greeted && !text.level) return;
     if (this.behind.includes(body) && this.greeted) return;
     this.texts.delete(body);
@@ -682,6 +707,10 @@ export class Sync {
     if (frame.kind === BODY.keep) {
       this.kept.delete(frame.by);
       void this.disk.dropKeep(frame.by);
+      return;
+    }
+    if (text?.composing) {
+      text.late.push({ online: true, run: () => this.hearBody(frame) });
       return;
     }
     this.revisions[body] = Math.max(this.revisions[body] ?? 0, frame.rev);
@@ -820,7 +849,7 @@ export class Sync {
       const { socket } = this;
       const owed = !this.greeted || this.pinged || this.inFlight.size > 0 || [...this.texts].some(([body, text]) => !this.stuck.has(body) && (!text.level || text.acked < text.sent));
       if (!socket || !owed) return;
-      const moving = this.heardAt >= since || socket.bufferedAmount !== this.buffered;
+      const moving = this.heardAt >= since || [...this.texts.values()].some(({ late }) => late.length > 0) || socket.bufferedAmount !== this.buffered;
       this.buffered = socket.bufferedAmount;
       if (moving) this.expect();
       else this.drop();
@@ -840,6 +869,8 @@ export class Sync {
       text.level = false;
       text.sent = text.acked = 0;
       text.covers.clear();
+      // The next line begins with a comparison.
+      text.late = text.late.filter(({ online }) => !online);
     }
     if (this.status === 'starting') this.status = 'offline';
     this.changed();

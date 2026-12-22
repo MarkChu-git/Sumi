@@ -5,11 +5,13 @@
 import { createHmac } from 'node:crypto';
 
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
+import { authorLook } from '../shared/face/address.ts';
 import { addressOf, authorsOf, bodyId, hasNews, inLang, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import { former, lead } from './addresses.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Outlets } from './outlets.ts';
+import { looksIn } from './people.ts';
 import type { Sites } from './sites.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -171,6 +173,7 @@ export class Releases {
   compose(post: Post, release: string, now = new Date().toISOString(), texts: CheckedText[] = this.read(post)): Published {
     const written = texts.filter((text) => text.lang === post.lang || !isBlank(text));
     const tags = this.store.list('tag');
+    const looks = looksIn(this.store.db);
     const absolute = (address: string) => (address.startsWith('/') ? new URL(address, this.config.origin).href : address);
     return {
       release,
@@ -179,7 +182,7 @@ export class Releases {
       visibility: post.visibility,
       featured: post.featured,
       tags: post.tags.flatMap((tag) => tags.filter((known) => known.id === tag)).map((tag) => ({ slug: tag.slug, name: tag.name, names: perLanguage(tag, 'name') })),
-      authors: authorsOf(post, this.store.settings).map(({ name, url, avatar, bio }) => ({ name, url, avatar: absolute(avatar), bio })),
+      authors: authorsOf(post, this.store.settings).map((author) => ({ name: author.name, url: author.url, avatar: absolute(authorLook(author, looks)), bio: author.bio })),
       credits: post.credits,
       shareImage: post.shareImage,
       shareImageAlt: post.shareImageAlt,
@@ -223,7 +226,8 @@ export class Releases {
     const bodies = Object.fromEntries(Object.entries(revisions).filter(([body]) => body === id || body.startsWith(`${id}:`)));
     for (const { lang, rev } of texts) if (bodies[bodyId(post, lang)]) bodies[bodyId(post, lang)] = rev;
     this.store.set('post', id, {
-      status: 'published', ...(this.store.get('post', id)!.publishedAt ? {} : { publishedAt }), asked: null, live: { release, at: now, url, fields: outward(out), bodies },
+      // Should it ever be a draft again, it is one like any other.
+      status: 'published', stage: 'writing', deferred: '', ...(this.store.get('post', id)!.publishedAt ? {} : { publishedAt }), asked: null, live: { release, at: now, url, fields: outward(out), bodies },
     }, by);
     return { release, url };
   }

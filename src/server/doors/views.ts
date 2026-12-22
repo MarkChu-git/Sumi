@@ -6,11 +6,13 @@ import { Hono } from 'hono';
 
 import { MAIN } from '../../shared/model.ts';
 import type { House } from '../app.ts';
+import { borrow, WEAR, type Said } from '../borrow.ts';
 import { feedOf, mapOf } from '../feed.ts';
+import { shownBy } from '../pages.ts';
 import { FOLLOW, renderList, renderPost } from '../reader.ts';
 import type { Published } from '../release.ts';
 
-const READER_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src *; frame-src https: ${origin}/widget/; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`;
+const READER_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src *; frame-src https: ${origin}/widget/; style-src 'unsafe-inline' ${origin}/faces/; font-src ${origin}/assets/; base-uri 'none'; form-action 'none'`;
 /** A draft is shown in a frame, and says when it is there. */
 const DRAFT_POLICY = (origin: string) => `${READER_POLICY(origin)}; script-src ${origin}/widgets.js 'sha256-${createHash('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
 
@@ -18,17 +20,44 @@ const DRAFT_POLICY = (origin: string) => `${READER_POLICY(origin)}; script-src $
 const FEED = 'feed.xml';
 const MAP = 'sitemap.xml';
 
-export const views = ({ config, store, releases, drafts, guests, files, cards, shelf, pages, guard }: House) => {
+
+/** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
+const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
+
+export const views = ({ config, store, sites, releases, drafts, guests, files, cards, shelf, pages, guard }: House) => {
   const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, {
     status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers },
   });
   const xml = (body: string, type: string) => new Response(body, { headers: { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' } });
   const nothing = () => html('<!doctype html><title>404</title>404', 404);
+  const whole = (published: Published) => files.outside(cards.give(shelf.give(published, { draws: new Set() })));
   function show(published: Published, lang: string, isDraft = false): Response {
-    const post = files.outside(cards.give(shelf.give(published, { draws: new Set() })));
+    const post = whole(published);
     const text = post.texts[lang];
     if (!text) return nothing();
-    return html(renderPost(post, lang, text, config, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' } : {});
+    return html(renderPost(post, lang, text, config, store.settings, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' } : {});
+  }
+
+  const saidOf = (post: Published, lang: string): Said => {
+    const { title, html, seo: { description } } = post.texts[lang]!;
+    return { title, html, description, publishedAt: post.publishedAt, shareImage: post.shareImage, lang };
+  };
+  /** The draft on a page of the site it is for. Null when there is none to be had. */
+  async function lent(published: Published, lang: string, here: string): Promise<Response | null> {
+    const { space } = store.get('post', published.id)!;
+    const filed = sites.outlet(space) !== null;
+    // A site that is given files makes its page of the Markdown in them.
+    const said = (post: Published, code: string) => {
+      const out = saidOf(whole(post), code);
+      return filed ? { ...out, html: shownBy(files.outside(shelf.whole(post.texts[code]!))) } : out;
+    };
+    const now = said(published, lang);
+    const end = now.html.includes('data-widget=') ? `<script src="${config.origin}/widgets.js" defer></script>` : '';
+    for await (const { page, url, post, lang: code } of drafts.lent(published.id, lang)) {
+      const body = borrow(page, url, here, said(post, code), now, end);
+      if (body) return html(body, 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': LENT_POLICY(config.origin, new URL(url).origin), 'X-Robots-Tag': 'noindex' });
+    }
+    return null;
   }
 
   const read = (id: string, slug?: string, lang?: string): Response => {
@@ -53,9 +82,11 @@ export const views = ({ config, store, releases, drafts, guests, files, cards, s
     .get('/read/:slug?/:lang?', ({ req }) => read(MAIN, req.param('slug'), req.param('lang')))
     // A post by the key to it, as the reader will show it once it is out.
     .get('/draft/:key/:lang?', async ({ req }) => {
-      const lang = req.param('lang');
       const post = await drafts.read(req.param('key'));
-      return post ? show(post, lang && post.texts[lang] ? lang : post.lang, true) : nothing();
+      if (!post) return nothing();
+      const wanted = req.param('lang');
+      const lang = wanted && post.texts[wanted] ? wanted : post.lang;
+      return await lent(post, lang, config.origin + new URL(req.url).pathname) ?? show(post, lang, true);
     })
     // The app's own page, saying which note it is to whatever shows a link before it is opened.
     .get('/n/:key?', async ({ req }) => {
