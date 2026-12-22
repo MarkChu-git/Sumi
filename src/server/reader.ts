@@ -22,7 +22,7 @@ const STYLE = `
 :root[data-font=serif]{--writing:'Source Serif 4 Variable','Songti SC','Noto Serif SC Variable',serif}:root[data-font=kai]{--writing:'LXGW WenKai','Kaiti SC',KaiTi,serif}:root[data-font=mono]{--writing:var(--code),var(--sans)}
 :root[data-own]{--accent:light-dark(oklch(from var(--own) clamp(.38,l,.55) c h),oklch(from var(--own) clamp(.72,l,.84) min(c,.13) h));--on-accent:light-dark(#fff,#161615)}
 *,::before,::after{box-sizing:border-box}
-body{margin:0;background:var(--page);color:var(--ink);font:420 16px/1.75 var(--writing);overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;--ink-accent:var(--accent);--ink-on-accent:var(--on-accent);--ink-fill:var(--fill);--ink-line:var(--line);--ink-soft:var(--ink-3);--ink-space:1.6em}
+body{margin:0;background:var(--page);color:var(--ink);font:420 16px/1.75 var(--writing);overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;--ink-paper:var(--page);--ink-font:var(--sans);--ink-accent:var(--accent);--ink-on-accent:var(--on-accent);--ink-fill:var(--fill);--ink-line:var(--line);--ink-soft:var(--ink-3);--ink-space:1.6em}
 :root[data-font=mono] body{font-size:15px}
 main{max-width:816px;margin:0 auto;padding:44px 56px 120px}
 h1{margin:0;font-size:28px;font-weight:600;line-height:1.36;letter-spacing:-.012em;text-wrap:pretty}:root:not([data-font=sans]) :is(h1,h2){letter-spacing:0}

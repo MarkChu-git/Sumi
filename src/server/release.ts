@@ -6,10 +6,13 @@ import { createHmac } from 'node:crypto';
 
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
 import { addressOf, authorsOf, bodyId, hasNews, inLang, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import type { Audio } from '../shared/speech.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Outlets } from './outlets.ts';
 import type { Sites } from './sites.ts';
+import type { Speech } from './speech/index.ts';
+import { withAudio } from './speech/player.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
@@ -24,6 +27,8 @@ export interface PublishedText {
   markdown: string;
   words: number;
   url: string | null;
+  /** The text read out, when there is a reading of it as it stands. */
+  audio?: Audio;
 }
 
 export interface Published {
@@ -79,6 +84,7 @@ export class Releases {
     private config: Config,
     private sites: Sites,
     private outlets: Outlets,
+    private speech: Speech,
     private times = { every: 4_000, late: 12 * 60_000 },
   ) {}
 
@@ -123,7 +129,8 @@ export class Releases {
   }
 
   /** Asks elsewhere for what the post needs to be composed whole. */
-  ready = (post: Post): Promise<void> => this.shelf.ready(this.read(post).map(({ node }) => node));
+  ready = (post: Post, texts: CheckedText[] = this.read(post)): Promise<void> =>
+    Promise.all([this.shelf.ready(texts.map(({ node }) => node)), ...texts.map(({ lang, node }) => this.speech.gather(post, lang, node).catch((error: unknown) => console.error('speech', error)))]).then(() => undefined);
 
   private outgoing(id: string): Post | null {
     const post = this.store.get('post', id);
@@ -142,13 +149,14 @@ export class Releases {
     if (!post) return null;
     const texts = this.read(post, seen);
     if (texts.some(({ gone }) => gone)) return { behind: true };
-    await this.shelf.ready(texts.map(({ node }) => node));
+    await this.ready(post, texts);
     // While others were asked it may have been moved to where nothing goes out from.
     if (!this.outgoing(id)) return null;
     const issues = checkPost(post, texts, this.shelf.now.grammar).filter((issue) => issue.level === 'stop');
     if (issues.length) return { issues };
     const { release, url } = this.record(post, texts, by);
     this.begin(release, { post: id, space: post.space, kind: 'publish', by, url });
+    this.speech.followUp(post, by, () => { void this.sound(id); });
     return { release };
   }
 
@@ -191,7 +199,7 @@ export class Releases {
       titles: Object.fromEntries(langsOf(post).map((lang) => [lang, inLang(post, 'title', lang)]).filter(([lang, title]) => title || lang === post.lang)),
       texts: Object.fromEntries(written.map(({ lang, node, opening }) => {
         const main = lang === post.lang;
-        return [lang, {
+        return [lang, withAudio({
           title: (main ? post.title : post[`title:${lang}`]) ?? '',
           excerpt: (main ? post.excerpt : post[`excerpt:${lang}`]) ?? '',
           seo: said(post, lang, opening),
@@ -199,7 +207,7 @@ export class Releases {
           markdown: this.texts.toMarkdown(node),
           words: this.texts.words(node),
           url: this.url(post, lang),
-        } satisfies PublishedText];
+        } satisfies PublishedText as PublishedText, this.speech.audio(post, lang, node), lang, this.speech.choice.player === 'start')];
       })),
     };
   }
@@ -246,6 +254,47 @@ export class Releases {
       void this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event: 'blocks', posts }); });
     }
     return all.map(({ row }) => row.post);
+  }
+
+  /** A post as readers have it, whatever was written since. */
+  private asOut(post: Post): { post: Post; texts: Read[] } | null {
+    if (!post.live) return null;
+    const out = { ...post, ...post.live.fields } as Post;
+    const texts = this.read(out, { revisions: post.live.bodies });
+    return texts.some(({ gone }) => gone) ? null : { post: out, texts };
+  }
+
+  /** What readers have to hear, beside what there is: `same`, `other` or `none`. Null while the text here is not theirs. */
+  heard(post: Post, lang: string): 'none' | 'same' | 'other' | null {
+    const row = post.live && this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(post.id);
+    const text = row ? (JSON.parse(row.content) as Published).texts[lang] : null;
+    const body = bodyId(post, lang);
+    if (!text || (this.store.revisions()[body] ?? 0) !== (post.live!.bodies[body] ?? 0) || inLang(post, 'title', lang) !== text.title) return null;
+    const now = this.speech.audio(post, lang, this.texts.read(this.store.doc(body)));
+    return !now ? 'none' : now.url === text.audio?.url ? 'same' : 'other';
+  }
+
+  /** Gives readers of what is out the reading there is by now. The words stay as they went out. */
+  async sound(id: string): Promise<boolean> {
+    const before = this.outgoing(id);
+    const out = before && this.asOut(before);
+    if (!out) return false;
+    await this.ready(out.post, out.texts);
+    const row = this.store.db.query<{ space: string; content: string }, [string]>('SELECT space, content FROM published WHERE post = ?').get(id);
+    if (!row) return false;
+    const content = JSON.parse(row.content) as Published;
+    // Something else went out while this was put together, and it takes its own.
+    if (content.release !== before!.live!.release) return false;
+    const shown = this.speech.choice.player === 'start';
+    const next = { ...content, texts: Object.fromEntries(Object.entries(content.texts).map(([lang, text]) => {
+      const node = out.texts.find((one) => one.lang === lang)?.node;
+      return [lang, node ? withAudio(text, this.speech.audio(out.post, lang, node), lang, shown) : text];
+    })) };
+    if (JSON.stringify(next) === row.content) return false;
+    this.store.db.query('UPDATE published SET content = ? WHERE post = ?').run(JSON.stringify(next), id);
+    const trouble = await this.outlets.send(row.space, [id], `Read out: ${out.post.title || out.post.slug}`) ?? await this.call(row.space, { event: 'speech', posts: [{ id, slug: content.slug }] });
+    if (trouble) console.error('speech', trouble);
+    return true;
   }
 
   unpublish(id: string, by: string): { release: string } | null {

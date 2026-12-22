@@ -1,0 +1,383 @@
+// Texts read out. Each stretch is made by itself and kept under what it was
+// made of, so a change to a text costs only what was changed, and nothing is
+// paid for twice. The keys stay in here: nobody is ever told one.
+
+import { createHash } from 'node:crypto';
+
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+
+import { mixWords } from '../../shared/merge.ts';
+import { bodyId, inLang, langsOf, postOfBody, type Post } from '../../shared/model.ts';
+import {
+  goesOn, MAKERS, NEW_CHOICE, OWNERS, partsOf, priceOf, pronounced, readChoice, secondsOf, STYLE_LIMIT, VOICES, withChoice,
+  type Audio, type Choice, type Maker, type Reading, type SpeechSettings, type Spoken, type Trouble,
+} from '../../shared/speech.ts';
+import { beginningOf } from '../../shared/speech-begins.ts';
+import type { Config } from '../config.ts';
+import type { Database } from '../db.ts';
+import type { Files } from '../files.ts';
+import type { Store } from '../store.ts';
+import type { Texts } from '../text.ts';
+import { isReady, mayAsk, speak, SpeechTrouble, type Wish } from './makers.ts';
+import { join } from './sound.ts';
+
+/** What was said about one stretch, and the last it was made as. */
+interface Kept { source: string; own?: string; behind?: true; style?: string; skip?: true; last?: string }
+interface Plan { voices: Partial<Record<Maker, string>>; style: string; parts: Kept[]; /** Of stretches that are gone, in case they come back. */ gone: Kept[] }
+interface Take { key: string; name: string; seconds: number }
+interface Whole { name: string; seconds: number; parts: string }
+
+/** What can be said about one stretch. Its place alone does not say which it is while somebody writes. */
+export interface PartChange { at: number; source: string; own?: string | null; style?: string; skip?: boolean }
+
+const AT_ONCE = 3;
+const MOST_GONE = 60;
+const MOST_TRIES = 30;
+export const TRY_LIMIT = 500;
+export const OWN_LIMIT = 5000;
+
+const media = (name: string) => `/media/${name}`;
+const says = ({ own, style, skip }: Kept) => own !== undefined || Boolean(style) || Boolean(skip);
+
+export class Speech {
+  private going = new Map<string, Promise<unknown>>();
+  private waiting: (() => void)[] = [];
+  private busyNow = 0;
+  /** What went wrong with a text last, until it is tried again. */
+  private troubles = new Map<string, Trouble>();
+  /** Texts being made at a post's own wish once it went out. */
+  private following = 0;
+
+  constructor(private db: Database, private store: Store, private texts: Texts, private files: Files, private config: Config) {}
+
+  get busy(): boolean { return this.going.size > 0 || this.following > 0; }
+  /** The public demo spends nobody's money, and keeps nobody's key. */
+  get off(): boolean { return Boolean(this.config.demo); }
+
+  // --- What was chosen --------------------------------------------------------------
+
+  get choice(): Choice {
+    const row = this.db.query<{ choice: string }, []>('SELECT choice FROM speech').get();
+    return row ? withChoice(NEW_CHOICE, JSON.parse(row.choice) as Partial<Choice>) : NEW_CHOICE;
+  }
+
+  private key(maker: Maker): string { return this.db.query<{ key: string }, [string]>('SELECT key FROM speech_keys WHERE maker = ?').get(maker)?.key ?? ''; }
+
+  get ready(): boolean { const { choice } = this; return !this.off && isReady(choice, Boolean(this.key(choice.maker))); }
+
+  settings(owner: boolean): SpeechSettings {
+    const { choice, off } = this;
+    return {
+      off, owner, choice, ready: this.ready,
+      keys: Object.fromEntries(MAKERS.map((maker) => [maker, Boolean(this.key(maker))])) as Record<Maker, boolean>,
+      tries: this.db.query<{ id: number; text: string; voice: string; style: string; name: string; seconds: number }, [number]>('SELECT id, text, voice, style, name, seconds FROM speech_tries JOIN speech_takes ON take = key ORDER BY id DESC LIMIT ?').all(MOST_TRIES)
+        .map(({ name, ...one }) => ({ ...one, url: media(name) })),
+      spent: this.spent,
+    };
+  }
+
+  /** Null when all of it was taken, or what was not. */
+  async choose(input: Record<string, unknown>, owner: boolean): Promise<string | null> {
+    if (this.off) return 'demo';
+    if (!owner && OWNERS.some((field) => field in input)) return 'owner';
+    if (typeof input.address === 'string') input = { ...input, address: input.address.trim().replace(/\/+$/u, '') };
+    const read = readChoice(input);
+    if ('bad' in read) return read.bad;
+    const { choice } = this;
+    const { address } = read.set;
+    if (address && !await mayAsk(address, this.config.speech)) return 'inside';
+    const next = withChoice(choice, read.set);
+    this.db.transaction(() => {
+      this.db.query('DELETE FROM speech').run();
+      this.db.query('INSERT INTO speech (choice) VALUES (?)').run(JSON.stringify(next));
+      // The key to one place is not sent on to another.
+      if (address !== undefined && URL.parse(address)?.origin !== URL.parse(choice.address)?.origin) this.setKey('custom', '');
+    })();
+    this.troubles.clear();
+    return null;
+  }
+
+  setKey(maker: Maker, key: string): void {
+    this.db.query('DELETE FROM speech_keys WHERE maker = ?').run(maker);
+    if (key) this.db.query('INSERT INTO speech_keys (maker, key) VALUES (?, ?)').run(maker, key);
+    this.troubles.clear();
+  }
+
+  // --- What it costs --------------------------------------------------------------------
+
+  /** Since the month began, as the clock of the makers has it. */
+  private get spent(): { seconds: number; cost: number } {
+    const row = this.db.query<{ seconds: number | null; cost: number | null }, [string]>('SELECT SUM(seconds) AS seconds, SUM(cost) AS cost FROM speech_spent WHERE at >= ?').get(new Date().toISOString().slice(0, 7));
+    return { seconds: row?.seconds ?? 0, cost: row?.cost ?? 0 };
+  }
+
+  // --- One stretch -----------------------------------------------------------------------
+
+  private voiceOf({ maker, voices }: Choice, own?: string): string {
+    return own && (maker === 'custom' || VOICES[maker].some(({ id }) => id === own)) ? own : voices[maker];
+  }
+  private wish(choice: Choice, said: string, voice: string, style: string): Wish {
+    return { maker: choice.maker, model: choice.models[choice.maker], address: choice.maker === 'custom' ? choice.address : '', voice, style: style.trim(), said: pronounced(said, choice.says) };
+  }
+  private keyOf = (wish: Wish): string => createHash('sha256').update(JSON.stringify([wish.maker, wish.model, wish.address, wish.voice, wish.style, wish.said])).digest('hex').slice(0, 32);
+  private take = (key: string): Take | null => this.db.query<Take, [string]>('SELECT key, name, seconds FROM speech_takes WHERE key = ?').get(key);
+
+  /** No more than a few at once: makers turn away whoever asks for all of it together. */
+  private async inTurn<T>(work: () => Promise<T>): Promise<T> {
+    if (this.busyNow >= AT_ONCE) await new Promise<void>((resolve) => { this.waiting.push(resolve); });
+    else this.busyNow += 1;
+    try {
+      return await work();
+    } finally {
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.busyNow -= 1;
+    }
+  }
+
+  /** `again`: another reading of the same, in place of the one there is. */
+  private async make(wish: Wish, by: string, body: string | null, again = false, stopped: () => boolean = () => false): Promise<Take | null> {
+    const key = this.keyOf(wish);
+    const there = again ? null : this.take(key);
+    if (there) return there;
+    const under = this.going.get(key) as Promise<Take | null> | undefined;
+    if (under) return under;
+    const work = this.inTurn(async () => {
+      if (stopped()) return null;
+      const { limit } = this.choice;
+      const about = priceOf(wish.maker, wish.model, secondsOf(wish.said));
+      if (limit && about !== null && this.spent.cost + about > limit) throw new SpeechTrouble({ kind: 'limit' });
+      const secret = this.key(wish.maker);
+      if (!secret && wish.maker !== 'custom') throw new SpeechTrouble({ kind: 'missing' });
+      const { mp3, seconds } = await speak(wish, secret, this.config.speech);
+      const cost = priceOf(wish.maker, wish.model, seconds);
+      const at = new Date().toISOString();
+      // Paid for, wherever it ends up.
+      this.db.query('INSERT INTO speech_spent (at, by, body, seconds, cost) VALUES (?, ?, ?, ?, ?)').run(at, by, body, seconds, cost);
+      const name = await this.keep(mp3);
+      this.db.query('INSERT INTO speech_takes (key, name, seconds, at) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET name = excluded.name, seconds = excluded.seconds, at = excluded.at').run(key, name, seconds, at);
+      return { key, name, seconds };
+    }).finally(() => this.going.delete(key));
+    this.going.set(key, work);
+    return work;
+  }
+
+  private async keep(mp3: Uint8Array): Promise<string> {
+    const kept = await this.files.keep(new Response(mp3 as Uint8Array<ArrayBuffer>, { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(mp3.length) } }));
+    if ('error' in kept) throw new SpeechTrouble({ kind: 'other', said: 'The sound could not be kept' });
+    return kept.url.slice('/media/'.length);
+  }
+
+  /** Reads out a line, to hear how it sounds. */
+  async try({ text, voice, style }: { text: string; voice?: string; style?: string }, by: string): Promise<{ id: number } | { trouble: Trouble }> {
+    if (this.off) return { trouble: { kind: 'other' } };
+    const { choice } = this;
+    const wish = this.wish(choice, text, this.voiceOf(choice, voice), (style ?? choice.style).slice(0, STYLE_LIMIT));
+    try {
+      const { key } = (await this.make(wish, by, null))!;
+      // The same once more is no other try, but the last one again.
+      this.db.query('DELETE FROM speech_tries WHERE take = ?').run(key);
+      this.db.query('INSERT INTO speech_tries (take, text, voice, style, at) VALUES (?, ?, ?, ?, ?)').run(key, text, wish.voice, wish.style, new Date().toISOString());
+      return { id: this.db.query<{ id: number }, []>('SELECT MAX(id) AS id FROM speech_tries').get()!.id };
+    } catch (error) {
+      return { trouble: this.asTrouble(error) };
+    }
+  }
+  dropTry(id: number): void { this.db.query('DELETE FROM speech_tries WHERE id = ?').run(id); }
+
+  private asTrouble(error: unknown): Trouble {
+    if (error instanceof SpeechTrouble) return error.trouble;
+    console.error('speech', error);
+    return { kind: 'other' };
+  }
+
+  // --- A text -----------------------------------------------------------------------------
+
+  private plan(body: string): Plan {
+    const row = this.db.query<{ plan: string }, [string]>('SELECT plan FROM speech_plans WHERE body = ?').get(body);
+    return row ? JSON.parse(row.plan) as Plan : { voices: {}, style: '', parts: [], gone: [] };
+  }
+  private save(body: string, plan: Plan): void {
+    this.db.query('INSERT INTO speech_plans (body, plan) VALUES (?, ?) ON CONFLICT (body) DO UPDATE SET plan = excluded.plan').run(body, JSON.stringify(plan));
+  }
+
+  /** What was said about each stretch, brought to the text as it stands now. */
+  private follow(plan: Plan, sources: string[]): Plan {
+    if (sources.length === plan.parts.length && sources.every((source, at) => source === plan.parts[at]!.source)) return plan;
+    const from = goesOn(plan.parts.map(({ source }) => source), sources);
+    let gone = [...plan.parts.filter((part, at) => !from.includes(at) && says(part)), ...plan.gone];
+    const parts = sources.map((source, at): Kept => {
+      const was = from[at] === null ? gone.find((part) => part.source === source) : plan.parts[from[at]!];
+      if (!was) return { source };
+      gone = gone.filter((part) => part !== was);
+      if (was.own === undefined || was.source === source) return { ...was, source };
+      // Written for words that are others now: with what became of them, where that can be told.
+      const own = mixWords(was.source, was.own, source);
+      return own === null ? { ...was, source, behind: true } : own === source ? { ...was, source, own: undefined } : { ...was, source, own };
+    });
+    return { ...plan, parts, gone: gone.slice(0, MOST_GONE) };
+  }
+
+  private now(post: Post, lang: string, node = this.texts.read(this.store.doc(bodyId(post, lang)))) {
+    const { choice } = this;
+    const parts = partsOf(node, inLang(post, 'title', lang), choice.reads);
+    const known = this.plan(bodyId(post, lang));
+    const plan = this.follow(known, parts.map(({ source }) => source));
+    const voice = this.voiceOf(choice, plan.voices[choice.maker]);
+    // The narrower word goes last, and so goes before.
+    const wishes = plan.parts.map(({ source, own, style }) => this.wish(choice, own ?? source, voice, [plan.style || choice.style, style].filter((one) => one?.trim()).join('\n')));
+    return { choice, parts, plan, voice, wishes, moved: plan !== known };
+  }
+
+  reading(post: Post, lang: string): Reading {
+    const body = bodyId(post, lang);
+    const { choice, parts, plan, wishes, moved } = this.now(post, lang);
+    if (moved) this.save(body, plan);
+    let left = { parts: 0, seconds: 0, cost: 0 as number | null };
+    let making = 0;
+    const spoken = parts.map((part, at): Spoken => {
+      const { own, behind, style = '', skip, last } = plan.parts[at]!;
+      const key = this.keyOf(wishes[at]!);
+      const made = this.take(key);
+      const under = this.going.has(key);
+      const heard = made ?? (last ? this.take(last) : null);
+      const seconds = made?.seconds ?? secondsOf(wishes[at]!.said);
+      if (under) making += 1;
+      if (!made && !skip) left = { parts: left.parts + 1, seconds: left.seconds + seconds, cost: left.cost };
+      return { ...part, own: own ?? null, behind: Boolean(behind), style, skip: Boolean(skip), stand: under ? 'making' : made ? 'made' : heard ? 'old' : 'none', url: heard && media(heard.name), seconds };
+    });
+    left.cost = priceOf(choice.maker, choice.models[choice.maker], left.seconds);
+    const whole = left.parts ? null : this.whole(wishes.filter((_, at) => !plan.parts[at]!.skip));
+    return {
+      body, voice: plan.voices[choice.maker] ?? '', style: plan.style, parts: spoken, left, making,
+      whole: whole && { url: media(whole.name), seconds: whole.seconds },
+      trouble: this.troubles.get(body) ?? null,
+      readers: null,
+    };
+  }
+
+  /** Null when it was taken, or what is wrong. */
+  change(post: Post, lang: string, { voice, style, part }: { voice?: unknown; style?: unknown; part?: PartChange }): string | null {
+    const body = bodyId(post, lang);
+    const { choice, plan } = this.now(post, lang);
+    if (voice !== undefined) {
+      if (typeof voice !== 'string' || voice.length > 200 || (voice && this.voiceOf(choice, voice) !== voice)) return 'voice';
+      plan.voices = { ...plan.voices, [choice.maker]: voice || undefined };
+    }
+    if (style !== undefined) {
+      if (typeof style !== 'string' || style.length > STYLE_LIMIT) return 'style';
+      plan.style = style;
+    }
+    if (part) {
+      const near = plan.parts.map((one, at) => ({ one, at })).filter(({ one }) => one.source === part.source).sort((a, b) => Math.abs(a.at - part.at) - Math.abs(b.at - part.at))[0];
+      if (!near) return 'gone';
+      const next = { ...near.one };
+      if (part.own !== undefined) {
+        if (part.own !== null && (typeof part.own !== 'string' || part.own.length > OWN_LIMIT)) return 'own';
+        // What says the same, or nothing, is not a wish.
+        next.own = part.own === null || !part.own.trim() || part.own === part.source ? undefined : part.own;
+        next.behind = undefined;
+      }
+      if (part.style !== undefined) {
+        if (typeof part.style !== 'string' || part.style.length > STYLE_LIMIT) return 'style';
+        next.style = part.style.trim() || undefined;
+      }
+      if (part.skip !== undefined) next.skip = part.skip === true || undefined;
+      plan.parts = plan.parts.map((one, at) => (at === near.at ? next : one));
+    }
+    this.save(body, plan);
+    return null;
+  }
+
+  /** Makes what is not there yet: all of it, or the stretches named. Goes on by itself. */
+  start(post: Post, lang: string, by: string, { only, again = false }: { only?: number[]; again?: boolean } = {}): Promise<void> {
+    const body = bodyId(post, lang);
+    if (!this.ready) { this.troubles.set(body, { kind: 'missing' }); return Promise.resolve(); }
+    this.troubles.delete(body);
+    const { plan, wishes } = this.now(post, lang);
+    let stop = false;
+    const work = plan.parts.map(async (part, at) => {
+      if (only ? !only.includes(at) : part.skip) return;
+      const wish = wishes[at]!;
+      try {
+        // Another reading, only of what was named: nobody means all of it.
+        const made = await this.make(wish, by, body, again && Boolean(only), () => stop);
+        if (made) this.remember(body, part.source, at, made.key);
+      } catch (error) {
+        // Whatever stopped this one stops the others too.
+        stop = true;
+        this.troubles.set(body, this.asTrouble(error));
+      }
+    });
+    return Promise.all(work).then(() => undefined);
+  }
+
+  /** So that it can still be heard once something about it is changed. */
+  private remember(body: string, source: string, at: number, key: string): void {
+    const post = this.store.get('post', postOfBody(body));
+    const lang = body.split(':')[1] ?? post?.lang;
+    if (!post || !lang) return;
+    const { plan } = this.now(post, lang);
+    const [near] = plan.parts.map((part, index) => ({ part, index })).filter(({ part }) => part.source === source).sort((a, b) => Math.abs(a.index - at) - Math.abs(b.index - at));
+    if (!near) return;
+    this.save(body, { ...plan, parts: plan.parts.map((part, index) => (index === near.index ? { ...part, last: key } : part)) });
+  }
+
+  // --- All of a text ------------------------------------------------------------------------
+
+  /** By the takes it is put together from, so another reading of one makes another whole. */
+  private wholeKey(wishes: Wish[]): { key: string; takes: Take[] } | null {
+    const takes = wishes.map((wish) => this.take(this.keyOf(wish)));
+    if (!takes.length || takes.includes(null)) return null;
+    return { key: createHash('sha256').update(takes.map((take) => take!.name).join()).digest('hex').slice(0, 32), takes: takes as Take[] };
+  }
+  private whole(wishes: Wish[]): Whole | null {
+    const known = this.wholeKey(wishes);
+    return known && this.db.query<Whole, [string]>('SELECT name, seconds, parts FROM speech_wholes WHERE key = ?').get(known.key);
+  }
+
+  /** Puts together what is there in all its stretches. Asks nobody, and costs nothing. */
+  async gather(post: Post, lang: string, node?: ProseMirrorNode): Promise<void> {
+    const { plan, wishes } = this.now(post, lang, node);
+    const known = this.wholeKey(wishes.filter((_, at) => !plan.parts[at]!.skip));
+    if (!known || this.db.query('SELECT 1 FROM speech_wholes WHERE key = ?').get(known.key)) return;
+    const key = `whole ${known.key}`;
+    const work = this.going.get(key) ?? this.inTurn(async () => {
+      const sounds = await Promise.all(known.takes.map(async ({ name }) => {
+        const file = await this.files.open(name);
+        return file && new Uint8Array(await new Response(await file.stream()).arrayBuffer());
+      }));
+      if (sounds.includes(null)) {
+        // A file that is gone can be made again; one that is only believed to be there cannot be heard.
+        for (const [index, sound] of sounds.entries()) if (!sound) this.db.query('DELETE FROM speech_takes WHERE key = ?').run(known.takes[index]!.key);
+        return;
+      }
+      const { mp3, seconds, times } = await join(sounds as Uint8Array[]);
+      this.db.query('INSERT INTO speech_wholes (key, name, seconds, parts) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO NOTHING').run(known.key, await this.keep(mp3), seconds, JSON.stringify(times));
+    }).finally(() => this.going.delete(key));
+    this.going.set(key, work);
+    await work;
+  }
+
+  /** What goes out with a text: all of it as it stands, or nothing. Half a reading, or one of other words, helps nobody. */
+  audio(post: Post, lang: string, node: ProseMirrorNode): Audio | null {
+    if (this.off) return null;
+    const { parts, plan, wishes } = this.now(post, lang, node);
+    const heard = parts.filter((_, at) => !plan.parts[at]!.skip);
+    const whole = heard.length ? this.whole(wishes.filter((_, at) => !plan.parts[at]!.skip)) : null;
+    if (!whole) return null;
+    const round = (seconds: number) => Math.round(seconds * 100) / 100;
+    return {
+      url: new URL(media(whole.name), this.config.origin).href, seconds: round(whole.seconds),
+      parts: (JSON.parse(whole.parts) as [number, number][]).map(([from, to], at) => ({ from: round(from), to: round(to), begins: beginningOf(heard[at]!.source) })),
+    };
+  }
+
+  /** Makes all that a post lacks after it went out, and then says so. */
+  followUp(post: Post, by: string, then: () => void): void {
+    if (!this.choice.auto || !this.ready) return;
+    this.following += 1;
+    void Promise.all(langsOf(post).map(async (lang) => { await this.start(post, lang, by); await this.gather(post, lang); }))
+      .then(then).catch((error: unknown) => console.error('speech', error)).finally(() => { this.following -= 1; });
+  }
+}
