@@ -19,9 +19,9 @@ export const login = ({ config, store, auth, people, whoIs }: House) => {
         ...(me ? {
           person: auth.person(me.id),
           ways: auth.passkeys(me.id),
-          may: me.may, without: me.without, spaces: me.spaces,
-          people: people.names(),
-          faces: people.looks(),
+          may: me.may, without: me.without, spaces: me.spaces, places: me.places,
+          ...people.known(me),
+          invited: people.invited(me),
           directives: config.directives,
           code: config.code,
           previews: Boolean(config.preview),

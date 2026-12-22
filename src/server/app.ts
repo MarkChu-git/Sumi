@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 import { isBody, postOfBody } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
-import { Auth, OWNER, may } from './auth.ts';
+import { Auth, OWNER } from './auth.ts';
 import { Shelf } from './blocks.ts';
 import { Cards } from './cards.ts';
 import type { Config } from './config.ts';
@@ -105,7 +105,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
     const person = auth.personIn(line.session);
     const me = person && people.member(person);
     if (!me) return null;
-    const end = { me, sight: new Sight(store, me.spaces) };
+    const end = { me, sight: new Sight(store, me) };
     ends.set(line, end);
     return end;
   }
@@ -119,7 +119,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   }
   const introduce = () => tell(({ me }) => youAre(me));
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
-  const youAre = ({ id, may: level, without, spaces }: Member): FromServer => ({ type: 'you', you: { id, may: level, without, spaces, people: people.names(), faces: people.looks() } });
+  const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', you: { id, may, without, spaces, places, ...people.known(me) } }; };
   const photos = new Photos(config);
 
   /** To the others who may see the post it is in. Whoever may see only the one before hears that they left. */
@@ -150,6 +150,8 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
     const theirs = sight.actions(actions);
     return theirs.length ? { type: 'sync', actions: theirs } : null;
   }));
+  // Whoever sees a post is known to the others who do, and that is not the same in another space.
+  store.onActions((actions) => { if (actions.some(({ model, op, set }) => model === 'post' && op === 'update' && 'space' in set) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
   const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets, (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; });
@@ -213,7 +215,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
       let done: ReturnType<typeof store.apply>;
       try {
         const trouble = people.trouble(me, message.tx);
-        done = trouble ? { refused: trouble } : store.apply(message.tx, me.id, may(me, 'delete'));
+        done = trouble ? { refused: trouble } : store.apply(message.tx, me.id, people.clears(me, message.tx));
       } catch (error) {
         // A full disk is no reason to hang up: the page keeps it, and the rest may go through.
         console.error('Not put by:', message.tx.id, error);
@@ -241,10 +243,12 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   function answerBody(line: Line, frame: ReturnType<typeof readBody>, { me, sight }: { me: Member; sight: Sight }): void {
     // One they may not see is answered as one that is not there.
     const there = sight.post(postOfBody(frame.body));
-    if (there && frame.kind !== BODY.ask && !may(me, 'write')) {
+    if (there && frame.kind !== BODY.ask && !people.writes(me, frame.body)) {
       line.send(JSON.stringify({ type: 'barred', body: frame.body } satisfies FromServer));
     } else if (frame.kind === BODY.ask) {
-      const { rev, state } = there ? store.body(frame.body) : { rev: 0, state: Y.encodeStateAsUpdate(new Y.Doc()) };
+      const { rev, state: kept } = there ? store.body(frame.body) : { rev: 0, state: Y.encodeStateAsUpdate(new Y.Doc()) };
+      // Letters that were typed and deleted lie in it for a while, and are not for somebody who came later.
+      const state = there && sight.since(postOfBody(frame.body)) ? Y.encodeStateAsUpdate(store.docFrom(kept)) : kept;
       line.send(writeBody({
         kind: BODY.answer, body: frame.body, rev,
         data: frame.data.length ? Y.diffUpdate(state, frame.data) : state,

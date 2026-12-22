@@ -44,7 +44,7 @@ export function doors(house: House): Hono<Env> {
     const me = whoIs(c.req.raw);
     if (!me) return no(401, 'login');
     c.set('me', me);
-    c.set('sight', new Sight(store, me.spaces));
+    c.set('sight', new Sight(store, me));
     return next();
   });
   for (const door of [account, people, places, posts, writing]) app.route('/api', door(house));
