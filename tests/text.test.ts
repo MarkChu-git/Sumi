@@ -270,4 +270,10 @@ describe('what stands after the three marks of code', () => {
     expect(texts.html(node)).toBe('<figure class="kg-card kg-code-card"><figcaption>src/a.js</figcaption><pre><code class="language-js">let a</code></pre></figure>');
     expect(texts.toMarkdown(node)).toBe(markdown);
   });
+
+test('a long text with no address in it is written at once', () => {
+  const node = texts.schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [line('a'.repeat(200_000))] }] });
+  const from = performance.now();
+  texts.toMarkdown(node);
+  expect(performance.now() - from).toBeLessThan(1000);
 });

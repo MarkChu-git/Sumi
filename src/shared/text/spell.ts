@@ -44,7 +44,7 @@ const AFTER: Record<string, (markdown: string) => string> = {
  * stand, backslashes and all, so `a_b` in one is not to be escaped. The patterns
  * are GitHub's.
  */
-const ADDRESS = /(?:(?:https?|ftp):\/\/|www\.)(?:[a-z\d-]+\.?)+[^\s<]*|[a-z\d][\w.+-]*@[\w-]+(?:\.[\w-]*[a-z\d])+(?![-_])/giu;
+const ADDRESS = /(?:(?:https?|ftp):\/\/|www\.)(?:[a-z\d-]+\.?)+[^\s<]*|(?<![\w.+-])[a-z\d][\w.+-]{0,63}@[\w-]+(?:\.[\w-]*[a-z\d])+(?![-_])/giu;
 
 const aroundAddresses = (text: string, escape: (text: string) => string): string => {
   let at = 0;
