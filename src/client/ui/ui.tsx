@@ -526,6 +526,19 @@ export function Picker({ choices, query, onQuery, onPick, placeholder, note, onB
   );
 }
 
+/**
+ * Safari gives a button no focus when it is clicked, and then whatever it opens
+ * has nothing to give it back to. Here it is given, unless somebody is writing:
+ * the buttons above a text leave the caret where it is.
+ */
+export function focusPressed(): void {
+  document.addEventListener('click', ({ target }) => {
+    const pressed = target instanceof Element ? target.closest<HTMLElement>('button, a[href], summary') : null;
+    const at = document.activeElement;
+    if (pressed && at !== pressed && (!at || at.contains(pressed)) && !at?.closest('[contenteditable="true"]')) pressed.focus({ preventScroll: true });
+  }, true);
+}
+
 /** The browser's own dialog: it holds the focus and gives it back. */
 export function Dialog({ onClose, className = '', label, children }: { onClose: () => void; className?: string; label: string; children: React.ReactNode }) {
   const dialog = React.useRef<HTMLDialogElement>(null);
