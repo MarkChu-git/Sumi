@@ -182,6 +182,8 @@ export class Visitors {
       // An address that opens for anybody comes without a cookie, so whose it is has to be known here.
       const offer = app.exports.offer.bind(app.exports);
       app.exports.offer = (agent) => { const address = offer(agent); this.keep(address.split('/').at(-1)!, id); return address; };
+      const file = app.drafts.file;
+      app.drafts.file = (post, lang, as) => { const address = file(post, lang, as); this.keep(new URL(address).pathname.split('/')[2]!, id); return address; };
       app.resume();
       this.open.set(id, visitor = { id, app, backups, db, usedAt: 0, going: 0 });
       this.backUp(visitor);
@@ -262,6 +264,8 @@ export class Visitors {
     const { pathname } = new URL(request.url);
     const [, area, ...rest] = pathname.split('/');
     if (area === 'oauth' || area === '.well-known') return this.signIn(request, rest[0], this.from(request, server));
+    const theirs = area === 'draft' && !this.of(request) ? this.behind(rest[0]) : undefined;
+    if (theirs) return this.pass(request, theirs, server);
     if (area === 'takeout') {
       const id = this.behind(rest[0]);
       return id ? this.pass(request, id, server) : new Response(null, { status: 404 });
