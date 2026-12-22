@@ -8,7 +8,7 @@ import { backUp } from '../src/server/backup.ts';
 import { kept } from '../src/server/speech/makers.ts';
 import { encode, join, readTrack, readWave, soundFrom } from '../src/server/speech/sound.ts';
 import { Texts } from '../src/server/text.ts';
-import { goesOn, NEW_CHOICE, partsOf, priceOf, pronounced, secondsOf, withCues, type Reading, type SpeechSettings } from '../src/shared/speech.ts';
+import { goesOn, LINES, newestOf, NEW_CHOICE, partsOf, priceOf, pronounced, secondsOf, withCues, type Reading, type SpeechSettings } from '../src/shared/speech.ts';
 import { Place, until } from './fakes.ts';
 
 type Any = Record<string, any>;
@@ -31,6 +31,10 @@ const KEY = 'a-key-that-nobody-may-see';
 const asked: { maker: string; body: Any; key: string | null }[] = [];
 let sour: { status: number; body: object } | null = null;
 let slow = 0;
+/** What the makers offer, and which of it they do not let anybody use. */
+let offered: string[] | null = null;
+let broken = '';
+let lookups = 0;
 let heard: string | null = null;
 const maker = Bun.serve<{ key: string; model: string; style: string; format: Any }>({
   port: 0,
@@ -41,7 +45,13 @@ const maker = Bun.serve<{ key: string; model: string; style: string; format: Any
       if (key !== KEY) return new Response(null, { status: 401 });
       return server.upgrade(request, { headers: { 'Sec-WebSocket-Protocol': 'realtime' }, data: { key, model: url.searchParams.get('model')!, style: '', format: {} } }) ? undefined : new Response(null, { status: 400 });
     }
+    if (request.method === 'GET') {
+      lookups += 1;
+      if (!offered || ![request.headers.get('x-goog-api-key'), request.headers.get('authorization')?.slice(7)].includes(KEY)) return new Response(null, { status: 403 });
+      return Response.json(url.pathname === '/v1beta/models' ? { models: offered.map((id) => ({ name: `models/${id}` })) } : url.pathname === '/models' ? { data: offered.map((id) => ({ id })) } : {});
+    }
     const body = await request.json() as Any;
+    if (broken && body.model === broken) return Response.json({ error: { message: 'This model does not do that' } }, { status: 400 });
     if (slow) await Bun.sleep(slow);
     if (sour) return Response.json(sour.body, { status: sour.status });
     if (url.pathname === '/v1beta/interactions') {
@@ -78,7 +88,7 @@ const ask = async <T = Any>(method: string, to: string, body?: unknown, cookie =
 };
 beforeAll(async () => { await at.start(); });
 afterAll(() => { at.stop(); void maker.stop(true); });
-afterEach(() => { sour = null; heard = null; slow = 0; asked.length = 0; });
+afterEach(() => { offered = null; broken = ''; sour = null; heard = null; slow = 0; asked.length = 0; });
 
 const texts = new Texts([]);
 /** Puts a post there, or writes all of it anew. */
@@ -252,6 +262,53 @@ test('only what was changed is made again', async () => {
   expect(asked).toHaveLength(1);
 });
 
+test('the newest of a line, whatever else there is', () => {
+  const [flash, lite] = LINES.gemini;
+  const there = ['gemini-3.9-flash-tts', 'gemini-3.10-flash-tts', 'gemini-3.10-flash', 'gemini-4-flash-tts-preview', 'gemini-3.8-flash-lite-tts', 'gemini-2.5-pro-preview-tts'];
+  expect(newestOf(flash!, there)).toEqual(['gemini-3.10-flash-tts', 'gemini-3.9-flash-tts']);
+  expect(newestOf(lite!, there)).toEqual(['gemini-3.8-flash-lite-tts']);
+  expect(newestOf(flash!, null)).toEqual(['gemini-3.8-flash-tts']);
+  expect(newestOf(flash!, [])).toEqual(['gemini-3.8-flash-tts']);
+  expect(newestOf(LINES.openai[1]!, ['gpt-realtime', 'gpt-realtime-2.1', 'gpt-realtime-3', 'gpt-realtime-3-mini', 'gpt-realtime-translate'])).toEqual(['gpt-realtime-3', 'gpt-realtime-2.1']);
+});
+
+test('a new model is taken by itself, and what was made stays', async () => {
+  const id = await post('rain-new', 'Made before the new one.');
+  await made(id);
+  expect(asked.every(({ body }) => body.model === 'gemini-3.8-flash-tts')).toBe(true);
+
+  // As if a day had gone by.
+  const later = () => { (at.up!.db as never as sqlite.Database).query('UPDATE speech_models SET at = 0').run(); };
+  offered = ['gemini-3.8-flash-tts', 'gemini-3.9-flash-tts', 'gemini-3.8-flash-lite-tts'];
+  later();
+  lookups = 0;
+  const { models, choice } = (await ask<SpeechSettings>('GET', 'speech')).data;
+  expect(choice.models.gemini).toBe('flash');
+  expect(models).toEqual({ lines: [{ id: 'flash', now: 'gemini-3.9-flash-tts' }, { id: 'flash-lite', now: 'gemini-3.8-flash-lite-tts' }], fixed: ['gemini-3.9-flash-tts', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] });
+  expect((await look(id)).left.parts).toBe(0);
+  asked.length = 0;
+  await post(id, 'Made before the new one.\n\nAnd after it.');
+  await made(id);
+  expect(asked.map(({ body }) => [body.text, body.model])).toEqual([['And after it.', 'gemini-3.9-flash-tts']]);
+  // Once a day is enough.
+  expect(lookups).toBe(1);
+
+  // One that does not work leaves it to the one before, and is not asked again and again.
+  broken = 'gemini-3.9-flash-tts';
+  expect((await ask('POST', 'speech/tries', { text: 'It does not work' })).status).toBe(201);
+  expect(asked.at(-1)!.body.model).toBe('gemini-3.8-flash-tts');
+  expect((await ask<SpeechSettings>('GET', 'speech')).data.models.lines[0]!.now).toBe('gemini-3.8-flash-tts');
+  // Held on to by name, it is that one or nothing.
+  await ask('PATCH', 'speech', { models: { gemini: 'gemini-3.9-flash-tts' } });
+  expect((await ask('POST', 'speech/tries', { text: 'Only this one' })).data.trouble).toEqual({ kind: 'other', said: 'This model does not do that' });
+  await ask('PATCH', 'speech', { models: { gemini: 'flash' } });
+
+  // A maker that does not answer changes nothing.
+  offered = null;
+  later();
+  expect((await ask<SpeechSettings>('GET', 'speech')).data.models.fixed).toHaveLength(3);
+});
+
 test('what is said by hand goes along with the text', async () => {
   const id = await post('rain-two', 'It is 0.02 mm wide.\n\nThe end.');
   const change = (part: object) => ask<Reading>('PATCH', `speech/of/${id}`, { part });
@@ -304,6 +361,10 @@ test('OpenAI reads over a line, and one that talks instead is not taken', async 
   expect((await ask('POST', 'speech/tries', { text: 'Who are [pause] you?', style: 'Low.' })).status).toBe(201);
   expect(asked[0]).toMatchObject({ maker: 'openai', key: KEY, body: { text: 'Who are [pause] you?', voice: 'marin', model: 'gpt-realtime-2.1-mini' } });
   expect(asked[0]!.body.style).toEndWith('How to read: Low.');
+  offered = ['gpt-realtime-2.1', 'gpt-realtime-2.1-mini', 'gpt-realtime-2.5-mini', 'gpt-realtime-translate'];
+  await ask('PUT', 'speech/key/openai', { key: KEY });
+  expect((await ask('POST', 'speech/tries', { text: 'And now?' })).status).toBe(201);
+  expect(asked[1]!.body.model).toBe('gpt-realtime-2.5-mini');
 }, 20_000);
 
 test('a service of one\'s own, inside only where that is allowed', async () => {

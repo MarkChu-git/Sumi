@@ -174,5 +174,21 @@ export async function speak(wish: Wish, key: string, reach: Reach, waits: readon
   }
 }
 
+// --- What they have --------------------------------------------------------------------
+
+/** The names of all models a maker offers to this key, or null where it does not say. */
+export async function offered(maker: Maker, key: string, reach: Reach): Promise<string[] | null> {
+  if (maker === 'custom' || !key) return null;
+  const [address, headers] = maker === 'gemini'
+    ? [`${reach.gemini}/v1beta/models?pageSize=1000`, { 'x-goog-api-key': key }]
+    : [`${reach.openai.replace(/^ws/u, 'http').replace(/\/realtime$/u, '')}/models`, { Authorization: `Bearer ${key}` }];
+  try {
+    const response = await fetch(address, { headers: headers as Record<string, string>, redirect: 'manual', signal: AbortSignal.timeout(5000) });
+    if (!response.ok) { await response.body?.cancel(); return null; }
+    const { models, data } = JSON.parse(new TextDecoder().decode(await whole(response))) as { models?: { name: string }[]; data?: { id: string }[] };
+    return (models?.map(({ name }) => name.replace(/^models\//u, '')) ?? data?.map(({ id }) => id) ?? null);
+  } catch { return null; }
+}
+
 /** Whether there is enough to ask with. */
 export const isReady = ({ maker, models, voices, address }: Choice, keyed: boolean): boolean => (maker === 'custom' ? Boolean(address && models.custom && voices.custom) : keyed);

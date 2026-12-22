@@ -24,11 +24,29 @@ const OPENAI: Voice[] = ([
   ['marin', 'Natural'], ['cedar', 'Calm'], ['coral', 'Bright'], ['sage', 'Gentle'], ['ash', 'Low'], ['verse', 'Lively'], ['alloy', 'Even'], ['ballad', 'Warm'], ['echo', 'Clear'], ['shimmer', 'Soft'],
 ] as const).map(([id, tone]) => ({ id, tone: `${tone}@voice` }));
 
-export const MODELS: Record<Maker, { id: string; name: string }[]> = {
-  gemini: [{ id: 'gemini-3.8-flash-tts', name: 'Gemini 3.8 Flash TTS' }, { id: 'gemini-3.8-flash-lite-tts', name: 'Gemini 3.8 Flash-Lite TTS' }],
-  openai: [{ id: 'gpt-realtime-2.1-mini', name: 'GPT-Realtime 2.1 mini' }, { id: 'gpt-realtime-2.1', name: 'GPT-Realtime 2.1' }],
+/** Models come and go every few months, so what is chosen is a line of them, and the newest of it reads. */
+export interface Line { id: string; name: string; /** With its version as the first group. */ fits: RegExp; /** Until its maker was asked which there are. */ known: string }
+export const LINES: Record<Maker, Line[]> = {
+  gemini: [
+    { id: 'flash', name: 'Gemini Flash TTS', fits: /^gemini-(\d+(?:\.\d+)?)-flash-tts$/u, known: 'gemini-3.8-flash-tts' },
+    { id: 'flash-lite', name: 'Gemini Flash-Lite TTS', fits: /^gemini-(\d+(?:\.\d+)?)-flash-lite-tts$/u, known: 'gemini-3.8-flash-lite-tts' },
+  ],
+  openai: [
+    { id: 'mini', name: 'GPT-Realtime mini', fits: /^gpt-realtime-(\d+(?:\.\d+)?)-mini$/u, known: 'gpt-realtime-2.1-mini' },
+    { id: 'full', name: 'GPT-Realtime', fits: /^gpt-realtime-(\d+(?:\.\d+)?)$/u, known: 'gpt-realtime-2.1' },
+  ],
   custom: [],
 };
+/** As numbers: 3.10 comes after 3.9. */
+const versionOf = ({ fits }: Line, id: string): number[] | null => id.match(fits)?.[1]!.split('.').map(Number) ?? null;
+const later = (a: number[], b: number[]) => a[0]! - b[0]! || (a[1] ?? 0) - (b[1] ?? 0);
+/** Those of a line, the newest first. `there`: what its maker offers, or null while nobody has asked. */
+export function newestOf(line: Line, there: readonly string[] | null): string[] {
+  const own = (there ?? []).flatMap((id) => { const version = versionOf(line, id); return version ? [{ id, version }] : []; });
+  return own.length ? own.sort((a, b) => later(b.version, a.version)).map(({ id }) => id) : [line.known];
+}
+export const lineOf = (maker: Maker, model: string): Line | undefined => LINES[maker].find(({ id }) => id === model);
+
 export const VOICES: Record<Maker, Voice[]> = { gemini: GEMINI, openai: OPENAI, custom: [] };
 
 /** What of a text is said, besides its paragraphs. */
@@ -38,7 +56,7 @@ export type Reads = Record<(typeof READS)[number], boolean>;
 /** How a text is read here, unless one says otherwise. */
 export interface Choice {
   maker: Maker;
-  /** For each maker, so that going back to one finds it as it was. */
+  /** For each maker, so that going back to one finds it as it was: a line of models, or one by its own name. */
   models: Record<Maker, string>;
   voices: Record<Maker, string>;
   /** Of the maker named by hand: what stands before `/audio/speech`. */
@@ -57,7 +75,7 @@ export interface Choice {
 }
 export const NEW_CHOICE: Choice = {
   maker: 'gemini',
-  models: { gemini: MODELS.gemini[0]!.id, openai: MODELS.openai[0]!.id, custom: '' },
+  models: { gemini: LINES.gemini[0]!.id, openai: LINES.openai[0]!.id, custom: '' },
   voices: { gemini: GEMINI[0]!.id, openai: OPENAI[0]!.id, custom: '' },
   address: '', style: '', says: [], reads: { title: true, captions: false, notes: false, tables: false, code: false }, auto: false, player: 'start', limit: 5,
 };
@@ -208,7 +226,7 @@ export function secondsOf(said: string): number {
   return Math.max(0.6, letters * 0.22 + words * 0.36 + rests * 0.3);
 }
 
-/** Dollars for so many seconds as their makers ask for them, or null where nobody knows. */
+/** Dollars for so many seconds as their makers ask for them, or null where nobody knows. Nobody can be asked: a newer model counts like the one before it. */
 export function priceOf(maker: Maker, model: string, seconds: number, now = Date.now()): number | null {
   // Dollars a million pieces of sound, and pieces a second.
   if (maker === 'openai') return seconds * 20 * (model.includes('mini') ? 20 : 64) / 1e6;
@@ -259,6 +277,8 @@ export interface SpeechSettings {
   choice: Choice;
   /** Whether there is a key for each. The key itself is never told. */
   keys: Record<Maker, boolean>;
+  /** Of the maker chosen: which model each line has now, and those that can be held on to. */
+  models: { lines: { id: string; now: string }[]; fixed: string[] };
   /** Whether a text can be read out as things stand. */
   ready: boolean;
   tries: Try[];

@@ -21,7 +21,7 @@ export const speech = ({ store, speech, releases }: House) => {
     return langsOf(post).includes(lang) ? next() : no(404);
   };
   const reading = (body: string): Reading => { const { post, lang } = textOf(body); return { ...speech.reading(post, lang), readers: releases.heard(post, lang) }; };
-  const settings = (c: Context<Env>) => json(speech.settings(c.get('me').id === OWNER));
+  const settings = async (c: Context<Env>) => { await speech.lookAround(); return json(speech.settings(c.get('me').id === OWNER)); };
   /** In the public demo there is nothing to be had. */
   const on: MiddlewareHandler<Env> = async (_, next) => (speech.off ? no(403, 'demo') : next());
 

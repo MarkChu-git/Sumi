@@ -937,6 +937,7 @@ export const zh = {
   'Speech service': '语音服务',
   'Custom@service': '自定义',
   'Model': '模型',
+  '{name}, latest': '{name}（最新版）',
   'Voice': '声音',
   'All voices': '全部声音',
   'Preview {name}': '试听 {name}',

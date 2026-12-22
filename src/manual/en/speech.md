@@ -14,6 +14,8 @@ Under **Settings, Speech**, pick a service and enter its API token.
 
 Claude does not produce speech, so it is not in the list.
 
+**Model** is set to the latest version of a line, so there is nothing to update. Inkstone asks the service once a day which models it has. When a new version comes out, it reads whatever is generated from then on; if it does not work for you, the version before it does. What was generated earlier stays as it is and is not paid for again. To stay with one version, choose a model by its version number.
+
 The token stays on the server. It is never shown again, not sent to other browsers or to agents, and left out of backups. After restoring one, enter it again. Changing the Base URL to another host deletes the custom token.
 
 ## Voice and style
@@ -47,7 +49,7 @@ With **Player** set to **Set by the theme**, your site draws the player itself. 
 
 ## Cost
 
-You pay the service, not Inkstone. The amounts shown are estimates from its list prices. At the **monthly limit** nothing more is generated until the next month. Inkstone does not know the prices of a custom service, so the limit does not cover it.
+You pay the service, not Inkstone. The amounts shown are estimates from its list prices, and a model that has just come out is counted at the price of the one before it. At the **monthly limit** nothing more is generated until the next month. Inkstone does not know the prices of a custom service, so the limit does not cover it.
 
 ## If it does not work
 

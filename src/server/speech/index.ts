@@ -9,7 +9,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { mixWords } from '../../shared/merge.ts';
 import { bodyId, inLang, langsOf, postOfBody, type Post } from '../../shared/model.ts';
 import {
-  goesOn, MAKERS, NEW_CHOICE, OWNERS, partsOf, priceOf, pronounced, readChoice, secondsOf, STYLE_LIMIT, VOICES, withChoice,
+  goesOn, lineOf, LINES, MAKERS, newestOf, NEW_CHOICE, OWNERS, partsOf, priceOf, pronounced, readChoice, secondsOf, STYLE_LIMIT, VOICES, withChoice,
   type Audio, type Choice, type Maker, type Reading, type SpeechSettings, type Spoken, type Trouble,
 } from '../../shared/speech.ts';
 import { beginningOf } from '../../shared/speech-begins.ts';
@@ -18,7 +18,7 @@ import type { Database } from '../db.ts';
 import type { Files } from '../files.ts';
 import type { Store } from '../store.ts';
 import type { Texts } from '../text.ts';
-import { isReady, mayAsk, speak, SpeechTrouble, type Wish } from './makers.ts';
+import { isReady, mayAsk, offered, speak, SpeechTrouble, type Wish } from './makers.ts';
 import { join } from './sound.ts';
 
 /** What was said about one stretch, and the last it was made as. */
@@ -30,6 +30,8 @@ interface Whole { name: string; seconds: number; parts: string }
 /** What can be said about one stretch. Its place alone does not say which it is while somebody writes. */
 export interface PartChange { at: number; source: string; own?: string | null; style?: string; skip?: boolean }
 
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 const AT_ONCE = 3;
 const MOST_GONE = 60;
 const MOST_TRIES = 30;
@@ -45,6 +47,9 @@ export class Speech {
   private busyNow = 0;
   /** What went wrong with a text last, until it is tried again. */
   private troubles = new Map<string, Trouble>();
+  /** Models that would not read, and until when they are left alone: the one before them reads. */
+  private refusing = new Map<string, number>();
+  private looking = new Map<Maker, Promise<void>>();
   /** Texts being made at a post's own wish once it went out. */
   private following = 0;
 
@@ -68,7 +73,7 @@ export class Speech {
   settings(owner: boolean): SpeechSettings {
     const { choice, off } = this;
     return {
-      off, owner, choice, ready: this.ready,
+      off, owner, choice, ready: this.ready, models: this.models,
       keys: Object.fromEntries(MAKERS.map((maker) => [maker, Boolean(this.key(maker))])) as Record<Maker, boolean>,
       tries: this.db.query<{ id: number; text: string; voice: string; style: string; name: string; seconds: number }, [number]>('SELECT id, text, voice, style, name, seconds FROM speech_tries JOIN speech_takes ON take = key ORDER BY id DESC LIMIT ?').all(MOST_TRIES)
         .map(({ name, ...one }) => ({ ...one, url: media(name) })),
@@ -99,8 +104,66 @@ export class Speech {
 
   setKey(maker: Maker, key: string): void {
     this.db.query('DELETE FROM speech_keys WHERE maker = ?').run(maker);
+    // Another key may have others to choose from.
+    this.db.query('DELETE FROM speech_models WHERE maker = ?').run(maker);
+    this.refusing.clear();
     if (key) this.db.query('INSERT INTO speech_keys (maker, key) VALUES (?, ?)').run(maker, key);
     this.troubles.clear();
+  }
+
+  // --- Which model ------------------------------------------------------------------------
+
+  private offers(maker: Maker): { names: string[]; at: number } | null {
+    const row = this.db.query<{ names: string; at: number }, [string]>('SELECT names, at FROM speech_models WHERE maker = ?').get(maker);
+    return row && { names: JSON.parse(row.names) as string[], at: row.at };
+  }
+
+  /** Asks a maker once a day what it has. Where it does not say, what was known goes on, and it is asked again in an hour. */
+  async lookAround(maker = this.choice.maker): Promise<void> {
+    const key = this.key(maker);
+    const known = this.offers(maker);
+    if (this.off || maker === 'custom' || !key || (known && Date.now() - known.at < DAY)) return;
+    const work = this.looking.get(maker) ?? offered(maker, key, this.config.speech).then((names) => {
+      // The key was changed meanwhile: this is the answer to another.
+      if (this.key(maker) !== key) return;
+      this.db.query('INSERT INTO speech_models (maker, names, at) VALUES (?, ?, ?) ON CONFLICT (maker) DO UPDATE SET names = excluded.names, at = excluded.at').run(maker, JSON.stringify(names ?? known?.names ?? []), names ? Date.now() : Date.now() - DAY + HOUR);
+    }).finally(() => this.looking.delete(maker));
+    this.looking.set(maker, work);
+    await work;
+  }
+
+  /** Those that can read for what was chosen, the first one first. */
+  private readersOf(maker: Maker, model: string): string[] {
+    const line = lineOf(maker, model);
+    if (!line) return [model];
+    const all = newestOf(line, this.offers(maker)?.names ?? null);
+    const willing = all.filter((id) => (this.refusing.get(id) ?? 0) < Date.now());
+    return willing.length ? willing : all;
+  }
+
+  get models(): SpeechSettings['models'] {
+    const { maker } = this.choice;
+    const names = this.offers(maker)?.names ?? null;
+    return {
+      lines: LINES[maker].map(({ id }) => ({ id, now: this.readersOf(maker, id)[0]! })),
+      // The two newest of each: what is older is on its way out.
+      fixed: LINES[maker].flatMap((line) => newestOf(line, names).slice(0, 2)),
+    };
+  }
+
+  /** With the newest of a line, or the one before it where that does not work, so that a new model never stops a reading. */
+  private async speak(wish: Wish, secret: string): ReturnType<typeof speak> {
+    await this.lookAround(wish.maker);
+    const [first, before] = this.readersOf(wish.maker, wish.model);
+    try {
+      return await speak({ ...wish, model: first! }, secret, this.config.speech);
+    } catch (error) {
+      if (!before || !(error instanceof SpeechTrouble) || !['other', 'key'].includes(error.trouble.kind)) throw error;
+      // Where that does not help either, it was not the model.
+      const sound = await speak({ ...wish, model: before }, secret, this.config.speech).catch(() => { throw error; });
+      this.refusing.set(first!, Date.now() + DAY);
+      return sound;
+    }
   }
 
   // --- What it costs --------------------------------------------------------------------
@@ -119,6 +182,7 @@ export class Speech {
   private wish(choice: Choice, said: string, voice: string, style: string): Wish {
     return { maker: choice.maker, model: choice.models[choice.maker], address: choice.maker === 'custom' ? choice.address : '', voice, style: style.trim(), said: pronounced(said, choice.says) };
   }
+  /** By the line and not by the model it had: a newer one must not make all that is there out of date, and be paid for again. */
   private keyOf = (wish: Wish): string => createHash('sha256').update(JSON.stringify([wish.maker, wish.model, wish.address, wish.voice, wish.style, wish.said])).digest('hex').slice(0, 32);
   private take = (key: string): Take | null => this.db.query<Take, [string]>('SELECT key, name, seconds FROM speech_takes WHERE key = ?').get(key);
 
@@ -149,7 +213,7 @@ export class Speech {
       if (limit && about !== null && this.spent.cost + about > limit) throw new SpeechTrouble({ kind: 'limit' });
       const secret = this.key(wish.maker);
       if (!secret && wish.maker !== 'custom') throw new SpeechTrouble({ kind: 'missing' });
-      const { mp3, seconds } = await speak(wish, secret, this.config.speech);
+      const { mp3, seconds } = await this.speak(wish, secret);
       const cost = priceOf(wish.maker, wish.model, seconds);
       const at = new Date().toISOString();
       // Paid for, wherever it ends up.

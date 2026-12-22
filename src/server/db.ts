@@ -155,6 +155,13 @@ CREATE TABLE IF NOT EXISTS speech_keys (
   key TEXT NOT NULL
 ) STRICT;
 
+/* Which models each maker offers, as it said last. */
+CREATE TABLE IF NOT EXISTS speech_models (
+  maker TEXT PRIMARY KEY,
+  names TEXT NOT NULL,
+  at INTEGER NOT NULL
+) STRICT;
+
 /* One stretch of a text as it was read out, under all that it was made of. */
 CREATE TABLE IF NOT EXISTS speech_takes (
   key TEXT PRIMARY KEY,

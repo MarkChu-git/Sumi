@@ -4,7 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { MODELS, READS, VOICES, type Choice, type Maker, type SpeechSettings, type Trouble } from '../shared/speech.ts';
+import { LINES, READS, VOICES, type Choice, type Maker, type SpeechSettings, type Trouble } from '../shared/speech.ts';
 import { t } from '../shared/words.ts';
 import { answers, ask, heard } from './answers.ts';
 import { api, Refused } from './api.ts';
@@ -75,9 +75,14 @@ export function PlayButton({ on, label, busy, disabled, onPress }: { on: boolean
 
 // --- The service -----------------------------------------------------------------------
 
-function Service({ settings: { choice, keys, owner } }: { settings: SpeechSettings }) {
+function Service({ settings: { choice, keys, owner, models: { lines, fixed } } }: { settings: SpeechSettings }) {
   const { maker, models, voices, address } = choice;
-  const listed = MODELS[maker];
+  const options: [string, string][] = [
+    ...LINES[maker].map(({ id, name }): [string, string] => [id, t('{name}, latest', { name })]),
+    ...[...new Set(models[maker] && !LINES[maker].some(({ id }) => id === models[maker]) ? [...fixed, models[maker]] : fixed)].map((id): [string, string] => [id, id]),
+  ];
+  /** The version alone: the name stands beside it. */
+  const now = lines.find(({ id }) => id === models[maker])?.now.match(/\d+(?:\.\d+)?/u)?.[0];
   return (
     <Group name={t('Speech service')}>
       {owner && (
@@ -99,7 +104,7 @@ function Service({ settings: { choice, keys, owner } }: { settings: SpeechSettin
       <Row icon="block" name={t('Model')}>
         {maker === 'custom'
           ? <Line label={t('Model')} placeholder="tts-1" value={models.custom} onSave={(custom) => void choose({ models: { custom } })} />
-          : <Choose label={t('Model')} value={models[maker]} options={listed.some(({ id }) => id === models[maker]) ? listed.map(({ id, name }) => [id, name]) : [[models[maker], models[maker]], ...listed.map(({ id, name }): [string, string] => [id, name])]} onChange={(id) => void choose({ models: { [maker]: id } })} />}
+          : <>{now && <span className="set-aside">{now}</span>}<Choose label={t('Model')} value={models[maker]} options={options} onChange={(id) => void choose({ models: { [maker]: id } })} /></>}
       </Row>
       {maker === 'custom' && <Row icon="mic" name={t('Voice')}><Line label={t('Voice')} placeholder="alloy" value={voices.custom} onSave={(custom) => void choose({ voices: { custom } })} /></Row>}
     </Group>
