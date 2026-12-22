@@ -505,6 +505,7 @@ export const zh = {
   'Play {title}': '试听 {title}',
   'No song in {source} {id}': '{source} {id} 里没有歌',
   '{source} did not answer': '{source} 没有回应',
+  '{name} is HEIC, which this browser does not open. Use JPEG': '这个浏览器打不开 HEIC 格式的 {name}，请换成 JPEG',
   '{name} will not open': '{name} 打不开',
   'Row {n}': '第 {n} 行',
   'Column {n}': '第 {n} 列',
