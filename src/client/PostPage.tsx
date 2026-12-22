@@ -249,7 +249,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         <div ref={setScroller} className="scroll spread">
           <div className="page">{finding > 0 && editor && scroller && <FindBar key={body} asked={finding} editor={editor} scroller={scroller} onClose={() => setFinding(0)} />}<article className="column">
             <Cover post={post} fixed={!writes} onChange={() => setPicking(true)} onDown={() => title.current?.focus()} />
-            <Area
+            <h1><Area
               ref={title}
               className="title"
               label={t('Title')}
@@ -264,7 +264,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 editor.view.dispatch(editor.state.tr.setSelection(Selection.atStart(editor.state.doc)).scrollIntoView());
                 editor.view.focus();
               }}
-            />
+            /></h1>
             <p className="meta">
               {!note && <Byline post={post} fixed={!writes || (!post.authors.length && isLent(post.space))} />}
               {!post.live && tellsState(room) && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} />}
