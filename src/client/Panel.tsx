@@ -8,10 +8,10 @@ import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
 import { Answer } from './Fields.tsx';
 import { Icon } from './icons.tsx';
-import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
+import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, titleOf, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
-import { Area, Dot, Face, Line, Row, STATE_NAMES, useStanding } from './parts.tsx';
-import { go, to } from './route.ts';
+import { Area, Dot, Face, Line, PostDot, Row, STATE_NAMES, useStanding } from './parts.tsx';
+import { go, Link, to } from './route.ts';
 import { moveTo, openTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
 import { StageWord } from './stage.tsx';
@@ -22,7 +22,7 @@ function Section({ name, id, start = false, force, children }: { name: string; i
   React.useEffect(() => { if (force) setOpen(true); }, [force]);
   return (
     <section className="prop-section">
-      <h3><button type="button" aria-expanded={open} onClick={() => { localStorage.setItem(`section:${id}`, open ? '0' : '1'); setOpen(!open); }}>{name}<Icon name="right" size={12} /></button></h3>
+      <h2><button type="button" aria-expanded={open} onClick={() => { localStorage.setItem(`section:${id}`, open ? '0' : '1'); setOpen(!open); }}>{name}<Icon name="right" size={12} /></button></h2>
       <Unfold open={open} className="prop-fold">{children}</Unfold>
     </section>
   );
@@ -30,10 +30,12 @@ function Section({ name, id, start = false, force, children }: { name: string; i
 
 const SEO_FIELDS = ['seoTitle', 'seoDescription', 'shareImage', 'shareImageAlt', 'shareImageCaption', 'canonical', 'noindex'];
 
-export function Panel({ post, lang, reading, focus, onFocused }: {
+export function Panel({ post, lang, reading, open, focus, onFocused }: {
   post: Post;
   lang: string;
   reading: Reading;
+  /** It is there while it is out of sight too. */
+  open: boolean;
   /** A field to bring the writer to. */
   focus: string | null;
   onFocused: () => void;
@@ -83,6 +85,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
           <Place post={post} />
           <Row icon="tag" name={t('Tags')} field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Row>
           <Row icon="clock" name={t('Created')}><span className="prop-text">{moment(post.createdAt)}</span></Row>
+          <LinkedFrom key={post.id} post={post} open={open} />
         </>
       ) : (
         <>
@@ -147,12 +150,33 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
               {fields.map((field) => <Answer key={field.key} post={post} field={field} onChange={(answer) => set({ [ownKey(field.key)]: answer })} />)}
             </Section>
           )}
+          <LinkedFrom key={post.id} post={post} open={open} />
           <Section name={t('Search and sharing')} id="seo" start force={focus !== null && SEO_FIELDS.includes(focus)}>
             <Seo post={post} lang={lang} opening={reading.texts[lang]?.opening ?? ''} />
           </Section>
         </>
       )}
     </div>
+  );
+}
+
+/** How many are listed at first. */
+const SOME = 6;
+
+/** What was written that leads here, once anything does. */
+function LinkedFrom({ post, open }: { post: Post; open: boolean }) {
+  const posts = usePosts();
+  const [all, setAll] = React.useState(false);
+  const { data = [] } = useQuery({ ...ask.linked(post.id), enabled: open });
+  const from = data.flatMap((id) => posts.find((other) => other.id === id) ?? []);
+  if (!from.length) return null;
+  return (
+    <Section name={t('Linked from')} id="linked" start>
+      <ul className="prop-links">
+        {(all ? from : from.slice(0, SOME)).map((other) => <li key={other.id}><Link to={to.post(other.id)}><PostDot post={other} /><span>{titleOf(other)}</span></Link></li>)}
+      </ul>
+      {!all && from.length > SOME && <Button className="prop-use" onClick={() => setAll(true)}>{t('More')}</Button>}
+    </Section>
   );
 }
 
@@ -204,9 +228,11 @@ function Authors({ post, onChange }: { post: Post; onChange: (authors: string[])
 
 export function AuthorPick({ post, onChange, className, children }: { post: Post; onChange: (authors: string[]) => void; className?: string; children: React.ReactNode }) {
   const settings = useSettings();
-  const now = authorsOf(post, settings).map(({ id }) => id);
+  const them = authorsOf(post, settings);
+  const now = them.map(({ id }) => id);
+  const label = [t('Author'), them.map(({ name }) => name || t('Untitled')).join(', ')].filter(Boolean).join(': ');
   return (
-    <Pop label={t('Author')} button={(props) => <button type="button" className={className} aria-label={t('Author')} {...props}>{children}</button>}>
+    <Pop label={t('Author')} button={(props) => <button type="button" className={className} aria-label={label} {...props}>{children}</button>}>
       {(close) => (
         <Menu
           onDone={close}
@@ -225,8 +251,9 @@ export function AuthorPick({ post, onChange, className, children }: { post: Post
 }
 
 function Choose<Id extends string>({ label, value, options, onChange }: { label: string; value: Id; options: { id: Id; label: string; hint?: string }[]; onChange: (id: Id) => void }) {
+  const now = options.find((option) => option.id === value)?.label ?? value;
   return (
-    <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={label} {...props}>{options.find((option) => option.id === value)?.label ?? value}<Icon name="down" size={12} /></button>}>
+    <Pop label={label} button={(props) => <button type="button" className="prop-button" aria-label={`${label}: ${now}`} {...props}>{now}<Icon name="down" size={12} /></button>}>
       {(close) => <Menu onDone={close} items={options.map((option) => ({ ...option, checked: option.id === value, run: () => onChange(option.id) }))} />}
     </Pop>
   );

@@ -38,6 +38,7 @@ Press `@`, or type `[[`, and a part of its title. For words that are there alrea
 - Readers get the address the post has by then, in the language they are reading. When you change it, the links go along.
 - A post that is not published has no address yet: readers see the words and no link. It is listed before you publish.
 - `⌘` and a click on a link opens it.
+- **Linked from** in the properties lists the posts and notes that lead to this one, drafts among them.
 
 ## Write a paper
 
@@ -84,6 +85,14 @@ Under **Settings, Writing** you choose the font, size, line height and width of 
 ## Go back to an earlier version
 
 `⌘Z` takes a step back, `⌘⇧Z` takes it again. To go further back, open **Version history** by clicking the time of the last edit under the title: Inkstone keeps the text as it was before each spell of writing, and before anybody else changed it. Compare any version with the current one, and restore it if you like.
+
+## Bring back what you deleted
+
+Deleted posts and notes stay in the **Trash** for 30 days, with the pages under them, their comments and their earlier versions. The sidebar has it while there is something in it. Press **Restore**, and a post is back where it was. One that was published comes back as a draft.
+
+Did somebody go on writing in it without knowing? Then it comes back by itself, with what they wrote.
+
+**Empty** deletes all of it for good.
 
 ## Comment in the margin
 

@@ -9,7 +9,7 @@ import type { House } from '../app.ts';
 import { zip } from '../export.ts';
 import type { Sight } from '../people.ts';
 import type { Sighting } from '../release.ts';
-import { done, json, no, publishes, reads, sent, writes, type Env } from './door.ts';
+import { deletes, done, json, no, publishes, reads, sent, writes, type Env } from './door.ts';
 
 /** Which version it is, where that is asked for and not a text. */
 const VERSION = '/versions/:version{[0-9]+}';
@@ -17,7 +17,7 @@ const VERSION = '/versions/:version{[0-9]+}';
 const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
 export const posts = (house: House) => {
-  const { store, texts, releases, drafts, exports, guests, unread, agents, people, schedule } = house;
+  const { store, texts, releases, drafts, exports, guests, unread, agents, people, schedule, links } = house;
   /** One they may not see is answered as one that is not there. */
   const where = (need: Permission): MiddlewareHandler<Env, '/:id'> => async (c, next) => {
     const id = c.req.param('id');
@@ -34,6 +34,8 @@ export const posts = (house: House) => {
 
   /** Whoever may publish it has looked at what an agent did, or at what all did, so that no longer keeps it from going out at its time. */
   const agreed = (c: Context<Env>, by?: string) => { const post = store.get('post', c.req.param('id')!); if (post && mayAt(c.get('me'), 'publish', post)) schedule.agree(post.id, by); };
+
+  const thrown = (c: Context<Env>, need: 'write' | 'delete') => people.trash(c.get('me'), need).map(({ id }) => id);
 
   return new Hono<Env>()
     .post('/posts/:id/publish', publishes, out, async (c) => {
@@ -73,6 +75,8 @@ export const posts = (house: House) => {
       return json({ doc: doc && texts.read(doc).toJSON() });
     })
     .get('/posts/:id/parts', reads, seen, inside, ({ req }) => json({ parts: unread.parts(req.param('id')) }))
+    /** What leads to it, of what they may see. */
+    .get('/posts/:id/links', reads, seen, (c) => json({ from: links.from(c.req.param('id')).filter((post) => c.get('sight').post(post.id)).map(({ id }) => id) }))
     .post('/posts/:id/dismiss', writes, written, inside, (c) => { store.set('post', c.req.param('id'), { asked: null }, c.get('me').id); return done(); })
     .post('/releases/:id/retry', publishes, (c) => {
       const id = c.req.param('id');
@@ -99,6 +103,17 @@ export const posts = (house: House) => {
       if (!people.writes(c.get('me'), body)) return no(403, 'may');
       return store.restate(body, new Uint8Array(await c.req.raw.arrayBuffer()), Number(c.req.query('rev'))) ? done() : no(409, 'moved');
     })
+
+    // --- What was deleted ---
+    .post('/trash/:id', writes, (c) => {
+      const id = c.req.param('id');
+      return thrown(c, 'write').includes(id) && store.restore(id, c.get('me').id) ? done() : no(404);
+    })
+    .delete('/trash/:id', deletes, (c) => {
+      const id = c.req.param('id');
+      return thrown(c, 'delete').includes(id) && store.forget(id) ? done() : no(404);
+    })
+    .delete('/trash', deletes, (c) => { for (const id of thrown(c, 'delete')) store.forget(id); return done(); })
 
     // One text is one file. Anything more comes in a zip.
     .get('/export', reads, (c) => asZip(house, c.get('sight'), c.req.query('media') !== '0'))
