@@ -1,0 +1,201 @@
+# 用接口对接
+
+网站能向 Inkstone 要什么、会得到什么。用 Next.js、Astro、Hugo、Hexo 做的网站，[教程](start.md)和[现成的包](https://github.com/TuuHub/inkstone/tree/main/packages)已经替你做好了这些。
+
+## 读取文章
+
+你的网站要做三件事：
+
+1. **读取文章。** `GET /api/site/posts` 列出已发布的文章，`GET /api/site/posts/{id 或 slug}` 取其中一篇，都要带上 `Authorization: Bearer <站点密钥>`。一篇文章里有每种语言的 HTML 和 Markdown、标签、署名，以及网页头部需要的全部信息。加上 `?parts`，正文还会按顺序拆开给你：`styles` 是样式，`parts` 里每段有 `html`，意思不变时有 `markdown`，模块则有 `module`：`{ "name": "eatery", "fields": { "score": 4 } }`。
+2. **说明显示的是哪一版。** 把文章的 `release` 写进网页：`<meta name="inkstone-release" content="…">`。Inkstone 靠它判断这一版有没有上线。
+3. **核对是谁在调用。** 部署钩子不只是触发部署时才需要：请求头 `X-Inkstone-Signature` 是 `sha256=` 加上用站点密钥对请求正文算出的 HMAC-SHA256。
+
+需要构建的网站，构建失败时可以告诉 Inkstone：`POST /api/site/releases/{release}`，内容是 `{ "state": "failed", "error": "…" }`。
+
+## 用自己的页面显示草稿
+
+不设置的话，预览会借用一篇已发布文章的页面，找到正文的位置，把草稿放进去。在正文最后放一个带 `data-inkstone-release` 的元素，就一定找得到。还没有已发布的文章时，用的是自带的阅读页。想让草稿和网站上显示得完全一样，把显示草稿的页面填到设置、对接、**草稿预览页**：`https://example.com/draft/{key}/{lang}`。第一个网站也可以[在外面设置](#在外面设置)。
+
+这个页面请求 `GET /api/site/drafts/{key}`，带上 `Authorization: Bearer <站点密钥>`，得到 `{ "post": … }`，格式和已发布的文章一样，照常显示就行。一个 key 只能打开一篇文章，12 小时内有效。这个页面不要缓存，不要让搜索引擎收录，并且要允许你的 Inkstone 把它放进框里。
+
+想在写的时候保持滚动位置，页面要和外面的框说几句话：
+
+```js
+const editor = 'https://write.example.com';
+addEventListener('message', (event) => {
+  if (event.origin === editor && event.data === 'inkstone:changed') location.reload();
+});
+parent.postMessage('inkstone:ready', editor);
+```
+
+从不发送 `inkstone:ready` 的页面，会由外面重新加载。
+
+有深浅两种样子的页面可以跟着编辑器走：框的 `window.name` 一开始就是 `inkstone:light` 或 `inkstone:dark`，切换时会用消息发来同样的词。收到后写进 `window.name`，下次加载时还认得。
+
+## HTML 是什么样
+
+模块用的是 Ghost 的类名，很多主题都有它们的样式：`kg-image-card`、`kg-gallery-card`、`kg-video-card`、`kg-audio-card`、`kg-bookmark-card`、`kg-embed-card`、`kg-callout-card`、`kg-toggle-card`（一个 `<details>`）、`kg-button-card`，还有 `kg-width-wide` 和 `kg-width-full`。待办列表和 GitHub 一样，是 `contains-task-list`。自带阅读页的样式在 `src/server/reader.ts`，不长，可以抄来开头。
+
+## 网站上的模块
+
+模块送到时已经画好：每种的样式只出现一次，后面是模块本身，填过的内容也写在上面，想多做点什么可以拿去用。
+
+```html
+<style>.ink-block.ink-eatery .eatery-title{…}</style>
+<div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}">…</div>
+```
+
+有些模块你的网站有自己的样子，可以让它们按写下时的原文送来，比如 `<p>[!eatery name="Ah Po" score=4]</p>`，再由网站来画。在设置的对接里列出它们，或者写在请求里：
+
+| 请求 | 得到什么 |
+| --- | --- |
+| `GET /api/site/posts/{id}` | 按设置来，没有设置就全部画好。 |
+| `?draws=eatery,poem` | 这两种给原文，其余画好。 |
+| `?draws=cards` | 图集、提示框这类不带样式。 |
+| `?draws=*` | 全部给原文。 |
+| `?plain` | 给订阅源和邮件用：没有样式，没有类名，只有所有阅读器都能显示的内容。 |
+
+歌曲叫 `music`，原文是 `[!music id=…]`，填的是 Apple Music 的编号。
+
+模块的样子改过、文章也更新了以后，部署钩子会被调用，带着 `"event": "blocks"` 和涉及的文章。
+
+小组件是一个框，指向 Inkstone 上的页面，各种宽度下的高度都已写好，所以网站只要允许放进来自你的 Inkstone 的框。再加一行，它就会跟着网页切换深浅色，里面展开内容时也会变高：
+
+```html
+<script src="https://write.example.com/widgets.js" defer></script>
+```
+
+订阅源和邮件里不能运行程序，那里显示的是一个带标题的链接。
+
+## 朗读
+
+能听的文章，每种有朗读的语言都带着 `audio`：
+
+```json
+{ "url": "https://write.example.com/media/….mp3", "seconds": 252.4,
+  "parts": [{ "from": 0, "to": 1.6, "begins": "雨季总会再来" }] }
+```
+
+`parts` 按顺序列出各段。`begins` 是这一段开头的文字，去掉空格，最多 24 个字，用来在网页上找到它。
+
+除非在设置的**朗读**里选了由主题决定，HTML 开头还会有 `<figure class="ink-speech">`，里面是一个 `<audio controls>`。`?draws=speech` 可以去掉它。再加一行，它就变成一直看得见的播放器，并给正在读的段落加上 `data-being-read`：
+
+```html
+<script src="https://write.example.com/speech.js" defer></script>
+```
+
+颜色取自周围的文字，背景用 `--ink-paper`，字体用 `--ink-font`。自己绘制播放器的网站，必须注明声音由 AI 合成，这是语音服务的要求。
+
+朗读可能在文章发布以后才做好。这时部署钩子会被调用，带着 `"event": "speech"`。
+
+## 用上主题的颜色
+
+模块会沿用周围文字的字体和颜色，什么都不做也合适。想更贴近你的网站，就在网站自己的样式里多告诉它一些：
+
+```css
+body {
+  --ink-accent: var(--brand);
+  --ink-radius: 4px;
+}
+```
+
+| 变量 | 是什么 | 不设时 |
+| --- | --- | --- |
+| `--ink-accent` | 要突出的部分，比如对话里自己这一边 | 文字颜色 |
+| `--ink-on-accent` | 突出部分上面的字 | 黑或白，哪个清楚用哪个 |
+| `--ink-fill` | 卡片的底色 | 很淡的文字颜色 |
+| `--ink-line` | 边框和分隔线 | 淡一些的文字颜色 |
+| `--ink-soft` | 次要的字 | 浅一些的文字颜色 |
+| `--ink-radius` | 圆角 | `12px` |
+| `--ink-font` | 字体 | 和周围一样 |
+| `--ink-serif` | 诗歌的字体 | Songti、Noto Serif、Georgia |
+| `--ink-space` | 上下的空白 | `1.5em` 到 `2em` |
+
+写在主题设置颜色的地方，或者更里面一层。像上面那样用主题的变量来写，深色模式下会跟着变。它们影响不到框里面。自己做的模块里写 `var(--ink-accent)`，其余交给这张表。
+
+## 分享时的图片
+
+没有封面的文章，分享链接时也有图片，由 [OGIS](https://github.com/bunizao/ogis) 画。样式在设置的对接里选。这个服务会收到标题、摘要、作者、第一个标签、日期，还有你的名字、标志和强调色；你查看草稿的分享卡片时也会。默认是 `https://og.tuuhub.com`，可以在**分享图服务**里换成自己的，清空就不用图片。
+
+OGIS 的其他选项可以写在地址里：`https://og.example.com/api/og?pixelFont=zpix`。
+
+别的服务也行，只要地址里写明什么放在哪里：`https://img.example.com/{title}.png?by={author}`。可以用 `{title}`、`{excerpt}`、`{site}`、`{author}`、`{avatar}`、`{tag}`、`{date}`、`{icon}`、`{accent}`、`{lang}`，以及每一版都会变的 `{ts}`。
+
+网页的 `og:image` 用正文的 `seo.image`：有封面是封面，没有就是这张图，也可能是空的。`shareImage` 始终只是封面。写成文件的网站里它叫 `{share_image}`，Astro 的包里叫 `shareImage`。
+
+## 文件开头的几行
+
+用 Markdown 文件做的网站，文件开头的几行由 Inkstone 按模板写，在设置、对接、**仓库**里。没有内容的那一行会省掉。
+
+```yaml
+title: {title}
+date: {date}
+tags: {tags}
+cover: { image: {cover}, alt: {cover_alt} }
+layout: essay
+```
+
+可以填的有：`{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}`。
+
+不公开列出的文章，需要有一行带 `{unlisted}` 或 `{list}`，而且主题认得它。没有的话这些文章不会送过去。
+
+## 在外面设置
+
+第一个网站可以不打开应用就设好：数据文件夹里的 `config.json`，按 `compose.yaml` 里的写法挂载进来；Cloudflare 上则是 `wrangler.jsonc` 里的 `CONFIG`。每一项都可选，应用里设过的优先。
+
+```json
+{
+  "site": {
+    "post": "https://example.com/blog/{slug}",
+    "translation": "https://example.com/{lang}/blog/{slug}"
+  },
+  "draft": "https://example.com/draft/{key}/{lang}",
+  "preview": "https://example.com/api/preview"
+}
+```
+
+部署钩子和站点密钥是环境变量 `SITE_HOOK` 和 `SITE_TOKEN`。
+
+## 网站原有的标记
+
+如果你的网站认得一些不是在 Inkstone 里做的标记，在 `config.json` 里描述它们，写的时候就会检查：
+
+```json
+{
+  "directives": {
+    "map": {
+      "kind": "block",
+      "attributes": {
+        "id": { "required": true, "pattern": "^[a-z0-9-]+$" },
+        "zoom": { "pattern": "^\\d+$" }
+      },
+      "label": "Map",
+      "about": "A walk, by the id in its address.",
+      "from": "^https://example\\.com/walks/(?<id>[a-z0-9-]+)"
+    }
+  },
+  "code": {
+    "chart": { "label": "Chart", "about": "One bar per line.", "start": "Monday: 3" }
+  }
+}
+```
+
+`code` 是网站会画成别的东西的代码块。有 `label` 的会出现在插入菜单里；`about` 和 `start` 告诉 agent 怎么写。`from` 是网址的格式：粘贴这样的网址，或者导入的文章里嵌着它，标记会自动写好，属性取自有名字的分组。这些标记总是原样送出。
+
+## 写的时候看到模块
+
+在 Inkstone 里做的模块，写的时候就能看到样子。只有你的网站才画得出来的，给一个能显示它的地址：
+
+```json
+{ "preview": "https://example.com/api/preview" }
+```
+
+Inkstone 会请求它：`POST { "html": "<p>[!map id=…]</p>", "lang": "en" }`，HTML 和已发布文章里的一样，带着第一个网站的密钥作为 Bearer 令牌。所以通常只要调用一次网站原本用来显示文章的代码：
+
+| 回答 | 结果 |
+| --- | --- |
+| `{ "html": "<link rel=\"stylesheet\" href=\"https://…\"><div>…</div>" }` | 用它带来的样式显示，不运行脚本。网址要写完整。深色主题下，外面的页面是 `<html class="dark" data-theme="dark">`。 |
+| `{ "frame": "https://…/embed?id=1&theme={theme}", "height": 320 }` | 一个独立的网页，脚本也能运行。它可以给外层发一条带 `height` 的消息来设置高度。 |
+| `{ "problem": "There is no such walk." }` | 显示在原文下面，也可以和上面两种一起用。 |
+
+样式和字体可以来自预览的地址和文章的地址。

@@ -43,7 +43,7 @@ Once every paragraph is there, the reading goes out with the post when you publi
 
 With **Generate on publishing**, missing paragraphs are generated after each publication and added when they are ready. The post does not wait for them.
 
-With **Player** set to **Set by the theme**, your site draws the player itself. See [For your site](https://github.com/TuuHub/inkstone/blob/main/docs/reference/site.md#speech).
+With **Player** set to **Set by the theme**, your site draws the player itself. See [Connect by API](api.md#speech).
 
 ## Cost
 

@@ -1055,8 +1055,9 @@ export const zh = {
   'Notes and spaces': '笔记和空间',
   'Server': '服务器',
   'Your site': '接到网站',
+  'Any other site': '其他网站',
   'Installing it': '安装',
   'Running it': '部署以后',
-  // Headings a question mark leads to, as they stand in docs/
+  // Headings a question mark leads to, as they stand in src/manual
   'Share a note': '分享笔记',
 };
