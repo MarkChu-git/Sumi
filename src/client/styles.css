@@ -1355,6 +1355,8 @@ textarea.title::placeholder { opacity: 0.45; }
 .prop-button:hover, .prop-button[aria-expanded='true'] { background: var(--hover); }
 .prop-button[data-blank] { color: var(--ink-3); }
 .prop-note { width: 100%; padding: 2px 0 6px; font-size: 12px; line-height: 18px; color: var(--ink-3); }
+/* The note has the next line to itself, and does not press the field to nothing. */
+.prop-value:has(> .prop-note) > .line { flex-basis: 100%; }
 .prop-tall { display: grid; gap: 4px; margin-top: 8px; }
 .prop-tall .prop-name { justify-content: space-between; width: auto; min-height: 24px; }
 .prop-tall .field { min-height: 32px; }

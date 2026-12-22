@@ -326,7 +326,7 @@ export const zh = {
   'Only lowercase letters, numbers and hyphens': '只用小写字母、数字、汉字、连字符',
   'Taken': '已被占用',
   'Use this': '用这个',
-  'The old address will lead here': '旧网址将自动跳转至此',
+  'Old links will lead here': '旧链接将自动跳转至此',
   'The site has to redirect the old address': '旧网址需由网站设置跳转',
   'Time zone': '时区',
   'Not a time zone': '时区无效',
