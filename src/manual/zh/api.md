@@ -14,7 +14,7 @@
 
 ## 用自己的页面显示草稿
 
-不设置的话，预览用的是自带的阅读页。想在发布前看到文章在你网站上的样子，把显示草稿的页面填到设置、对接、**草稿预览页**：`https://example.com/draft/{key}/{lang}`。第一个网站也可以[在外面设置](#在外面设置)。
+不设置的话，预览会借用一篇已发布文章的页面，找到正文的位置，把草稿放进去。在正文最后放一个带 `data-inkstone-release` 的元素，就一定找得到。还没有已发布的文章时，用的是自带的阅读页。想让草稿和网站上显示得完全一样，把显示草稿的页面填到设置、对接、**草稿预览页**：`https://example.com/draft/{key}/{lang}`。第一个网站也可以[在外面设置](#在外面设置)。
 
 这个页面请求 `GET /api/site/drafts/{key}`，带上 `Authorization: Bearer <站点密钥>`，得到 `{ "post": … }`，格式和已发布的文章一样，照常显示就行。一个 key 只能打开一篇文章，12 小时内有效。这个页面不要缓存，不要让搜索引擎收录，并且要允许你的 Inkstone 把它放进框里。
 
@@ -29,6 +29,8 @@ parent.postMessage('inkstone:ready', editor);
 ```
 
 从不发送 `inkstone:ready` 的页面，会由外面重新加载。
+
+有深浅两种样子的页面可以跟着编辑器走：框的 `window.name` 一开始就是 `inkstone:light` 或 `inkstone:dark`，切换时会用消息发来同样的词。收到后写进 `window.name`，下次加载时还认得。
 
 ## HTML 是什么样
 

@@ -190,3 +190,6 @@ export function pagesOf(post: Published, { generator, place, front }: Form, usua
     return { path: pathOf(place, { slug: post.slug, lang, usual, date: post.publishedAt }), text: `${frontOf(front, values)}\n${bodyOf({ ...partsOf(text), release: post.release }, PROFILES[generator])}` };
   });
 }
+
+/** A text as such a site would show it: what is Markdown read as sites read it, and not as it was written here. */
+export const shownBy = (text: Whole): string => strict.parse(bodyOf({ ...text, release: '' }, { html: 'bare', footnotes: 'links' }), { async: false });
