@@ -26,8 +26,16 @@ const scaled: Plugin = {
     : undefined),
 };
 
+/** The face of every page is asked for with it: words that change their face after they are there jump. */
+const face: Plugin = {
+  name: 'face',
+  transformIndexHtml: { order: 'post', handler: (_, { bundle }) => Object.keys(bundle ?? {})
+    .filter((name) => /inter-latin-wght-normal-[\w-]+\.woff2$/u.test(name))
+    .map((name) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: true, href: `/${name}` }, injectTo: 'head-prepend' as const })) },
+};
+
 export default defineConfig({
-  plugins: [react(), later, scaled],
+  plugins: [react(), later, scaled, face],
   build: {
     target: 'es2023', cssTarget: ['chrome125', 'safari18', 'firefox128'], assetsInlineLimit: 0, chunkSizeWarningLimit: 900,
     rollupOptions: {

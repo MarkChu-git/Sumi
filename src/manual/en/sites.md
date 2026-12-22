@@ -33,7 +33,7 @@ Many feeds only give the latest posts. To bring all of them, [import an export](
 
 Once your site has a published post, the preview borrows its page and puts the draft in its place. There is nothing to install.
 
-Parts of the page may still speak of the other post, such as its tags and its number of words. Code is not coloured, and scripts of your theme do not run. A site with a **Draft preview** of its own shows drafts exactly.
+Parts of the page may still speak of the other post, such as its tags and its number of words. The colours in code may differ a little, and scripts of your theme do not run. A site with a **Draft preview** of its own shows drafts exactly.
 
 ## More than one site
 

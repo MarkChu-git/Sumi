@@ -8,7 +8,9 @@ import { join } from 'node:path';
 
 import type { Pages } from '../src/server/app.ts';
 import { readDoc, SHELF, type Doc } from '../src/client/docs.ts';
+import { keysOn } from '../src/shared/keys.ts';
 import { zh } from '../src/shared/words/zh.ts';
+import { drawDoc } from './page.tsx';
 
 type Tongue = 'en' | 'zh';
 const PICTURE = '/share.png';
@@ -48,37 +50,27 @@ function openingOf({ title, parts }: Doc, tongue: Tongue): string {
   return said.replace(/[:：]$/u, '');
 }
 
-/** As Docs.tsx draws it, so that nothing jumps when the app takes over. */
-function drawDoc(id: string, tongue: Tongue, { html }: Doc): string {
-  const links = SHELF.map(({ name, docs }) => {
-    const rows = docs.filter(([other]) => IDS.includes(other)).map(([other, label]) => `<li><a class="side-row" href="${pathOf(other, tongue)}"${other === id ? ' aria-current="page"' : ''}><span class="row-label">${quote(named(label, tongue))}</span></a></li>`);
-    return `<section><h2>${quote(named(name, tongue))}</h2><ul>${rows.join('')}</ul></section>`;
-  });
-  const inside = tongue === 'zh' ? html.replaceAll('href="/docs/', 'href="/docs/zh/') : html;
-  return `<style>@media(max-width:860px){#root .side{display:none}#root .sheet{margin:0;border:0;border-radius:0}}#root .side-back{padding-left:26px}#root .side-scroll{padding-top:52px}#root .row-label{padding-left:26px}</style><div class="app" data-side="true"><div class="side"><nav aria-label="${named('Docs', tongue)}"><div class="side-top"><span class="side-back">${named('Docs', tongue)}</span></div><div class="side-scroll">${links.join('')}</div></nav></div><main class="sheet"><header class="head"></header><div class="scroll"><div class="doc-page"><article class="doc">${inside}</article></div></div></main></div>`;
-}
-
 // --- What each page says ----------------------------------------------------------------
 
 interface Told { tongue: Tongue; title: string; about: string; /** Where it is found, null where it is not to be. */ at: string | null; more: string; body: string }
 
-function teller(origin: string): (path: string, tongue: Tongue) => Told {
+function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) => Told {
   const read = new Map<string, Doc>();
-  const docOf = (id: string, tongue: Tongue): Doc => {
-    const key = `${tongue}/${id}`;
-    const doc = read.get(key) ?? readDoc(readFileSync(join(FOLDER, `${key}.md`), 'utf8'), { origin });
+  const docOf = (id: string, tongue: Tongue, mac = false): Doc => {
+    const key = `${tongue}/${id}${mac ? '/mac' : ''}`;
+    const doc = read.get(key) ?? readDoc(readFileSync(join(FOLDER, tongue, `${id}.md`), 'utf8'), { origin, keys: (text) => keysOn(mac, text) });
     read.set(key, doc);
     return doc;
   };
   const facts = (...all: object[]) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': all }).replaceAll('<', '\\u003c')}</script>`;
   const site = { '@type': 'WebSite', '@id': `${origin}/#site`, name: NAME, url: `${origin}/`, inLanguage: ['en', 'zh'], publisher: MAKER };
 
-  return (path, usual) => {
+  return (path, usual, mac) => {
     const [, asked, name = 'start'] = /^\/docs(?:\/(en|zh)(?=\/))?(?:\/([\w-]+))?\/?$/u.exec(path) ?? [];
     const tongue = (asked as Tongue | undefined) ?? usual;
     const { docs } = SAYS[tongue];
     if (path.startsWith('/docs') && IDS.includes(name)) {
-      const doc = docOf(name, tongue);
+      const doc = docOf(name, tongue, mac);
       const about = openingOf(doc, tongue);
       const at = `${origin}${pathOf(name, tongue)}`;
       const other = (['en', 'zh'] as const).map((one) => `<link rel="alternate" hreflang="${one}" href="${origin}${pathOf(name, one)}" />`).join('');
@@ -87,7 +79,11 @@ function teller(origin: string): (path: string, tongue: Tongue) => Told {
         more: `${other}<link rel="alternate" hreflang="x-default" href="${origin}${pathOf(name, 'en')}" />${facts(site,
           { '@type': 'TechArticle', headline: doc.title, description: about, inLanguage: tongue, url: at, image: `${origin}${PICTURE}`, isPartOf: { '@id': site['@id'] }, author: MAKER, publisher: MAKER },
           { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: docs, item: `${origin}${pathOf('start', tongue)}` }, { '@type': 'ListItem', position: 2, name: doc.title, item: at }] })}`,
-        body: `<div id="root">${drawDoc(name, tongue, doc)}</div>`,
+        body: `<div id="root">${drawDoc({
+          id: name, tongue, doc, pathOf: (id) => pathOf(id, tongue),
+          groups: SHELF.map((group) => ({ name: named(group.name, tongue), docs: group.docs.filter(([id]) => IDS.includes(id)).map(([id, label, icon]) => [id, named(label, tongue), icon]) })),
+          words: { docs: named('Docs', tongue), all: docs, search: named('Search', tongue), edit: named('Edit@text', tongue) },
+        })}</div>`,
       };
     }
     const { title, about } = SAYS[tongue];
@@ -125,6 +121,11 @@ const sitemap = (origin: string) => {
   const page = (id: string, tongue: Tongue) => `<url><loc>${origin}${pathOf(id, tongue)}</loc>${(['en', 'zh'] as const).map((one) => `<xhtml:link rel="alternate" hreflang="${one}" href="${origin}${pathOf(id, one)}"/>`).join('')}</url>`;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${origin}/</loc></url>${IDS.flatMap((id) => [page(id, 'en'), page(id, 'zh')]).join('')}</urlset>\n`;
 };
+/** The manual takes a small part of the app, which is asked for at once. The rest is not, and is none of a reader's business. */
+const forReading = (page: string) => {
+  const reader = /"(\/assets\/reader-[\w-]+\.js)"/u.exec(page)?.[1];
+  return page.replace(/<link rel="(?:prefetch|later)"[^>]*>\s*/gu, '').replace('</head>', reader ? `<link rel="modulepreload" crossorigin href="${reader}" /></head>` : '</head>');
+};
 /** For language models, which rather read a list than a page. */
 const llms = (origin: string, tell: (path: string, tongue: Tongue) => Told) => `# ${NAME}\n\n> ${SAYS.en.about}\n\n## Docs\n\n${IDS.map((id) => { const { title, about } = tell(pathOf(id, 'en'), 'en'); return `- [${title.replace(` - ${SAYS.en.docs}`, '')}](${origin}${pathOf(id, 'en')}): ${about}`; }).join('\n')}\n`;
 
@@ -144,8 +145,9 @@ export function shared(pages: Pages, origin: string): Pages {
       if (file) return new Response(file[1](), { headers: { ...headers, 'Content-Type': `${file[0]}; charset=utf-8`, 'Cache-Control': 'public, max-age=3600' } });
       const answer = await pages.file(path, request, headers);
       if (!answer.ok || !answer.headers.get('content-type')?.startsWith('text/html')) return answer;
-      const told = tell(path, tongueOf(request));
-      const page = (await pages.index())
+      const told = tell(path, tongueOf(request), /Mac|iPhone|iPad/u.test(request.headers.get('user-agent') ?? ''));
+      const index = await pages.index();
+      const page = (path.startsWith('/docs') && told.at ? forReading(index) : index)
         .replace(/<html lang="[^"]*"/u, `<html lang="${told.tongue}"`)
         .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(told.title)}</title>`)
         .replace(/<meta name="robots"[^>]*>/u, (tag) => (told.at ? '<meta name="robots" content="index, follow, max-image-preview:large" />' : tag))

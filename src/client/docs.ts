@@ -22,7 +22,7 @@ export interface Doc { title: string; html: string; parts: { /** Where on the pa
 export const placeOf = (heading: string): string => heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/gu, '-');
 
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-/** A key to press, and not something to type in. */
+/** A key to press, and not something to type in. The sign alone is named where the text says what it is elsewhere. */
 const isPress = (text: string) => /^(?:[⌘⌥⇧]+.?|[A-Z?])$/u.test(text) || text === '↑' || text === '↓';
 
 /** `origin` takes the place of the address the examples use. */
@@ -37,7 +37,7 @@ export function readDoc(source: string, { origin, keys = (text) => text }: { ori
         return `<h${depth} id="${escape(at)}">${this.parser.parseInline(tokens)}</h${depth}>`;
       },
       codespan({ text }) {
-        return isPress(text) ? `<kbd>${escape(keys(text).trim())}</kbd>` : `<code>${escape(text)}</code>`;
+        return isPress(text) ? `<kbd>${escape(text === '⌘' ? text : keys(text).trim())}</kbd>` : `<code>${escape(text)}</code>`;
       },
       link({ href, tokens }) {
         const inside = this.parser.parseInline(tokens);
