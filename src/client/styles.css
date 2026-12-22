@@ -1539,7 +1539,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .speech { display: flex; flex-direction: column; width: calc(var(--aside) - 1px); height: 100%; }
 .speech-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 8px 8px; }
 .speech-top .line { margin-left: 10px; }
-.speech-top [data-set]::after { content: ''; position: absolute; top: 5px; right: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.speech-top [data-set]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .speech-style { padding: 0 12px 12px; }
 .speech-style .field { min-height: 72px; }
 .speech-parts { flex: 1; min-height: 0; padding: 0 8px 12px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
