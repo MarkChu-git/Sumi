@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { footnotes } from '../src/client/editor/Lint.ts';
 import * as Y from 'yjs';
 
-import { pictureIn } from '../src/client/glimpses.ts';
+import { picturesIn, pictureIn, usedBefore, type Glimpse } from '../src/client/glimpses.ts';
 import { codeInfo, withLanguage, withName } from '../src/shared/text/info.ts';
 import { withFootnotes } from '../src/server/body.ts';
 import { Texts } from '../src/server/text.ts';
@@ -278,4 +278,17 @@ test('a long text with no address in it is written at once', () => {
   const from = performance.now();
   texts.toMarkdown(node);
   expect(performance.now() - from).toBeLessThan(1000);
+});
+
+test('pictures used before: each once, the last first, with what any place says of them', () => {
+  const seen = (markdown: string): Glimpse => ({ rev: 1, opening: '', picture: '', words: 0, pictures: picturesIn(texts.piece(markdown)) });
+  const post = (id: string, updatedAt: string, more = {}) => ({ id, title: id, lang: 'en', langs: [], shareImage: '', shareImageAlt: '', updatedAt, ...more }) as unknown as Parameters<typeof usedBefore>[0][number];
+  const found = usedBefore(
+    [post('old', '2026-01-01'), post('new', '2026-02-01', { langs: ['zh'], shareImage: 'https://example.com/a.png' })],
+    {
+      old: seen('![](https://example.com/b.png)\n\n![rain](https://example.com/a.png)\n\n:::gallery\n![c](https://example.com/c.png)\n![d](https://example.com/d.png)\n:::'),
+      'new:zh': seen('![](https://images.unsplash.com/photo-1)\n\n![雨](https://example.com/e.png)'),
+    },
+  );
+  expect(found.map(({ src, alt, title }) => [src.at(-5), alt, title])).toEqual([['a', 'rain', 'new'], ['e', '雨', 'new'], ['b', '', 'old'], ['c', 'c', 'old'], ['d', 'd', 'old']]);
 });
