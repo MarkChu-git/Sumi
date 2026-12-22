@@ -64,7 +64,7 @@ test('blocks of more than text go out as markup that needs no script', () => {
 
 test('a file goes out as a link that says what it is and keeps its name', () => {
   const kept = `https://ink.example/media/${'a'.repeat(32)}.pdf`;
-  const html = texts.html(through(`:::file {src="${kept}" name="雨 季.pdf" size="1200000"}\n雨季 <b>报告</b>\n:::`).node);
+  const html = texts.html(through(`:::file {src="${kept}" name="雨 季.pdf" size="1200000"}\n雨季 &lt;b&gt;报告&lt;/b&gt;\n:::`).node);
   expect(html).toContain(`href="${kept}?name=${encodeURIComponent('雨 季.pdf')}" download="雨 季.pdf"`);
   expect(html).toContain('<div class="kg-file-card-title">雨季 &lt;b&gt;报告&lt;/b&gt;</div>');
   expect(html).toContain('PDF · 1.2 MB');
@@ -173,4 +173,60 @@ test('code inside bold or a link is read as one of the two', () => {
 
 test('a list of things to do goes out the way themes know it', () => {
   expect(texts.html(texts.fromMarkdown('- [x] a', blank()))).toBe('<ul class="contains-task-list" data-type="taskList"><li class="task-list-item" data-type="taskItem" data-checked="true"><input type="checkbox" disabled="" checked=""/><div><p>a</p></div></li></ul>');
+});
+
+/** What was said, with the marks on it. */
+const said = (node: ReturnType<typeof texts.piece>) => {
+  const parts: string[] = [];
+  node.descendants((child) => {
+    parts.push(child.isText ? `${child.text}${child.marks.map((mark) => `|${mark.type.name}`).join('')}` : `<${child.type.name}>`);
+  });
+  return parts;
+};
+const line = (text: string, ...marks: object[]) => ({ type: 'text', text, ...(marks.length ? { marks } : {}) });
+const [bold, italic, strike] = ['bold', 'italic', 'strike'].map((type) => ({ type }));
+const link = { type: 'link', attrs: { href: 'https://example.com/' } };
+
+test.each([
+  ...['# not a heading', '## x', '#', '- not a list', '+ x', '-', '---', '=', '1. not a list', '2026. x', '12) x', '|---|'].map((text) => [text, [line(text)]] as const),
+  ['a rule under a line', [line('a'), { type: 'hardBreak' }, line('---')]],
+  ['a table under a line', [line('a | b'), { type: 'hardBreak' }, line('--- | ---')]],
+  ['formulas that are none', [line('$x$ and $y$ and $5')]],
+  ['a link whose words look like one', [line('see '), line('[a](b) and [@key]', link)]],
+  ['a note before a bracket', [line('so [^1](as said)')]],
+  ['an address', [line('files at C:\\a_b')]],
+  ['italics between a sign and a letter', [line('（注）', italic!), line('后面')]],
+  ['bold between a sign and a letter', [line('it'), line('"so"', bold!), line('far')]],
+  ['struck out between a sign and a letter', [line('a'), line('(b)', strike!), line('c')]],
+  ['bold right after italics', [line('a -', italic!), line('[b]', bold!)]],
+] as const)('words that look like Markdown stay words: %s', (_name, content) => {
+  for (const type of ['paragraph', 'blockquote', 'bulletList']) {
+    const paragraph = { type: 'paragraph', content: [...content] };
+    const block = type === 'paragraph' ? paragraph : { type, content: [type === 'blockquote' ? paragraph : { type: 'listItem', content: [paragraph] }] };
+    const node = texts.schema.nodeFromJSON({ type: 'doc', content: [block] });
+    expect(said(texts.piece(texts.toMarkdown(node)))).toEqual(said(node));
+  }
+});
+
+test('an address with no link on it keeps its letters', () => {
+  for (const text of ['see https://example.com/a_b_c?x=*y* now', 'www.example.com/_a_', 'write to john_smith@example.com']) {
+    const node = texts.schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [line(text)] }] });
+    expect(texts.toMarkdown(node)).toBe(text);
+    expect(texts.piece(text).textContent).toBe(text);
+  }
+});
+
+test('code that holds a fence stays in one block', () => {
+  const node = texts.schema.nodeFromJSON({ type: 'doc', content: [
+    { type: 'codeBlock', attrs: { language: 'md' }, content: [line('```js\n1\n```\n````')] },
+    { type: 'htmlBlock', attrs: { html: '<pre>\n```\n</pre>' } },
+  ] });
+  expect(texts.toMarkdown(node)).toStartWith('`````md\n');
+  expect(texts.piece(texts.toMarkdown(node)).toJSON()).toEqual(node.toJSON());
+});
+
+test('tags for bold, italics and code are read, also one inside another', () => {
+  expect(said(texts.piece('<b>a</b> <em>b *c*</em> <del>d</del> <code>&lt;p&gt;</code> <T>'))).toEqual(['<paragraph>', 'a|bold', ' ', 'b c|italic', ' ', 'd|strike', ' ', '<p>|code', ' <T>']);
+  // A title is words alone.
+  expect(texts.piece(':::button {href="https://example.com/"}\nGo **on**\n:::').firstChild!.textContent).toBe('Go on');
 });
