@@ -648,6 +648,10 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .pictures-top input::-webkit-search-cancel-button { display: none; }
 .pictures-top .spinner { flex: none; margin-right: 6px; }
 .pictures-in { flex: 1; min-height: 0; padding: 12px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.pictures-kind { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-bottom: 6px; font-size: 13px; font-weight: 450; color: var(--ink-2); }
+.wall ~ .pictures-kind { margin-top: 18px; }
+.pictures-kind button { padding: 4px 8px; border-radius: 7px; color: var(--ink-3); }
+.pictures-kind button:hover { background: var(--hover); color: var(--ink); }
 .wall { --row: 168px; display: flex; flex-wrap: wrap; gap: 8px; transition: opacity 160ms; }
 .wall[data-dim] { opacity: 0.45; }
 /* The last row keeps its own size. */

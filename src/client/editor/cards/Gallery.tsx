@@ -193,7 +193,7 @@ function GalleryView(props: NodeViewProps) {
           many
           onClose={() => setPicking(false)}
           onFiles={(files) => void add(files)}
-          onAddress={({ src, w, h }) => set([...pictures, { src, alt: '', w, h }])}
+          onAddress={({ src, w, h, alt = '' }) => set([...pictures, { src, alt, w, h }])}
           onPhoto={(photo) => {
             set([...pictures, { src: photo.src, alt: photo.alt, w: photo.w, h: photo.h }]);
             void api.usePhoto(photo.src).catch(() => undefined);

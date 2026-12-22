@@ -299,7 +299,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
             if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble(t('The picture will not open')));
             else void insertFiles(editor.view, picked, files).then(() => editor.view.focus());
           }}
-          onAddress={(one) => (picking === 'gallery' ? insertGallery({ ...one, alt: '' }) : insertPicture({ type: 'figure', attrs: { ...one, alt: '', width: 'regular' } }))}
+          onAddress={(one) => (picking === 'gallery' ? insertGallery({ alt: '', ...one }) : insertPicture({ type: 'figure', attrs: { alt: '', ...one, width: 'regular' } }))}
           onPhoto={(photo) => {
             if (picking === 'gallery') insertGallery({ src: photo.src, alt: photo.alt, w: photo.w, h: photo.h });
             else insertPicture(photoBlock(photo, lang));
