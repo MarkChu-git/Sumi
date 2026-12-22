@@ -18,7 +18,7 @@ Without a site of your own the post appears at `/read`, on Inkstone itself. You 
 | Drafts | On their way out, not published yet |
 | Deferred | Drafts you [put off](publish.md#how-far-along-it-is) |
 | Published | What readers can open |
-| A space of notes | [Notes](notes.md), which never go out |
+| Any other space | What you [opened it for](notes.md): notes, a book, a diary, another site |
 
 The arrow in front of a name shows the titles in it, right in the sidebar. What is there when you open Inkstone is up to you: **Settings, Appearance, Open at start**.
 

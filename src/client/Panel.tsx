@@ -2,13 +2,13 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { ownKey } from '../shared/fields.ts';
-import { authorsOf, bodyId, inLang, isLent, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isLent, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
 import { Answer } from './Fields.tsx';
 import { Icon } from './icons.tsx';
-import { allows, languageName, publicUrl, useFields, useGlimpses, useKind, usePosts, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
+import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
 import { Area, Dot, Face, Line, Row, STATE_NAMES, useStanding } from './parts.tsx';
 import { go, to } from './route.ts';
@@ -40,7 +40,8 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
 }) {
   const world = useWorld();
   const { sync } = world;
-  const note = useKind(post) === 'notes';
+  const room = useRoom(post);
+  const note = room.kind === 'notes';
   const { languages, credits, comments } = useSettings();
   const fields = useFields(post);
   const glimpses = useGlimpses();
@@ -78,6 +79,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
     <div ref={root} className="panel-in">
       {note ? (
         <>
+          {hasSteps(room) && <Status post={post} lang={lang} />}
           <Place post={post} />
           <Row icon="tag" name={t('Tags')} field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Row>
           <Row icon="clock" name={t('Created')}><span className="prop-text">{moment(post.createdAt)}</span></Row>

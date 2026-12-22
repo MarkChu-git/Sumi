@@ -6,7 +6,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import type { Blocks } from '../shared/blocks/draw.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
-import { authorsOf, bodyId, inLang, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
 import { bring, pick } from '../shared/merge.ts';
@@ -49,7 +49,7 @@ const SEEN = string('With markdown: the version read_post gave you, or your last
 
 export const instructions = ({ music, credits }: SettingsFields) => `This is where the owner writes and publishes. You are a user here with a name of your own: the owner sees what you change as it happens and can undo it.
 
-Everything lies in a space (list_spaces). A site's space holds drafts and what readers have. A space for notes is the owner's own: its notes lie under one another, have no address and never go out. Do not carry what a note says into a post unless the owner asks for it.
+Everything lies in a space (list_spaces). A site's space holds drafts and what readers have. A space for notes is the owner's own: what is in it has no address and does not go out. In either kind they stand by date, or in an order of their own and under one another (sort). Do not carry what a note says into a post unless the owner asks for it.
 
 Texts are Markdown on the way in and out. Read a post before you edit it. Prefer edit_post with small find/replace edits over sending the whole text: the owner may be typing in it at the same moment. When you do send all of it, give the version it was made from, so that what they wrote since stays. Where you both changed the same words theirs stand, and yours go beside them as a suggestion.
 
@@ -117,14 +117,13 @@ const REFUSED: Record<string, string> = {
   main: 'The first space stays.',
   name: 'Another one goes by that name. Pick one that nobody can mix up with it.',
   nameless: 'It needs a name.',
-  kind: 'A space stays what it was made as.',
-  under: 'It can only lie under another note of the same space, and not under itself.',
+  under: 'It can only lie under another one of the same space, where those are sorted by hand, and not under itself.',
 };
 
 /** What a list shows of each. Of the rest it says nothing, so an agent does not know it from there. */
 const SHOWN: Partial<Record<ModelName, string[]>> = {
   post: ['title', 'space', 'under', 'tags', 'lang', 'langs', 'slug', 'visibility', 'featured', 'authors', 'publishedAt', 'archivedAt', 'stage', 'deferred'],
-  space: ['name', 'icon', 'address', 'translation', 'draft', 'draws', 'card', 'cardTheme', 'fields'],
+  space: ['name', 'icon', 'kind', 'sort', 'steps', 'address', 'translation', 'draft', 'draws', 'card', 'cardTheme', 'fields'],
   tag: ['name', 'slug'],
   block: ['label', 'form', 'about', 'example'],
 };
@@ -194,7 +193,7 @@ export class Agents {
   /** One that is there for readers, as a note is not. */
   private outgoing(input: Input, agent: Agent): Post {
     const post = this.post(input, agent);
-    if (this.store.kindOf(post) !== 'site') throw new Mistake('That is a note, and notes never go out. Moved into the space of a site it becomes a draft.');
+    if (this.store.kindOf(post) !== 'site') throw new Mistake('That is a note, and what is in its space does not go out. Moved into the space of a site it becomes a draft.');
     return post;
   }
 
@@ -356,7 +355,9 @@ export class Agents {
     }
     if (input.stage !== undefined || input.deferred !== undefined) {
       if (post?.live) throw new Mistake('Readers have it. Only a draft has a stage or can be deferred.');
-      if (post && this.store.kindOf(post) !== 'site' && input.space === undefined) throw new Mistake('A note is on its way nowhere. Only a draft has a stage or can be deferred.');
+      const space = input.space !== undefined ? spaceOf(this.store, input.space, agent) : post && this.store.get('space', post.space);
+      if (space && input.stage !== undefined && !hasSteps(space)) throw new Mistake('What is in this space does not say how far along it is. steps of save_space turns that on.');
+      if (space && input.deferred !== undefined && space.kind !== 'site') throw new Mistake('A note is on its way nowhere. Only a draft can be deferred.');
       for (const field of ['stage', 'deferred'] as const) if (input[field] !== undefined) set[field] = input[field];
     }
     if (input.space !== undefined) set.space = spaceOf(this.store, input.space, agent).id;
@@ -430,6 +431,12 @@ export class Agents {
     return this.store.kindOf(post) !== 'site' ? '' : isDeferred(post) ? 'deferred' : post.status;
   }
 
+  /** How far along it is, where that is said. */
+  private stageOf(post: Post): Stage | null {
+    const space = this.store.get('space', post.space);
+    return space && hasSteps(space) && !post.live && !post.archivedAt ? post.stage : null;
+  }
+
   private describe(post: Post) {
     const tags = this.store.list('tag');
     const space = this.store.get('space', post.space);
@@ -442,15 +449,20 @@ export class Agents {
       updated_at: post.updatedAt,
       open_comments: this.remarks.openOn(post),
     };
+    const stage = this.stageOf(post);
+    const said = stage ? { stage } : {};
+    const place = space && isByHand(space) ? { under: post.under || null, order: post.order, notes_under: this.store.list('post').filter(({ under }) => under === post.id).length } : {};
     if (space?.kind !== 'site') {
-      return { ...common, kind: 'note', ...(post.archivedAt ? { status: 'archived' } : {}), under: post.under || null, notes_under: this.store.list('post').filter(({ under }) => under === post.id).length, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks } };
+      return { ...common, kind: 'note', ...(post.archivedAt ? { status: 'archived' } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks } };
     }
     return {
       ...common,
       kind: 'post',
       slug: post.slug,
       status: this.statusOf(post),
-      ...(post.live ? {} : { stage: post.stage, ...(post.deferred ? { deferred: post.deferred } : {}) }),
+      ...said,
+      ...(!post.live && post.deferred ? { deferred: post.deferred } : {}),
+      ...place,
       ...(post.due ? { scheduled: { at: post.due.at, ...(post.due.trouble ? { did_not_go_out: DUE_TROUBLE[post.due.trouble] } : post.due.held.length ? { waits: DUE_TROUBLE.changed } : {}) } } : {}),
       visibility: post.visibility,
       featured: post.featured,
@@ -489,7 +501,7 @@ export class Agents {
       tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, the main one first. New names become new tags; look at list_tags before making one.' },
       featured: flag('Kept at the top of lists.'),
       visibility: string('unlisted: anyone with the address can read it, no list or search shows it.', { enum: ['public', 'unlisted'] }),
-      stage: string('How far along a draft is. ready: only its publishing is left. It asks nobody for anything; publish_post does.', { enum: [...STAGES] }),
+      stage: string('How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does.', { enum: [...STAGES] }),
       deferred: string('Puts a draft out of the way: a day such as 2026-05-01 on which it comes back by itself, or "someday". Empty brings it back now. Its stage stays.'),
       share_image: string('The cover: address of the picture for lists, link previews and the top of the page.'),
       share_image_alt: string('What the cover shows.'),
@@ -497,9 +509,9 @@ export class Agents {
       share_image_by: { type: ['object', 'null'], properties: { name: string('Whose picture it is.'), url: string('Where they are found.') }, description: 'Filled in by itself for a picture from find_photos.' },
       authors: list('Names of authors from get_settings, in the order they are named.'),
       published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone.'),
-      space: string('Where it is kept: id or name. Moving a note takes along what lies under it; moved into a site\'s space it becomes a draft, alone.'),
-      under: string('For a note: the id of the note it lies under. Empty for the top.'),
-      order: { type: 'number', description: 'For a note: among those beside it, the lowest first.' },
+      space: string('Where it is kept: id or name. Moved into a site\'s space a note becomes a draft. What lies under it comes along to a space sorted by hand, and stays behind for one sorted by date.'),
+      under: string('In a space sorted by hand: the id of the one it lies under. Empty for the top.'),
+      order: { type: 'number', description: 'In a space sorted by hand: among those beside it, the lowest first.' },
       canonical: string('Where this text first appeared, when that is elsewhere.'),
       noindex: flag('Ask search engines to leave it out.'),
       translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text but is not published.' },
@@ -518,14 +530,14 @@ export class Agents {
         name: 'list_posts',
         description: 'Posts and notes with their fields, the last changed first.',
         needs: 'read',
-        properties: { space: string('Only in this one: id or name.'), under: string('Only notes right under this one. Empty for those at the top.'), status: string('Only posts that are this. deferred: drafts the owner put off for now. archived: also notes.', { enum: ['draft', 'deferred', 'published', 'archived'] }), stage: string('Only drafts this far along.', { enum: [...STAGES] }), query: string('Words in the title, slug or text.'), limit: { type: 'integer', description: '50 when left out.' } },
+        properties: { space: string('Only in this one: id or name.'), under: string('Only those right under this one. Empty for those at the top.'), status: string('Only posts that are this. deferred: drafts the owner put off for now. archived: also notes.', { enum: ['draft', 'deferred', 'published', 'archived'] }), stage: string('Only drafts this far along.', { enum: [...STAGES] }), query: string('Words in the title, slug or text.'), limit: { type: 'integer', description: '50 when left out.' } },
         run: (input) => {
           const space = input.space === undefined ? null : spaceOf(this.store, input.space, agent).id;
           const words = String(input.query ?? '').toLowerCase().split(/\s+/u).filter(Boolean);
           const posts = this.posts(agent)
             .filter((post) => (space === null || post.space === space) && (input.under === undefined || post.under === input.under))
             .filter((post) => (input.status ? this.statusOf(post) === input.status : !post.archivedAt))
-            .filter((post) => input.stage === undefined || (this.statusOf(post) === 'draft' && post.stage === input.stage))
+            .filter((post) => input.stage === undefined || (this.stageOf(post) === input.stage && this.statusOf(post) !== 'deferred'))
             .filter((post) => {
               if (!words.length) return true;
               const text = `${Object.entries(post).filter(([key]) => /^(?:title|slug|excerpt)/u.test(key)).map(([, value]) => value).join(' ')} ${this.texts.read(this.store.doc(post.id)).textContent}`.toLowerCase();
