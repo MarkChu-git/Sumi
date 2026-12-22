@@ -50,7 +50,7 @@ export const CardKeys = Extension.create({
       props: {
         // Tells the card that the caret is in its line.
         decorations({ doc, selection: { $from, empty } }) {
-          return empty && LINED.has($from.parent.type.name) ? DecorationSet.create(doc, [Decoration.node($from.before(), $from.after(), { class: 'ed-here' })]) : null;
+          return empty && LINED.has($from.parent.type.name) ? DecorationSet.create(doc, [Decoration.node($from.before(), $from.after(), { class: 'ed-inside' })]) : null;
         },
       },
     })];

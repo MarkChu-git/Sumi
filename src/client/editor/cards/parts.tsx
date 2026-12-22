@@ -79,7 +79,7 @@ export function Ask({ value, onSave, label, placeholder, button, check }: {
             aria-label={label}
             aria-invalid={bad ? true : undefined}
             spellCheck={false}
-            autoComplete="off"
+            autoComplete="off" data-1p-ignore=""
             onChange={(event) => { setDraft(event.target.value); setBad(null); }}
             onKeyDown={(event) => {
               if (composing(event)) return;
@@ -174,7 +174,7 @@ export function AddressField({ icon, placeholder, onDone, onCancel, busy, upload
           aria-invalid={bad ? true : undefined}
           inputMode="url"
           spellCheck={false}
-          autoComplete="off"
+          autoComplete="off" data-1p-ignore=""
           onChange={(event) => { setValue(event.target.value); setBad(null); }}
           onPaste={(event) => {
             const text = event.clipboardData.getData('text/plain').trim();

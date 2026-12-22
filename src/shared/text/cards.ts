@@ -218,6 +218,9 @@ export const AudioNode = Node.create({
 
 // --- Pages from elsewhere --------------------------------------------------------------
 
+/** An address as it is said. */
+export const bareUrl = (url: string): string => url.replace(/^https?:\/\/(?:www\.)?/iu, '').replace(/\/$/u, '');
+
 export interface LinkFace { title: string; description: string; icon: string; site: string; author: string; image: string }
 
 export const BookmarkNode = Node.create({
@@ -254,7 +257,7 @@ export const BookmarkNode = Node.create({
     const { url, title, description, icon, site, author, image } = node.attrs as { url: string } & LinkFace;
     const card = ['a', { class: 'kg-bookmark-container', href: url },
       ['div', { class: 'kg-bookmark-content' },
-        ['div', { class: 'kg-bookmark-title' }, title || url],
+        ['div', { class: 'kg-bookmark-title' }, title || bareUrl(url)],
         ...(description ? [['div', { class: 'kg-bookmark-description' }, description]] : []),
         ['div', { class: 'kg-bookmark-metadata' },
           ...(icon ? [['img', { class: 'kg-bookmark-icon', src: icon, alt: '' }]] : []),

@@ -27,6 +27,7 @@ import { StoragePage } from './Storage.tsx';
 import { filesWaiting, keepPicture, whyNotSent } from './sync/files.ts';
 import { late } from './sync/renew.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
+import { Colour } from './ui/Colour.tsx';
 import { sure } from './ui/Over.tsx';
 import { ago, Button, Dialog, Keys, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
 
@@ -179,9 +180,9 @@ function Accent() {
       {ACCENTS.map(([colour, name]) => (
         <button key={name} type="button" className="swatch" title={name} aria-label={name} aria-pressed={accent === colour} style={colour ? { background: colour } : undefined} onClick={() => sync.set({ accent: colour })} />
       ))}
-      <label className="swatch swatch-own" title={t('Custom')} data-on={own || undefined} style={own ? { background: accent } : undefined}>
-        <input type="color" aria-label={t('Custom')} value={accent || '#4c62b8'} onChange={(event) => sync.set({ accent: event.target.value })} />
-      </label>
+      <Pop label={t('Custom')} placement="bottom-end" button={(props) => <button type="button" className="swatch swatch-own" title={t('Custom')} aria-label={t('Custom')} data-on={own || undefined} style={own ? { background: accent } : undefined} {...props} />}>
+        {() => <Colour value={accent || '#4c62b8'} onChange={(hex) => sync.set({ accent: hex })} />}
+      </Pop>
     </div>
   );
 }

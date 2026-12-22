@@ -8,6 +8,8 @@ Press `/` on an empty line, or the + beside it: pictures, galleries, video, audi
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
+To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are.
+
 ## Markdown works too
 
 | Type | To get |
@@ -19,6 +21,8 @@ Files can be dropped or pasted straight into the text. A link to a video, pasted
 | `>` and a space | A quote |
 | three backticks | A code block |
 | `---` | A divider |
+
+A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning.
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
 

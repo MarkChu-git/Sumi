@@ -57,7 +57,7 @@ function Connect({ bucket, onDone, onLeave }: { bucket: Storage['bucket']; onDon
           placeholder={placeholder}
           aria-invalid={bad ? true : undefined}
           aria-describedby={bad ? `${id}-${name}` : undefined}
-          autoComplete="off"
+          autoComplete="off" data-1p-ignore=""
           autoCapitalize="off"
           spellCheck={false}
           onChange={(event) => { setForm({ ...form, [name]: event.target.value }); if (bad) setTrouble(null); }}

@@ -195,7 +195,11 @@ const HeadingNode = Heading.extend({
   levels: [2, 3, 4],
 });
 
-export function textNodes(): Extensions {
+/** What a tab is in code. */
+export const CODE = { enableTabIndentation: true, tabSize: 2 };
+
+/** `code`: whether a block of code is among them; the editor has one of its own. */
+export function textNodes(code = true): Extensions {
   return [
     StarterKit.configure({
       heading: false,
@@ -205,7 +209,7 @@ export function textNodes(): Extensions {
       // Opening a text must not change it.
       trailingNode: false,
       link: { openOnClick: false, defaultProtocol: 'https', HTMLAttributes: { target: null, rel: null } },
-      codeBlock: { enableTabIndentation: true, tabSize: 2 },
+      codeBlock: code && CODE,
       dropcursor: { color: false, class: 'ed-dropcursor', width: 2 },
     }),
     Markdown.configure({ markedOptions: { gfm: true, breaks: true } }),
