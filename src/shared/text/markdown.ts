@@ -141,7 +141,11 @@ export function teachMarkdown(marked: unknown): void {
         const { rules } = this;
         this.rules = { ...rules, other: { ...rules.other, outputLinkReplace: /(?!)/u } };
         try {
-          return usual(this).link.call(this, src);
+          const token = usual(this).link.call(this, src) as { href: string; raw: string; tokens?: { type: string; title?: string | null }[] } | undefined;
+          // A picture that leads somewhere is one picture, and where it leads is told in its title.
+          const [picture, ...others] = token?.tokens ?? [];
+          if (picture?.type !== 'image' || others.length || /\{[^}]*\}\s*$/u.test(picture.title ?? '')) return token;
+          return { ...picture, raw: token!.raw, title: `${picture.title ?? ''} {link=${token!.href.replace(/\s/gu, '%20')}}`.trim() };
         } finally {
           this.rules = rules;
         }
