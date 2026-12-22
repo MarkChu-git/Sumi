@@ -14,6 +14,18 @@ const later: Plugin = {
     .map(({ fileName }) => ({ tag: 'link', attrs: { rel: 'later', href: `/${fileName}` }, injectTo: 'head' as const })) },
 };
 
+/**
+ * Every size of letters in the interface goes by `--type`, which is larger or smaller where somebody
+ * wants it so. Said in one place, so that the styles can say what they mean. Texts have sizes of their own.
+ */
+const scaled: Plugin = {
+  name: 'scaled',
+  enforce: 'pre',
+  transform: (code, id) => (id.split('?')[0]!.endsWith('/client/styles.css')
+    ? code.replaceAll(/(?<=[\s{;])(font|font-size|line-height):([^;{}]*\dpx[^;{}]*);/gu, (all, name: string, value: string) => (/calc|!important/u.test(value) ? all : `${name}:${value.replaceAll(/([\d.]+)px/gu, 'calc($1px * var(--type))')};`))
+    : undefined),
+};
+
 /** The face of every page is asked for with it: words that change their face after they are there jump. */
 const face: Plugin = {
   name: 'face',
@@ -23,7 +35,7 @@ const face: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), later, face],
+  plugins: [react(), later, scaled, face],
   build: {
     target: 'es2023', cssTarget: ['chrome125', 'safari18', 'firefox128'], assetsInlineLimit: 0, chunkSizeWarningLimit: 900,
     rollupOptions: {

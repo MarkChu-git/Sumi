@@ -20,6 +20,7 @@ import { useShell } from '../shell.ts';
 import { useDraws, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
+import { usePrefs } from '../prefs.ts';
 import { hasArrived, keep, settleFiles, takeFilm, takePicture, takeSound } from '../sync/files.ts';
 import { say, useLatest } from '../ui/ui.tsx';
 import { insertBlock } from './blocks.ts';
@@ -36,6 +37,7 @@ import { Composing } from './composing.ts';
 import { Changes, showChanges } from './changes.ts';
 import { Figure } from './Figure.tsx';
 import { Fill } from './Fill.tsx';
+import { Hand } from './hand.ts';
 import { HtmlBlock } from './HtmlBlock.tsx';
 import { useHost } from './host.ts';
 import { holdHere } from './here.ts';
@@ -123,6 +125,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   });
   const { sync } = useWorld();
   const { music, credits } = useSettings();
+  const { spell } = usePrefs();
   const takesSongs = useLatest(() => music);
   const files = React.useMemo(() => ({
     picture: bare ? refuse : (file: File) => takePicture(file, body),
@@ -151,6 +154,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Music.configure({ sources: songSources }),
       ...cards(files),
       CjkTyping,
+      ...(editable ? [Hand.configure({ lang })] : []),
       HtmlBlock,
       Lint.configure({ grammar: grammarNow }),
       Changes,
@@ -163,12 +167,12 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
-    ], [doc, lang, grammarNow, piecesNow, songSources, files, top, save, takesSongs, pick, remark, taken, carets, sync, body]),
+    ], [doc, lang, editable, grammarNow, piecesNow, songSources, files, top, save, takesSongs, pick, remark, taken, carets, sync, body]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
-      attributes: { class: bare ? 'prose doc' : 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: lang.startsWith('zh') ? 'false' : 'true' },
-    }), [lang, bare]),
+      attributes: { class: bare ? 'prose doc' : 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: String(spell && !lang.startsWith('zh')) },
+    }), [lang, spell, bare]),
   }, [doc]);
 
   const told = useLatest((next: Editor | null) => onEditor?.(next));

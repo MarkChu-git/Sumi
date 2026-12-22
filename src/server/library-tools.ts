@@ -8,10 +8,12 @@ import { authorLook } from '../shared/face/address.ts';
 import { below, MAIN, OWNER, slugify, type Author, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
 import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
+import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
 import type { Agent } from './auth.ts';
+import type { Backups, Plan } from './backup.ts';
 import type { Config } from './config.ts';
 import { faceOf, fetchOut, leadsOut } from './face.ts';
-import type { Files } from './files.ts';
+import type { Files, Refusal } from './files.ts';
 import { Mistake } from './mistake.ts';
 import { searchModels } from './outside.ts';
 import type { Outlets } from './outlets.ts';
@@ -26,6 +28,16 @@ import { flag, list, number, string, type Input, type Outcome, type Tool } from 
 const FILE_LIMIT = 50 * 1024 * 1024;
 const FILE_TIMEOUT = 60_000;
 
+/** What is the owner's own, and not the library's. */
+export interface Own {
+  /** Gives them another face, everywhere. False when it cannot be one. */
+  wear: (avatar: string) => boolean;
+  likes: () => Prefs;
+  /** Says what is wrong with it, or nothing. */
+  prefer: (set: Record<string, unknown>) => string | null;
+  backups?: Backups;
+}
+
 export interface Desk {
   store: Store;
   sites: Sites;
@@ -39,8 +51,7 @@ export interface Desk {
   posts: (agent: Agent) => Post[];
   /** Opens a note to whoever has its link, or shuts it. */
   share: (id: string, open: boolean, remarks: boolean | undefined, by: string) => Shared | null | undefined;
-  /** Gives the owner another face, everywhere. False when it cannot be one. */
-  wear: (avatar: string) => boolean;
+  own: Own;
   change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => Outcome;
 }
 
@@ -71,6 +82,28 @@ const SETTINGS: Record<string, [keyof SettingsFields, object]> = {
   credits: ['credits', flag('Naming the AI that helped.')],
   comments: ['comments', flag('Whether the site has comments by readers.')],
 };
+const orNone = (description: string, more: object = {}) => ({ type: ['string', 'null'], description, ...more });
+/** How the owner alone sees it, on every screen of theirs. */
+const LIKES: Record<string, [keyof Prefs, object]> = {
+  accent: ['accent', orNone('#rrggbb, empty for plain ink, or null for the one of the library.')],
+  opens: ['opens', string('What is there when Inkstone is opened.', { enum: ['last', 'all', 'waiting', 'new'] })],
+  list_is_dense: ['dense', flag('Posts lie closer together in the list.')],
+  list_covers: ['covers', flag('Their covers.')],
+  list_excerpts: ['openings', flag('How each begins.')],
+  list_tags: ['tags', flag('Their tags.')],
+  font: ['font', orNone('What the owner writes in, or null for the one of the library.', { enum: ['sans', 'serif', 'kai', 'mono', null] })],
+  text_size: ['size', { type: 'number', description: `In px, ${SIZES.least} to ${SIZES.most}.` }],
+  line_height: ['leading', { type: 'number', description: `${LEADINGS.least} to ${LEADINGS.most}.` }],
+  line_width: ['width', string('How long a line is.', { enum: ['narrow', 'regular', 'wide'] })],
+  indent: ['indent', flag('Paragraphs begin two characters in.')],
+  space_between_scripts: ['spaced', flag('A little air between Han characters and Latin letters. Nothing is put into the text.')],
+  focus: ['focus', string('What stays dark while the rest of the text steps back.', { enum: ['off', 'sentence', 'paragraph'] })],
+  typewriter: ['typewriter', flag('The line that is written stays at the same height.')],
+  length: ['count', flag('How long the text is, over it.')],
+  spelling: ['spell', flag('Marks words the browser does not know.')],
+  smart_punctuation: ['quotes', flag('Straight quotes, -- and ... become what they stand for as they are typed.')],
+  author: ['author', orNone('The id of who a new post is by, or null for the first of them.')],
+};
 const readSettings = ({ settings, db }: Store) => {
   const looks = looksIn(db);
   return { ...Object.fromEntries(Object.entries(SETTINGS).map(([name, [field]]) => [name, settings[field]])), authors: settings.authors.map(({ person, ...author }) => ({ ...author, ...(person === OWNER ? { person } : {}), avatar: authorLook({ ...author, person }, looks) })) };
@@ -79,7 +112,7 @@ const readSettings = ({ settings, db }: Store) => {
 /** Where a note that is handed out can be read. */
 export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
 
-export function libraryTools({ store, sites, outlets, files, texts, config, songs: shop, post, posts, share, wear, change }: Desk, agent: Agent): Tool[] {
+export function libraryTools({ store, sites, outlets, files, texts, config, songs: shop, post, posts, share, own: { wear, likes, prefer, backups }, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
@@ -192,12 +225,19 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         folder: string('Goes before the name of each file. None when left out.'),
         public: string('Address where anybody can read the bucket. Published posts then take their files from there.'),
         here: flag('Keeps new files on this server again.'),
+        again: string('The id of a bucket that was connected before, to put new files there again.'),
         move: flag('Brings the files that lie elsewhere to where new ones go. Goes on by itself; ask again to see how far it is.'),
       },
       run: async (input) => {
         if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
         if (input.here === true && input.endpoint !== undefined) throw new Mistake('Give either here or a bucket.');
         if (input.here === true) files.leave();
+        const say = (refused: Refusal) => new Mistake('field' in refused ? `The bucket was not taken: check ${refused.field}.` : `The bucket was not taken: ${{ unreachable: 'nothing answers at that address', denied: 'the key may not read and write there', public: 'the public address does not show its files', other: `it answered ${refused.code}` }[refused.trouble]}.`);
+        if (input.again !== undefined) {
+          const refused = await files.use(String(input.again));
+          if (refused === undefined) throw new Mistake('There is no bucket with that id. Give nothing to see those there are.');
+          if (refused) throw say(refused);
+        }
         if (input.endpoint !== undefined) {
           for (const address of [input.endpoint, input.public]) {
             const there = String(address ?? '').trim();
@@ -205,7 +245,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
             if (there && !await leadsOut(/^https?:/iu.test(there) ? there : `https://${there}`)) throw new Mistake('A bucket has to be out on the web. The owner can connect one inside their own network under settings.');
           }
           const refused = await files.connect({ ...input, prefix: input.folder });
-          if (refused) throw new Mistake('field' in refused ? `The bucket was not taken: check ${refused.field}.` : `The bucket was not taken: ${{ unreachable: 'nothing answers at that address', denied: 'the key may not read and write there', public: 'the public address does not show its files', other: `it answered ${refused.code}` }[refused.trouble]}.`);
+          if (refused) throw say(refused);
         }
         if (input.move === true) files.move();
         const { bucket, ...rest } = files.storage();
@@ -275,6 +315,30 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         return { ...readSettings(store), ...said };
       },
     },
+    {
+      name: 'set_preferences',
+      description: 'How the owner likes to read and write here: size and face of the text, the list, focus. Theirs alone, on every screen they use, and nothing readers see. Changes what is given, leaves the rest, and says how all of it stands.',
+      needs: 'manage',
+      properties: Object.fromEntries(Object.entries(LIKES).map(([name, [, about]]) => [name, about])),
+      run: (input) => {
+        if (agent.spaces !== null) throw new Mistake('This is for all the owner sees here, and you may only work in some spaces of it.');
+        const wrong = prefer(Object.fromEntries(Object.entries(input).map(([name, value]) => [LIKES[name]![0], value])));
+        if (wrong) throw new Mistake(`${wrong}.`);
+        const now = likes();
+        return Object.fromEntries(Object.entries(LIKES).map(([name, [field]]) => [name, now[field]]));
+      },
+    },
+    ...(backups ? [{
+      name: 'set_backups',
+      description: 'How often all of this is copied, and how many copies stay. Says how it stands and which copies there are. They lie beside the library, and only the owner can take one away.',
+      needs: 'manage',
+      properties: { every: string('A day, a week, or not at all.', { enum: ['day', 'week', 'off'] }), keep: { type: ['integer', 'null'], description: 'How many. null for all of them.' } },
+      run: (input) => {
+        if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
+        if (!backups.set(input as Partial<Plan>)) throw new Mistake('every is day, week or off, and keep is a number of copies or null.');
+        return { ...backups.plan, copies: backups.list() };
+      },
+    } satisfies Tool] : []),
     {
       name: 'add_file',
       description: 'Keeps a picture, sound or film here and gives its address and the Markdown that puts it in a text.',

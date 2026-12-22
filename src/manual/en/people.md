@@ -1,10 +1,10 @@
-# People
+# Members
 
 ## Share one post or one space
 
 Open a post, press **Share**, type a name or an email, choose **Read**, **Comment** or **Edit**, and send them the link you get. Inkstone sends no mail, so pass it on any way you like. For a space, right-click it in the sidebar and choose **Share**.
 
-The link works once, within 7 days. Whoever opens it gives a name and can begin. To write on another device too, they add a way to sign in under **Settings → Sign-in**.
+The link works once, within 7 days. Whoever opens it gives a name and can begin. To write on another device too, they add a way to sign in under **Settings, Account**.
 
 Somebody invited to one post does not see:
 
@@ -17,7 +17,7 @@ When you move a post into a shared space, Inkstone tells you first who will see 
 
 ## Invite a member
 
-To let somebody into several spaces or all of them, press **Invite** under **Settings → People**, give their email, what they may do and which spaces they see. You can change that here later, see what is shared with each of them, and take it back.
+To let somebody into several spaces or all of them, press **Invite** under **Settings, Members and agents**, give their email, what they may do and which spaces they see. You can change that here later, see what is shared with each of them, and take it back.
 
 ## What they may do
 

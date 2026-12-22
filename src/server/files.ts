@@ -64,13 +64,21 @@ export interface Ground {
 interface FileRow { name: string; size: number; place: string }
 interface BucketRow extends Bucket { id: string; used: number }
 
+/** What there is of each, for whoever wants to know what takes the room. */
+export type Kind = 'image' | 'video' | 'audio' | 'other';
+const kindOf = (name: string): Kind => (typeOf(name)?.match(/^(image|video|audio)\//u)?.[1] as Kind | undefined) ?? 'other';
+
 /** What the owner sees of it. The secret stays here. */
 export interface Storage {
   here: Ground['kind'];
   /** Null when files stay on the ground. */
   bucket: { address: string; region: string; prefix: string; key: string; public: string; /** From the environment, so not to be changed here. */ fixed: boolean } | null;
+  /** Every bucket that is known, the one in use too. */
+  buckets: { id: string; address: string; prefix: string; used: boolean }[];
   files: number;
   bytes: number;
+  /** How much of it is what. */
+  kinds: Record<Kind, number>;
   /** How many lie somewhere other than where new ones go. */
   elsewhere: number;
   moving: { done: number; of: number } | null;
@@ -272,17 +280,43 @@ export class Files {
 
   storage(): Storage {
     const used = this.used;
-    const { n, bytes } = this.db.query<{ n: number; bytes: number | null }, []>('SELECT COUNT(*) AS n, SUM(size) AS bytes FROM files').get()!;
+    const all = this.db.query<{ name: string; size: number }, []>('SELECT name, size FROM files').all();
+    const kinds: Storage['kinds'] = { image: 0, video: 0, audio: 0, other: 0 };
+    for (const { name, size } of all) kinds[kindOf(name)] += size;
     const fixed = Boolean(used && this.fixed && !this.db.query('SELECT 1 FROM buckets WHERE used = 1').get());
     return {
       here: this.ground.kind,
       bucket: used && { address: used.address, region: used.region, prefix: used.prefix, key: used.key, public: used.public, fixed },
-      files: n,
-      bytes: bytes ?? 0,
+      buckets: this.known().map(({ id, address, prefix }) => ({ id, address, prefix, used: id === used?.id })),
+      files: all.length,
+      bytes: all.reduce((sum, { size }) => sum + size, 0),
+      kinds,
       elsewhere: this.db.query<{ n: number }, [string]>('SELECT COUNT(*) AS n FROM files WHERE place <> ?').get(used?.id ?? HERE)!.n,
       moving: this.moving && { ...this.moving },
       failed: this.failed,
     };
+  }
+
+  private known(): (Bucket & { id: string })[] {
+    const rows = this.db.query<BucketRow, []>('SELECT * FROM buckets ORDER BY rowid').all();
+    const { fixed } = this;
+    return fixed && !rows.some(({ id }) => id === idOf(fixed)) ? [{ ...fixed, id: idOf(fixed) }, ...rows] : rows;
+  }
+
+  /** New files go to this bucket again, if it still takes them. */
+  async use(id: string): Promise<Refusal | null | undefined> {
+    const bucket = this.known().find((one) => one.id === id);
+    if (!bucket) return undefined;
+    const trouble = await attempt(bucket);
+    if (trouble) return refusal(trouble);
+    this.db.transaction(() => {
+      this.db.query('UPDATE buckets SET used = 0').run();
+      // The one from the environment has no row, and is used when no other one is.
+      this.db.query('UPDATE buckets SET used = 1 WHERE id = ?').run(id);
+    })();
+    this.failed = 0;
+    this.forget();
+    return null;
   }
 
   /** Tries a bucket with a file of its own, and only then puts new ones there. Null when all is well. */
@@ -402,7 +436,10 @@ async function settle(bucket: Bucket): Promise<Bucket | Refusal> {
     if (!first || trouble.code === 'public') first = trouble;
     if (/^(?:public|InvalidAccessKeyId|SignatureDoesNotMatch|AccessDenied|NoSuchBucket)$/u.test(trouble.code)) break;
   }
-  const { status, code } = first!;
+  return refusal(first!);
+}
+
+function refusal({ status, code }: BucketTrouble): Refusal {
   if (code === 'unreachable' || code === 'public') return { trouble: code };
   if (code === 'InvalidAccessKeyId') return { field: 'key', code };
   if (code === 'SignatureDoesNotMatch') return { field: 'secret', code };

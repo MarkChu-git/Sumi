@@ -7,7 +7,7 @@ collection of an Astro site. For Astro 6 and later.
 npm install inkstone-astro
 ```
 
-Put the site key, from Settings, Connection in Inkstone, into `.env` as
+Put the site key, from Settings, Sites in Inkstone, into `.env` as
 `INKSTONE_KEY`, and where the site is built. Then say where Inkstone is:
 
 ```ts
@@ -82,7 +82,7 @@ if (draft instanceof Response) return draft;
 <Post {...draft.data}><Fragment set:html={draft.html} /></Post>
 ```
 
-In Inkstone, set Settings, Connection, Draft page to
+In Inkstone, set Settings, Sites, Draft preview to
 `https://example.com/draft/{key}/{lang}`. The page keeps to Inkstone's frame and
 out of caches and searches. Code in it has no colours yet; it gets them when the
 post goes out.

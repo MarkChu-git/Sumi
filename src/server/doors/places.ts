@@ -3,6 +3,7 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 
 import type { House } from '../app.ts';
+import { siteAt } from '../face.ts';
 import type { OutletInput } from '../outlets.ts';
 import type { BucketInput } from '../s3.ts';
 import { json, no, runs, sent, type Env } from './door.ts';
@@ -12,6 +13,12 @@ export const places = ({ sites, outlets, files }: House) => {
 
   return new Hono<Env>()
     .get('/sites', runs, () => json({ sites: sites.all() }))
+    /** What is known of a site that is not here yet. */
+    .post('/sites/look', runs, async (c) => {
+      const { address } = await sent<{ address: string }>(c);
+      const found = await siteAt(String(address ?? ''));
+      return found ? json(found) : no(404, 'site');
+    })
     .patch('/sites/:id', runs, known, async (c) => {
       const id = c.req.param('id');
       const { hook } = await sent<{ hook: string }>(c);
@@ -42,5 +49,10 @@ export const places = ({ sites, outlets, files }: House) => {
       return refused ? json(refused, 400) : json(files.storage());
     })
     .delete('/storage', runs, () => { files.leave(); return json(files.storage()); })
+    // One that was connected before takes the new files again.
+    .post('/storage/buckets/:id', runs, async ({ req }) => {
+      const refused = await files.use(req.param('id'));
+      return refused === undefined ? no(404) : refused ? json(refused, 400) : json(files.storage());
+    })
     .post('/storage/move', runs, () => { files.move(); return json(files.storage()); });
 };

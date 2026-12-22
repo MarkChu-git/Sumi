@@ -22,6 +22,7 @@ import { AuthorPick, Panel } from './Panel.tsx';
 import { Head } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
 import { Area, Face, lengthOf } from './parts.tsx';
+import { usePrefs } from './prefs.ts';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
@@ -60,6 +61,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const world = useWorld();
   const { sync, library } = world;
   const { name } = useSettings();
+  const { count } = usePrefs();
   const writes = useAllows('write', post);
   const speaks = useAllows('suggest', post);
   const publishes = useAllows('publish', post);
@@ -259,7 +261,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             <p className="meta">
               {!note && <Byline post={post} fixed={!writes || (!post.authors.length && isLent(post.space))} />}
               {!note && !post.live && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} />}
-              <span>{lengthOf(info?.words ?? 0, lang)}</span>
+              {count && <span>{lengthOf(info?.words ?? 0, lang)}</span>}
               <Saved post={post} onHistory={() => setHistory(true)} />
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
               {!note && writes && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" size={14} />{t('Add cover')}</button>}
@@ -333,7 +335,7 @@ function Byline({ post, fixed }: { post: Post; /** Only to be read here. */ fixe
   const authors = authorsOf(post, settings);
   const names = authors.map((author) => <span key={author.id}><Face of={author} size={18} />{author.name || t('Untitled')}</span>);
   if (fixed) return names.length ? <span className="meta-by">{names}</span> : null;
-  if (!authors.length) return <button type="button" onClick={() => go(to.settings('authors'))}><Icon name="user" size={14} />{t('Add author')}</button>;
+  if (!authors.length) return <button type="button" onClick={() => go(to.settings('site'))}><Icon name="user" size={14} />{t('Add author')}</button>;
   return (
     <AuthorPick post={post} onChange={(ids) => sync.update('post', post.id, { authors: ids })} className="meta-by">
       {names}

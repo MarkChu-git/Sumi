@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import * as sqlite from 'bun:sqlite';
 import { join as path } from 'node:path';
 
-import { backUp } from '../src/server/backup.ts';
+import { Backups } from '../src/server/backup.ts';
 import { kept } from '../src/server/speech/makers.ts';
 import { encode, join, readTrack, readWave, soundFrom } from '../src/server/speech/sound.ts';
 import { Texts } from '../src/server/text.ts';
@@ -220,7 +220,7 @@ test('a key goes in and never comes out', async () => {
   await ask('PATCH', 'speech', { voices: { gemini: 'Achernar' } });
 
   // Nor is it in the copies that are put somewhere else.
-  const copy = backUp(at.up!.db as never, path(at.folder, 'backups'))!;
+  const copy = new Backups(at.up!.db as never, path(at.folder, 'backups')).run()!;
   expect(new sqlite.Database(copy, { readonly: true }).query('SELECT * FROM speech_keys').all()).toEqual([]);
   expect((await Bun.file(copy).bytes().then((bytes) => Buffer.from(bytes))).includes(KEY)).toBe(false);
   expect((await ask<SpeechSettings>('GET', 'speech')).data.keys.gemini).toBe(true);

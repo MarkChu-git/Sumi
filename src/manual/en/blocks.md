@@ -8,7 +8,7 @@ Settings, Blocks. Say what you would like, "a book with its cover, author and a 
 
 - **Any chat.** Copy for an agent puts your wish and all there is to know about blocks on the clipboard. Paste its answer back on the same page: you see the block before you take it, and what is wrong is said with its line.
 - **An agent that is connected** at `/mcp` reads the same from `how_to_make_a_block`, saves with `save_block`, and the block is there.
-- **A coding agent** can keep it as a skill: Skill downloads one.
+- **A coding agent** can keep it as a skill: `/api/blocks/skill` on your Inkstone is the file.
 - **In Inkstone itself**, when it has a model to ask ([`ASK_URL`](server.md#settings-from-outside)).
 
 The page of a block has the same box for changes, a form, and the code. That is one file, and all of the block:

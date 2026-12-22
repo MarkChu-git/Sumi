@@ -51,6 +51,8 @@ export function t(words: Words, values: Record<string, string | number> = {}): s
 
 const lists = new Intl.ListFormat(locale, { type: 'conjunction' });
 export const listed = (names: string[]): string => (tongue === 'zh' ? names.join('、') : lists.format(names));
+/** One thing after another, as in a sentence. */
+export const sentence = (parts: string[]): string => parts.filter(Boolean).join(tongue === 'zh' ? '，' : ', ');
 /** The name of a post in a sentence. */
 export const titled = (title: string) => t('“{title}”', { title });
 

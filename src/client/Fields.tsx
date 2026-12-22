@@ -119,9 +119,9 @@ export function SiteFields({ space }: { space: Space }) {
     if (/^field(?:-\d+)?$/u.test(field.key) && FIELD_KEY.test(name) && field.label !== t('New field')) set(fields.map((other) => (other === field ? { ...field, key: free(name, field) } : other)), { was: field, now: { ...field, key: free(name, field) } });
   };
   return (
-    <Group name={t('Fields@site')}>
+    <Group name={t('Fields')} tail={<Button icon="plus" onClick={() => set([...fields, { key: free('field'), label: t('New field'), type: 'text' }])}>{t('Add field')}</Button>}>
+      {!fields.length && <p className="set-note">{t('None yet')}</p>}
       {fields.map((field, index) => <Field key={index} fields={fields} field={field} keyName={t('Name for the site')} showKey onChange={set} onNamed={() => named(field)} />)}
-      <div className="set-add"><Button icon="plus" kind="plain" onClick={() => set([...fields, { key: free('field'), label: t('New field'), type: 'text' }])}>{t('Add field')}</Button></div>
     </Group>
   );
 }
