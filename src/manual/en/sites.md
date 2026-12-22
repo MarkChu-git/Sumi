@@ -23,6 +23,7 @@ Anything else made of Markdown files is connected as Hugo and Hexo are. A site o
 | Site key | Lets your site read the posts. Not needed with a repository. |
 | Drawn by the site | Blocks that your site has a look of its own for. |
 | Fields | What your site asks of each post [besides](#fields-of-your-own). |
+| Notifications | Who else is told [when a post is out](#tell-others). |
 
 ## The preview in your own design
 
@@ -50,6 +51,17 @@ Your site shows them in its own way:
 | Your own | `fields` in [the API](api.md). |
 
 The pages of Inkstone itself at `/read` do not show them.
+
+## Tell others
+
+Under **Notifications**, **Add address** takes the webhook of whoever is to hear of a post once readers have it:
+
+- **Slack, Discord, Feishu, Lark:** the channel gets the title and the link of each new post. Changes to it are not announced. If the Feishu or Lark bot asks for a keyword, it has to be in every title, so choose another of its safety settings. Its signature is not supported.
+- **Anything else**, such as Zapier, n8n or a program of your own: a [signed event](api.md#events) for each new, changed and unpublished post.
+
+**Send a test** in the menu of an address shows whether it works. Unlisted posts are never announced.
+
+The **Deploy hook** is something else: it is called right away, so that the site is built.
 
 ## More than one site
 

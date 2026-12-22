@@ -28,7 +28,7 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
     <Group name={t('Notifications')}>
       {listeners.map((listener) => (
         <Row key={listener.id} name={listener.name}>
-          <span className={listener.trouble ? 'set-aside set-bad' : 'set-aside'}>{listener.trouble ? relay(listener.trouble) : listener.address}</span>
+          <span className={listener.trouble ? 'set-aside set-bad' : 'set-aside'}>{listener.trouble ? relay(listener.trouble) : listener.chat ? listener.address : listener.address.slice(listener.name.length)}</span>
           <Pop label={listener.name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
             {(close) => (
               <Menu

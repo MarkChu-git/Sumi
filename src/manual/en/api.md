@@ -67,6 +67,33 @@ A widget is a frame that names its page here and has its height at any width, so
 
 In feeds and mail, where nothing runs, it is a link with its title.
 
+## Events
+
+An address under [Notifications](sites.md#tell-others) gets a `POST` once readers have a post:
+
+```json
+{
+  "type": "post.published",
+  "timestamp": "2026-05-01T09:00:12.000Z",
+  "data": {
+    "site": "Rain",
+    "post": {
+      "id": "…", "slug": "first-rain", "title": "First rain", "excerpt": "…",
+      "url": "https://example.com/blog/first-rain", "lang": "en",
+      "translations": [{ "lang": "zh", "title": "初雨", "url": "…" }],
+      "tags": ["Weather"], "authors": ["Ada"], "cover": "",
+      "published_at": "…", "updated_at": "…", "fields": { "rating": 4 }
+    }
+  }
+}
+```
+
+`type` is `post.published`, `post.updated`, `post.unpublished` or, from the settings, `test`. A post that becomes unlisted counts as unpublished. An unpublished one comes with `id`, `slug`, `title` and `url` alone.
+
+They are signed as [Standard Webhooks](https://www.standardwebhooks.com) has it, so its libraries can check them: `webhook-signature` is `v1,` and the Base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`. The key is what stands after `whsec_` in the one you were shown, decoded from Base64.
+
+Answer with any 2xx within ten seconds. Otherwise it is tried four more times over about ten minutes, with the same `webhook-id`: take that to tell one you had already.
+
 ## Speech
 
 A post that can be listened to has `audio` in each text that is read out:
