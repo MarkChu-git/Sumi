@@ -2,7 +2,7 @@
   "name": "inkstone",
   "version": "0.0.0",
   "private": true,
-  "description": "A quiet place to write, and a way out to your own site",
+  "description": "An open source writing app: a quiet place to write, and a way out to your own site",
   "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://inkstone.tuuhub.com",
   "repository": "github:TuuHub/inkstone",
