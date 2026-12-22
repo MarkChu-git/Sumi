@@ -1246,6 +1246,8 @@ export const zh = {
   'Stop sharing {title}': '停止分享{title}',
   'That did not work': '未成功',
   'Unpublish {title}': '取消发布{title}',
+  'Publish {title} again': '重新发布{title}',
+  'Revoke the access key': '停用访问密钥',
   'Update the blocks in published posts': '更新已发布文章中的模块',
   'Update {name} in published posts': '更新已发布文章中的“{name}”',
   'With the notes under it': '包括下级笔记',

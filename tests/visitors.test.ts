@@ -69,6 +69,8 @@ test('whoever comes is in at once, in a library of their own', async () => {
   const { key } = await (await one.ask('POST', '/api/agents', { name: 'Writer', may: 'publish' })).json() as { key: string };
   const wrote = await one.ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_post', arguments: { title: 'Only mine', markdown: 'Words' } } }, { authorization: `Bearer ${key}`, cookie: '' });
   expect(await wrote.text()).not.toContain('"isError":true');
+  // A script with the same key comes to the same place.
+  expect(await (await one.ask('GET', '/v1/list_posts?query=mine', undefined, { authorization: `Bearer ${key}`, cookie: '' })).json()).toMatchObject({ total: 1, posts: [{ title: 'Only mine' }] });
   const [mine, theirs] = [await one.library(), await other.library()];
   expect(mine.titles).toContain('Only mine');
   expect(theirs.titles).not.toContain('Only mine');
@@ -123,7 +125,7 @@ test('without a copy there is the demo to read, and nothing to change', async ()
   expect(await (await crawler.ask('GET', '/read/')).text()).toContain('雨季总会再来');
   expect((await crawler.ask('GET', '/')).status).toBe(200);
   expect(await (await crawler.ask('GET', '/api/me')).json()).toMatchObject({ in: false, demo: { hours: 24 } });
-  for (const [method, path] of [['GET', '/api/agents'], ['POST', '/api/posts/x/publish'], ['POST', '/api/login/password'], ['GET', '/sync'], ['POST', '/oauth/register'], ['POST', '/mcp']] as const) expect([path, (await crawler.ask(method, path)).status]).toEqual([path, path.startsWith('/oauth') ? 404 : 401]);
+  for (const [method, path] of [['GET', '/api/agents'], ['POST', '/api/posts/x/publish'], ['POST', '/api/login/password'], ['GET', '/sync'], ['POST', '/oauth/register'], ['POST', '/mcp'], ['GET', '/v1']] as const) expect([path, (await crawler.ask(method, path)).status]).toEqual([path, path.startsWith('/oauth') ? 404 : 401]);
   // Nor can another site have copies made by those who come to it.
   expect((await crawler.ask('POST', '/api/demo', {}, { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
   expect(visitors.count).toBe(before);

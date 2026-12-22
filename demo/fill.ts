@@ -154,7 +154,7 @@ export async function fill(app: App): Promise<void> {
       if (change) store.write(body, change);
     }
     if (open) store.set('post', id!, { shared: { key: `${id}-for-guests`, at, remarks: true } }, 'owner');
-    if (fields.publishedAt && !(await releases.adopt(id!))) throw new Error(`${slug} did not go out`);
+    if (fields.publishedAt && !(await releases.adopt(id!, 'owner'))) throw new Error(`${slug} did not go out`);
     store.backdate(id!, at);
   }
 

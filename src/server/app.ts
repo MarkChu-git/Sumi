@@ -22,6 +22,7 @@ import { Files, type Ground } from './files.ts';
 import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
 import { OAuth } from './oauth.ts';
+import { Once } from './once.ts';
 import { Outlets } from './outlets.ts';
 import { People, Sight, type Member } from './people.ts';
 import { Photos } from './photos.ts';
@@ -175,6 +176,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => model === 'post' && op === 'update' && 'space' in set) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
+  const once = new Once(db);
   const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null)));
   const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, wants, {
     wear: (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; },
@@ -300,7 +302,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   };
 
   return {
-    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, wants, prefs, prefer, backups,
+    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, wants, once, prefs, prefer, backups,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }

@@ -14,7 +14,7 @@ import type { Backups, Plan } from './backup.ts';
 import type { Config } from './config.ts';
 import { faceOf, fetchOut, leadsOut } from './face.ts';
 import type { Files, Refusal } from './files.ts';
-import { Mistake } from './mistake.ts';
+import { Mistake, missing } from './mistake.ts';
 import { searchModels } from './outside.ts';
 import type { Outlets } from './outlets.ts';
 import { looksIn } from './people.ts';
@@ -63,7 +63,7 @@ export function spaceOf(store: Store, name: unknown, agent: Agent): Space {
   const wanted = String(name).trim().toLowerCase();
   const open = store.list('space').filter((space) => sees(agent, space.id));
   const found = open.find(({ id }) => id.toLowerCase() === wanted) ?? open.find((space) => nameOf(store, space).toLowerCase() === wanted);
-  if (!found) throw new Mistake(`There is no space "${String(name)}". There ${open.length === 1 ? 'is' : 'are'}: ${open.map((space) => nameOf(store, space)).join(', ') || 'none'}.`);
+  if (!found) throw missing(`There is no space "${String(name)}". There ${open.length === 1 ? 'is' : 'are'}: ${open.map((space) => nameOf(store, space)).join(', ') || 'none'}.`);
   return found;
 }
 
@@ -117,7 +117,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
     const found = store.list('tag').find((tag) => tag.id === name || [tag.name, tag.slug].some((other) => other.toLowerCase() === wanted));
-    if (!found) throw new Mistake(`There is no tag "${String(name)}". list_tags shows them.`);
+    if (!found) throw missing(`There is no tag "${String(name)}". list_tags shows them.`);
     return found;
   };
   /** What it goes by, also where the owner has set that up outside. */
@@ -185,6 +185,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         front: string(`The lines on top of a page, in YAML, as the site's theme wants them. Blanks: ${BLANKS.map((name) => `{${name}}`).join(' ')}, and {fields.rating} for a field of the site's own, which goes in under its name when it is not placed. A line with nothing to say is left out.`),
         send_all: flag('Writes every published post to the repository, in one commit. For after connecting it or changing how pages are written.'),
         new_key: flag('Makes a key and gives it, this once. The one before goes on until a day after the site first used the new one.'),
+        drop_key: flag('Ends every key of the site at once: it can read nothing here until it has a new one.'),
       },
       run: async (input) => {
         const { id, kind } = spaceOf(store, input.space ?? MAIN, agent);
@@ -207,6 +208,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         }
         const sent = input.send_all === true ? await outlets.sendAll(id) : null;
         if (sent?.error) throw new Mistake(`${sent.error}.`);
+        if (input.drop_key === true) sites.dropKey(id);
         const key = input.new_key === true ? { new_key: sites.newKey(id) } : {};
         return { ...describe(store.get('space', id)!), reads_from: `${config.origin}/api/site/posts`, ...key, ...(sent ? { sent: sent.sent } : {}) };
       },
@@ -235,7 +237,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         const say = (refused: Refusal) => new Mistake('field' in refused ? `The bucket was not taken: check ${refused.field}.` : `The bucket was not taken: ${{ unreachable: 'nothing answers at that address', denied: 'the key may not read and write there', public: 'the public address does not show its files', other: `it answered ${refused.code}` }[refused.trouble]}.`);
         if (input.again !== undefined) {
           const refused = await files.use(String(input.again));
-          if (refused === undefined) throw new Mistake('There is no bucket with that id. Give nothing to see those there are.');
+          if (refused === undefined) throw missing('There is no bucket with that id. Give nothing to see those there are.');
           if (refused) throw say(refused);
         }
         if (input.endpoint !== undefined) {
@@ -463,12 +465,12 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         } else if (model === 'space') change({ model, record: spaceOf(store, name, agent).id, op: 'delete', set: {} }, agent);
         else if (model === 'block') {
           const block = store.list('block').find((entry) => entry.name === String(name).toLowerCase());
-          if (!block) throw new Mistake(`There is no block "${String(name)}" that was made here.`);
+          if (!block) throw missing(`There is no block "${String(name)}" that was made here.`);
           if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
           change({ model, record: block.id, op: 'delete', set: {} }, agent);
         } else {
           const remark = store.get('remark', String(name));
-          if (!remark || !posts(agent).some(({ id }) => id === remark.post)) throw new Mistake(`There is no comment "${String(name)}".`);
+          if (!remark || !posts(agent).some(({ id }) => id === remark.post)) throw missing(`There is no comment "${String(name)}".`);
           change({ model: 'remark', record: remark.id, op: 'delete', set: {} }, agent);
         }
         return { deleted: true };

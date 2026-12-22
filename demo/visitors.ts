@@ -231,7 +231,7 @@ export class Visitors {
     const [, area, ...rest] = pathname.split('/');
     // Outside a page of its own nobody can sign in, so apps come with a key.
     if (area === 'oauth' || area === '.well-known') return new Response(null, { status: 404 });
-    if (area === 'mcp') {
+    if (area === 'mcp' || area === 'v1') {
       const key = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/iu)?.[1];
       const id = key && this.list.query<{ visitor: string }, [string]>('SELECT visitor FROM keys WHERE hash = ?').get(hash(key))?.visitor;
       return id ? this.pass(request, id, server) : Response.json({ error: 'key' }, { status: 401 });
