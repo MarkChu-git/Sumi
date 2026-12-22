@@ -32,7 +32,7 @@ The arrow in front of a name shows the titles in it, right in the sidebar.
 
 ## Without a network
 
-The library is kept in your browser too. Inkstone opens and takes what you write without a network, and sends it when there is one again. The sidebar says **Offline** in the meantime. Publishing has to wait.
+The library is kept in your browser too. Inkstone opens and takes what you write without a network, and sends it when there is one again. The top of the page you write in says where your writing is: **Saving**, **Saved**, **Offline**, or **Offline, saved here** while it waits. If something could not be saved, a red line across the top says so. Publishing has to wait.
 
 Until then what you wrote is in this browser alone, so do not clear its data or use a private window. Safari clears sites that you do not open for seven days.
 

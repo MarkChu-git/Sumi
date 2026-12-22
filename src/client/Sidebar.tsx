@@ -8,8 +8,7 @@ import { useShell } from './App.tsx';
 import { DocsList } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { allows, homeUrl, titleOf, usePosts, useSettings, useStatus, useToday, useTrouble, useWorld } from './library.tsx';
-import { TROUBLE } from './trouble.ts';
+import { allows, homeUrl, titleOf, usePosts, useSettings, useToday, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { inShort, useNeeds } from './Waiting.tsx';
 import { Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx';
@@ -315,7 +314,6 @@ function Library({ onHide }: { onHide: () => void }) {
         </ul>
       </div>
       {shared && <ShareSpace space={shared} onClose={() => setSharing(null)} />}
-      <Status />
       {library.demo && <OwnCopy hours={library.demo.hours} />}
       <div className="side-foot">
         {me && <Link to={to.settings('account')} className="side-row side-me">{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={22} /> : <Face of={first!} size={22} />}<span className="row-label">{me.name}</span></Link>}
@@ -340,15 +338,6 @@ function Library({ onHide }: { onHide: () => void }) {
 
 /** Where the code of this is. */
 const HOME = 'https://github.com/TuuHub/inkstone';
-
-// Saving is a matter of course. Only what is not as it should be is said.
-const STATUS = { starting: '', offline: t('Offline'), sending: '', synced: '', 'signed-out': t('Signed out') };
-
-function Status() {
-  const status = useStatus();
-  const trouble = useTrouble();
-  return <p className="side-status" data-status={trouble ?? status} role="status">{trouble ? TROUBLE[trouble]() : STATUS[status]}</p>;
-}
 
 /** Of a demo, which every visitor has to themselves. */
 function OwnCopy({ hours }: { hours: number }) {
@@ -421,7 +410,6 @@ function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
           </section>
         ))}
       </div>
-      <Status />
     </>
   );
 }

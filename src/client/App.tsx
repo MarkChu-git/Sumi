@@ -8,6 +8,7 @@ import { newPost, save } from './actions.ts';
 import { Command } from './Command.tsx';
 import { DocPanel, DocsPage } from './Docs.tsx';
 import { Help } from './Help.tsx';
+import { Alarm } from './Kept.tsx';
 import { nameOf, useSettings, useWorld, type World } from './library.tsx';
 import { useLook } from './look.ts';
 import { Head } from './parts.tsx';
@@ -155,7 +156,7 @@ export function App() {
           <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
         </div>
         {!narrow && side && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
-        <main className="sheet"><Outlet /></main>
+        <main className="sheet"><Alarm /><Outlet /></main>
       </div>
       {command && <Command onClose={() => setCommand(false)} />}
       <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />
