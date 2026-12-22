@@ -51,6 +51,7 @@ export const zh = {
   'Make public': '设为公开',
   'Archive': '归档',
   'New post': '新文章',
+  'The way you like it': '按你的习惯来',
   'Manage tags': '管理标签',
   'Settings': '设置',
   'Light': '浅色',
