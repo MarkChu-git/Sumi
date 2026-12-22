@@ -24,7 +24,7 @@ import { Glimpses, type Glimpse } from './glimpses.ts';
 import type { GuestRoom } from './guest.ts';
 import { knows } from './sync/mend.ts';
 import { hueOf, Others, type Other } from './others.ts';
-import type { Sync } from './sync/sync.ts';
+import type { Sync, Trouble } from './sync/sync.ts';
 
 export interface World {
   library: Library;
@@ -109,6 +109,25 @@ export const useReleases = (): Release[] => { const { sync } = useWorld(); retur
 export const useSettings = (): SettingsFields => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.settings); };
 export const useStatus = () => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.status); };
 export const useTrouble = () => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.trouble); };
+export const useKeptAt = () => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.safety); };
+/** What has to be heard at once: something is not saved where it should be. */
+export function useAlarm(): Trouble | null {
+  const kept = useKeptAt();
+  const trouble = useTrouble();
+  return kept === 'unkept' || kept === 'stuck' ? kept : trouble === 'old' ? 'old' : null;
+}
+/** A line that drops and is back at once is no news. */
+const OFFLINE_AFTER_MS = 4000;
+export function useOffline(): boolean {
+  const off = useStatus() === 'offline';
+  const [long, setLong] = React.useState(false);
+  React.useEffect(() => {
+    if (!off) { setLong(false); return undefined; }
+    const timer = window.setTimeout(() => setLong(true), OFFLINE_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [off]);
+  return off && long;
+}
 /** Whether a text can be opened to write in: not by a page that would damage it. */
 export function useKnows(doc: Y.Doc | undefined): boolean {
   const { schema } = useWorld();
