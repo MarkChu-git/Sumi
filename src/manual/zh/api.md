@@ -38,6 +38,16 @@ parent.postMessage('inkstone:ready', editor);
 
 模块用的是 Ghost 的类名，很多主题都有它们的样式：`kg-image-card`、`kg-gallery-card`、`kg-video-card`、`kg-audio-card`、`kg-file-card`、`kg-bookmark-card`、`kg-embed-card`、`kg-callout-card`、`kg-toggle-card`（一个 `<details>`）、`kg-button-card`，还有 `kg-width-wide` 和 `kg-width-full`。待办列表和 GitHub 一样，是 `contains-task-list`。自带阅读页的样式在 `src/server/reader.ts`，不长，可以抄来开头。
 
+## 目录
+
+每个标题都有 `id`，由它的文字生成，中文也可以，所以能直接链接到某一节：`/blog/first-rain#在云里`。每种语言的正文里还有 `headings`，按顺序列出它们：
+
+```json
+[{ "id": "在云里", "level": 2, "text": "在云里" }]
+```
+
+做目录有它就够了。Hugo、Hexo 和 Astro 会用 Markdown 自己生成。
+
 ## 网站上的模块
 
 模块送到时已经画好：每种的样式只出现一次，后面是模块本身，填过的内容也写在上面，想多做点什么可以拿去用。
