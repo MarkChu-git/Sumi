@@ -97,8 +97,9 @@ export class Store {
     return this.db.query<{ record: string }, []>("SELECT DISTINCT record FROM log WHERE op = 'delete'").all().map(({ record }) => record);
   }
 
+  /** The last there ever was, also when its text went for good with its post: a page may still know of it. */
   private lastRev(): number {
-    return this.db.query<{ rev: number | null }, []>('SELECT MAX(rev) AS rev FROM (SELECT rev FROM bodies UNION ALL SELECT rev FROM body_updates)').get()?.rev ?? 0;
+    return this.db.query<{ rev: number | null }, []>("SELECT MAX(rev) AS rev FROM (SELECT rev FROM bodies UNION ALL SELECT seq FROM sqlite_sequence WHERE name = 'body_updates')").get()?.rev ?? 0;
   }
 
   onActions(listen: (actions: SyncAction[]) => void): void { this.listeners.add(listen); }

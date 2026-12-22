@@ -10,7 +10,7 @@ import { openDatabase } from '../src/server/machine.ts';
 import { moveIn } from '../src/server/home.ts';
 import { Store } from '../src/server/store.ts';
 import type { Op, Tx } from '../src/shared/protocol.ts';
-import { Browser, Place, settled, until, write, type Tab } from './fakes.ts';
+import { Browser, line, Place, settled, until, words, write, type Tab } from './fakes.ts';
 
 type Any = Record<string, any>;
 const DAY = 24 * 60 * 60_000;
@@ -79,6 +79,31 @@ test('it comes back as it was, with all that lay under it and all that was said 
   expect(heard.indexOf('create post note-garden')).toBeLessThan(heard.indexOf('create post note-beds'));
   expect(bodies.sort()).toEqual(['note-beans', 'note-beans', 'note-garden']);
   expect(store.restore('note-garden', 'owner')).toBe(false);
+});
+
+test('what was done to it before its doer heard that it was deleted is done to it there', () => {
+  const { store, go, names, tree } = library();
+  tree();
+  go('create', 'remark-said', { post: 'note-beans', body: 'note-beans', text: 'Three?' }, 'remark');
+  go('delete', 'note-garden');
+  const [lies, last] = [JSON.stringify(store.trash()), store.last()];
+  const told: unknown[] = [];
+  store.onActions((actions) => told.push(...actions));
+  store.onBody((change) => told.push(change));
+  store.onTrash(() => told.push('trash'));
+  const late = (...one: Parameters<typeof change>) => expect(store.apply(change(...one), 'owner')).toEqual({ refused: 'gone' });
+  late('update', 'note-beans', { title: 'Runner beans' });
+  late('update', 'remark-said', { closed: 'done' }, 'remark');
+  late('create', 'remark-more', { post: 'note-beds', body: 'note-beds', text: 'Wider.' }, 'remark');
+  store.whereItLies('note-beans', () => store.write('note-beans', letters('And peas.'), 'owner'));
+  // It lies there as before, and nobody hears of it.
+  expect([told, JSON.stringify(store.trash()), store.last(), names(), store.list('remark')]).toEqual([[], lies, last, ['note-garden'], []]);
+
+  store.restore('note-garden', 'owner');
+  expect(store.get('post', 'note-beans')).toMatchObject({ title: 'Runner beans', under: 'note-beds' });
+  expect(store.get('remark', 'remark-said')).toMatchObject({ closed: 'done' });
+  expect(store.get('remark', 'remark-more')).toMatchObject({ text: 'Wider.' });
+  expect(store.doc('note-beans').getXmlFragment('default').toString()).toContain('And peas.');
 });
 
 test('what it had is somebody else\'s now, or not there any more', () => {
@@ -363,4 +388,28 @@ test('what was written offline before it was deleted there comes back with it', 
     const doc = await tab.text(body);
     await until(() => doc.getXmlFragment('default').toString().includes(`Late in ${body}.`));
   }
+});
+
+test('and where the two had changed the same place, neither is lost', async () => {
+  const [near, far] = [browser(), browser()];
+  const [here, there] = [await near.open(), await far.open()];
+  const id = await begin(here, 'Weir', { space: 'space-shed' }, 'a line');
+  const doc = await there.text(id);
+  await until(() => words(doc) === 'a line');
+  far.goOffline();
+  line(doc, 0).insert(6, ' with a long thought in it');
+  there.sync.remove('post', id);
+  await Bun.sleep(50);
+  // The paragraph is another one here by then.
+  const now = await here.text(id);
+  now.transact(() => { now.getXmlFragment('default').delete(0, 1); write(now, 'a heading'); });
+  await settled(here);
+  far.goOnline();
+  await until(() => titles(here).includes('Weir'));
+  await settled(there);
+  at.store.restore(id, 'owner');
+  const kept = at.store.versions(id).map((version: { id: number }) => words(at.store.docFrom(at.store.version(version.id).state)));
+  const beside = at.store.list('remark').filter(({ post }: { post: string }) => post === id).map(({ edit }: Any) => JSON.stringify(edit));
+  expect([at.text(id), ...kept, ...beside].join('\n')).toContain('with a long thought in it');
+  expect(at.text(id)).toContain('a heading');
 });

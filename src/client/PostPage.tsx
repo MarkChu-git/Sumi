@@ -33,6 +33,7 @@ import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
+import { NoPost } from './Trash.tsx';
 import type { Seeing } from './Waiting.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
@@ -48,7 +49,7 @@ export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | nu
     return (
       <>
         <Head sideOpen={sideOpen}>{null}</Head>
-        {status !== 'starting' && <div className="blank" data-late=""><p>{t('No such post')}</p><Button kind="plain" onClick={() => go(to.shelf())}>{t('All posts')}</Button></div>}
+        {status !== 'starting' && <NoPost id={id} />}
       </>
     );
   }

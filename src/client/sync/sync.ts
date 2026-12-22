@@ -163,9 +163,12 @@ export class Sync {
   static async start(url: string, mend: Mend = () => ({ mended: false, lost: false }), person?: string): Promise<Sync> {
     const sync = new Sync(await Disk.open(person), url, mend, person);
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
-    const [records, pending, bodies, last, db, run, you] = await Promise.all([
-      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<string>('run'), sync.disk.get<You>('you'),
+    const [records, pending, bodies, last, db, you] = await Promise.all([
+      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<You>('you'),
     ]);
+    // After the rest, as another tab writes it down before the rest: to know more than that life of the server did would
+    // say that it was put back.
+    const run = await sync.disk.get<string>('run');
     sync.db = db ?? '';
     sync.run = run ?? '';
     sync.you = you ?? null;
@@ -552,12 +555,15 @@ export class Sync {
   /** Whether words of this tab, or of one beside it, may be in there with nobody else to look after them. */
   private wroteHere = (text: Text): boolean => text.near || Y.getState(text.doc.store, text.doc.clientID) > 0;
 
-  /** What other tabs have not sent, as the disk says; what this one has not, as it knows itself. */
+  /**
+   * What other tabs have not sent, as the disk says; what this one has not, as it knows itself. So with the revision:
+   * another tab may have it from a life of the server that this one never spoke to.
+   */
   private learn(meta: BodyMeta): void {
     const here = this.meta.get(meta.body);
     const { [this.tab]: _, ...others } = meta.open;
     const own = here?.open[this.tab];
-    this.meta.set(meta.body, { ...meta, ...(here?.before ? { before: here.before } : {}), ...(here?.at && here.at > (meta.at ?? '') ? { at: here.at } : {}), rev: here ? here.rev : meta.rev, open: { ...others, ...(own === undefined ? {} : { [this.tab]: own }) } });
+    this.meta.set(meta.body, { ...meta, ...(here?.before ? { before: here.before } : {}), ...(here?.at && here.at > (meta.at ?? '') ? { at: here.at } : {}), rev: here?.rev ?? 0, open: { ...others, ...(own === undefined ? {} : { [this.tab]: own }) } });
   }
 
   /** Notes that the server lacks something of this text. */
@@ -1037,9 +1043,9 @@ export class Sync {
         this.greet(message.bodies);
         break;
       case 'since':
-        this.take(message.actions, message.sync);
         this.run = message.run;
         void this.disk.set('run', message.run);
+        this.take(message.actions, message.sync);
         this.greet(message.bodies);
         break;
       case 'sync':
