@@ -27,6 +27,7 @@ import { Releases } from './release.ts';
 import { Remarks } from './remarks.ts';
 import { Sites } from './sites.ts';
 import { Songs } from './songs.ts';
+import { Speech } from './speech/index.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
@@ -85,7 +86,8 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   const shelf = new Shelf(store, texts, config, songs);
   const files = new Files(db, ground, config.bucket, config.origin);
   const outlets = new Outlets(store, sites, shelf, files, cards);
-  const releases = new Releases(store, texts, shelf, config, sites, outlets, times);
+  const speech = new Speech(db, store, texts, files, config);
+  const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, times);
   const drafts = new Drafts(db, store, releases, sites, config);
   const exports = new Exports(store, texts, config, files);
   const unread = new UnreadEdits(store);
@@ -154,7 +156,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => model === 'post' && op === 'update' && 'space' in set) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets, (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; });
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets, speech, (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; });
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     const frame = writeBody({ kind: BODY.update, ...change });
@@ -271,14 +273,14 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   };
 
   return {
-    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents,
+    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, speech,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, releases, outlets, auth, agents, files, events, lines, leave, hear, whoIs } = house;
+  const { store, texts, releases, outlets, auth, agents, files, events, speech, lines, leave, hear, whoIs } = house;
   const { fetch: open, routes } = doors(house);
 
   async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
@@ -295,6 +297,6 @@ export function createApp(config: Config, under: Under) {
     /** Before its database is closed while the process goes on. */
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } events.stop(); },
     /** Whether something is going on that no request waits for. */
-    get busy() { return releases.busy || outlets.busy || files.busy || events.busy; },
+    get busy() { return releases.busy || outlets.busy || files.busy || events.busy || speech.busy; },
   };
 }

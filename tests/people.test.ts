@@ -529,3 +529,22 @@ test('moved out of a shared space, a post is gone for them, unless it was shared
   expect(stays.at(-1)).toMatchObject({ record: 'post-stays', op: 'create', set: { space: 'shared-notes' } });
   expect(JSON.stringify(stays)).not.toContain('space-secret');
 });
+
+test('how a text is read out is for whoever may write in that one, not in another', async () => {
+  store.apply(tx('post', 'create', 'post-aloud', { space: 'space-secret', title: '念出来' }));
+  store.apply(tx('post', 'create', 'post-theirs', { space: 'space-secret', title: '一起念' }));
+  const { data } = await owner('POST', 'places/post-aloud/people', { who: '阿岚', may: 'suggest' });
+  const id = data.person.id as string;
+  const them = as((await enter(data.link))!);
+  expect((await them('GET', 'speech')).status).toBe(403);
+  await owner('PUT', `places/post-theirs/people/${id}`, { may: 'write' });
+  expect((await them('GET', 'speech/of/post-theirs')).status).toBe(200);
+  expect((await them('GET', 'speech/of/post-secret')).status).toBe(404);
+  for (const method of ['GET', 'PATCH']) expect((await them(method, 'speech/of/post-aloud', method === 'GET' ? undefined : { style: 'x' })).status).toBe(403);
+  for (const path of ['speech/of/post-theirs', 'speech/out/post-theirs']) expect((await them('POST', path, {})).status).toBe(403);
+  // What the owner tried out, and what it cost, is not told.
+  store.db.query("INSERT INTO speech_takes (key, name, seconds, at) VALUES ('tried', 'tried.mp3', 1, '')").run();
+  store.db.query("INSERT INTO speech_tries (text, voice, style, take, at) VALUES ('试听的一句', '', '', 'tried', '')").run();
+  expect((await owner('GET', 'speech')).data.tries).toHaveLength(1);
+  expect((await them('GET', 'speech')).data).toMatchObject({ tries: [], spent: { seconds: 0, cost: 0 }, owner: false });
+});
