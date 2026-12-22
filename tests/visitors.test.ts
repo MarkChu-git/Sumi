@@ -82,12 +82,12 @@ test('whoever comes is in at once, in a library of their own', async () => {
 
 test('what they say at the door is what it goes by', async () => {
   const one = browser(at);
-  expect(await one.me({ site: ' 漏雨的地方 ', name: '林一', face: 5 })).toMatchObject({ in: true, name: '漏雨的地方', person: { name: '林一', face: 5 } });
+  expect(await one.me({ site: ' 漏雨的地方 ', name: '林一', avatar: '/face/5.svg' })).toMatchObject({ in: true, name: '漏雨的地方', person: { name: '林一', avatar: '/face/5.svg' } });
   const list = await (await one.ask('GET', '/read/')).text();
   expect(list).toContain('漏雨的地方');
   expect(await (await browser(at).ask('GET', '/read/')).text()).not.toContain('漏雨的地方');
   // Whatever else is sent does no harm.
-  expect(await browser(at).me({ site: { a: 1 }, name: null, face: 'x' })).toMatchObject({ in: true, name: 'Rain Check' });
+  expect(await browser(at).me({ site: { a: 1 }, name: null, avatar: 'x' })).toMatchObject({ in: true, name: 'Rain Check' });
 });
 
 test('the demo has its files once for all, and takes none', async () => {

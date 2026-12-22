@@ -3,15 +3,16 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import * as React from 'react';
 
+import { authorLook } from '../shared/face/address.ts';
 import { mixWords } from '../shared/merge.ts';
 import type { Author, Post } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import type { Permission } from './api.ts';
 import { useShell } from './App.tsx';
+import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { useLastRelease, useNews } from './library.tsx';
+import { useLastRelease, useNews, useWorld } from './library.tsx';
 import type { Shelf } from './route.ts';
-import { pictureUrl } from './sync/files.ts';
 import { Button, say } from './ui/ui.tsx';
 
 export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
@@ -34,12 +35,9 @@ export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post): boolean =
 /** Han text is counted by the character, the rest by the word. */
 export const lengthOf = (n: number, lang: string) => (/^(?:zh|ja)/u.test(lang) ? t('{n} character|{n} characters', { n }) : t('{n} word|{n} words', { n }));
 
-/** Somebody's picture, or the first letter of their name. */
-export function Face({ of: { name, avatar }, size = 20 }: { of: Pick<Author, 'name' | 'avatar'>; size?: number }) {
-  const [bad, setBad] = React.useState('');
-  return avatar && avatar !== bad
-    ? <img className="face" src={pictureUrl(avatar) ?? undefined} width={size} height={size} alt="" referrerPolicy="no-referrer" onError={() => setBad(avatar)} />
-    : <span className="face" style={{ width: size, height: size, fontSize: size * 0.5 }} aria-hidden="true">{[...name.trim()][0]?.toUpperCase() ?? ''}</span>;
+/** What an author looks like: as they do here, when they are one of those who sign in. */
+export function Face({ of, size = 20 }: { of: Pick<Author, 'id' | 'person' | 'avatar'>; size?: number }) {
+  return <Portrait look={authorLook(of, useWorld().library.faces ?? {})} size={size} />;
 }
 
 /** A name on the left, what can be set on the right. */

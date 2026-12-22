@@ -541,14 +541,12 @@ export const zh = {
   'Drafts': '草稿',
   '{n} character|{n} characters': '{n} 字',
   '{n} word|{n} words': '{n} 词',
-  'Change picture': '更换头像',
   'Default': '默认',
   'Not an address': '不是网址',
   'About': '简介',
   'Remove {name}?': '移除 {name}？',
   '{n} post is by them|{n} posts are by them': '有 {n} 篇文章署了这个名字',
   'Make default': '设为默认',
-  'Remove picture': '去掉头像',
   'Add author': '添加作者',
   'Aa': '永',
   'Remove {name}': '移除 {name}',
@@ -891,6 +889,8 @@ export const zh = {
   'Choose a face': '换头像',
   'Face {n}': '头像 {n}',
   'More faces': '换一批',
+  'Somebody else': '别的人',
+  'Your own picture': '用自己的图片',
 
   // People
   'People': '成员',
