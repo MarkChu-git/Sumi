@@ -53,8 +53,10 @@ export interface SpaceFields {
   kind: 'site' | 'notes';
   /** The lowest first. */
   order: number;
-  /** Where its posts end up: `https://example.com/blog/{slug}`. Empty for this server's own pages. */
+  /** Where its posts end up: `https://example.com/blog/{slug}`, also with `{year}`, `{month}` and `{day}`. Empty for this server's own pages. */
   address: string;
+  /** Where on earth those days begin and end. Empty for UTC. */
+  zone: string;
   /** The same for a translation: `https://example.com/{lang}/blog/{slug}`. */
   translation: string;
   /** The site's page for a post that is not out yet: `https://example.com/draft/{key}/{lang}`. Empty for this server's own. */
@@ -74,7 +76,7 @@ export const MAIN = 'default';
  */
 export const LENT = { site: 'shared-site', notes: 'shared-notes' } as const;
 export const isLent = (space: string): boolean => space === LENT.site || space === LENT.notes;
-export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '' };
+export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', zone: '', translation: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '' };
 
 /** How far along a draft is, in the order it goes through them. Once it is out, the site tells. */
 export const STAGES = ['idea', 'writing', 'revising', 'ready'] as const;
@@ -321,12 +323,22 @@ export function below(posts: readonly Post[], id: string): Post[] {
   return near.flatMap((post) => [post, ...below(posts, post.id)]);
 }
 
+const DATED = /\{(year|month|day)\}/gu;
+/** Whether an address has the day in it, as many a WordPress and every new Hexo does. */
+export const isDated = (address: string): boolean => /\{(?:year|month|day)\}/u.test(address);
+export const isZone = (zone: string): boolean => { try { return Boolean(new Intl.DateTimeFormat('en', { timeZone: zone })); } catch { return false; } };
+function dated(address: string, date: Date, zone: string): string {
+  const parts = new Intl.DateTimeFormat('en-u-ca-gregory-nu-latn', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+  return address.replace(DATED, (whole, name: string) => parts.find(({ type }) => type === name)?.value ?? whole);
+}
+
 /** Where readers find a post. `home` is where this server was told its first site is. */
-export function addressOf(post: Pick<Post, 'slug' | 'lang' | 'space'>, lang: string, space: SpaceFields | null | undefined, home: { post: string; translation: string } | null, origin: string): string {
+export function addressOf(post: Pick<Post, 'slug' | 'lang' | 'space'> & Partial<Pick<Post, 'publishedAt'>>, lang: string, space: SpaceFields | null | undefined, home: { post: string; translation: string } | null, origin: string): string {
   const own = lang === post.lang;
   const mine = space?.address ? { post: space.address, translation: space.translation || space.address } : post.space === MAIN ? home : null;
   const pattern = mine?.[own ? 'post' : 'translation'] ?? `${origin}/read/${post.space === MAIN ? '' : `~${post.space}/`}{slug}${own ? '' : '/{lang}'}`;
-  return pattern.replaceAll('{slug}', encodeURIComponent(post.slug)).replaceAll('{lang}', lang);
+  const address = pattern.replaceAll('{slug}', encodeURIComponent(post.slug)).replaceAll('{lang}', lang);
+  return isDated(address) ? dated(address, post.publishedAt ? new Date(post.publishedAt) : new Date(), space?.zone || 'UTC') : address;
 }
 
 /** What a post begun now starts with. */
@@ -403,7 +415,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     seoDescription: text(2000),
   },
   tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string) },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string) },
   block: BLOCK_CHECKS,
   settings: {
     name: (value) => text(80)(value) && value !== '',
