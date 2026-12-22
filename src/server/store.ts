@@ -2,7 +2,7 @@
 
 import * as Y from 'yjs';
 
-import { below, ID, isBody, isField, isPerson, isWritable, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, OWNER, postOfBody, readFields, SETTINGS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
+import { below, ID, isBody, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, OWNER, postOfBody, readFields, SETTINGS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { bring, holds, pick } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
@@ -124,7 +124,7 @@ export class Store {
 
   /** What a post is there for. One whose space is nowhere to be found stays in. */
   kindOf(post: Pick<Post, 'space'>): Space['kind'] {
-    return this.get('space', post.space)?.kind ?? 'notes';
+    return post.space === LENT.site ? 'site' : this.get('space', post.space)?.kind ?? 'notes';
   }
 
   postsBySlug(slug: string): Post[] {
@@ -604,7 +604,7 @@ export class Store {
     return this.db.query<VersionInfo, [string]>('SELECT id, title, before, at FROM versions WHERE body = ? ORDER BY id DESC LIMIT 200').all(body);
   }
 
-  version(id: number): { body: string; state: Uint8Array } | null {
-    return this.db.query<{ body: string; state: Uint8Array }, [number]>('SELECT body, state FROM versions WHERE id = ?').get(id);
+  version(id: number): { body: string; at: string; state: Uint8Array } | null {
+    return this.db.query<{ body: string; at: string; state: Uint8Array }, [number]>('SELECT body, at, state FROM versions WHERE id = ?').get(id);
   }
 }

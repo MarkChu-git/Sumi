@@ -16,6 +16,7 @@ Inkstone looks the post over and lists what it finds. Press an entry to go to th
 
 - Some things stop a post: no title, a file that is still uploading, a block that is not filled in.
 - Others are only worth a look: a picture without alt text, a title too long for search results.
+- Below them is what still waits for you: comments without an answer, and agents' changes you have not looked at. They do not stop it either.
 
 The address is made from the title and shown above the button. To choose it yourself, fill in **Address** in the properties first.
 

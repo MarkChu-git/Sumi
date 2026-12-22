@@ -3,18 +3,23 @@
 
 import * as React from 'react';
 
-import { below, MAIN, type Post, type Space } from '../shared/model.ts';
+import { below, isLent, MAIN, type Post, type Space } from '../shared/model.ts';
+import { seesPost, seesSpace } from '../shared/may.ts';
 import { freeName, nameTaken } from '../shared/spaces.ts';
-import { t } from '../shared/words.ts';
+import { listed, t, titled } from '../shared/words.ts';
+import { answers, ask } from './answers.ts';
 import { Icon } from './icons.tsx';
-import { useSpaces as useAll, type World } from './library.tsx';
+import { allows, titleOf, useSpaces as useAll, type World } from './library.tsx';
 import { roomName } from './Reach.tsx';
 import type { Shelf } from './route.ts';
+import { sure } from './ui/Over.tsx';
 import { say } from './ui/ui.tsx';
 
-const inOrder = (spaces: readonly Space[]) => spaces.toSorted((a, b) => Number(b.id === MAIN) - Number(a.id === MAIN) || a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+const inOrder = (spaces: readonly Space[]) => spaces.toSorted((a, b) => Number(b.id === MAIN) - Number(a.id === MAIN) || Number(isLent(a.id)) - Number(isLent(b.id)) || a.order - b.order || a.createdAt.localeCompare(b.createdAt));
 export const useSpaces = (): Space[] => { const spaces = useAll(); return React.useMemo(() => inOrder(spaces), [spaces]); };
 export const spacesOf = ({ sync }: World): Space[] => inOrder(sync.spaces);
+/** Those something can be put into. */
+export const openTo = (world: World): Space[] => spacesOf(world).filter(({ id }) => allows(world, 'write', id));
 
 /** One nobody named goes by what it is for. */
 export { roomName as spaceName };
@@ -51,10 +56,10 @@ export const nameTrouble = ({ sync }: World, space: Space, name: string): string
 export type Where = 'before' | 'in' | 'after';
 
 /** Puts one beside another note or under it. Those around it are numbered anew. */
-export function place(world: World, id: string, target: Post, where: Where): void {
+export async function place(world: World, id: string, target: Post, where: Where): Promise<void> {
   const { sync } = world;
   const post = sync.posts.find((other) => other.id === id);
-  if (!post || !mayGo(world, post, target)) return;
+  if (!post || !mayGo(world, post, target.space, target) || !await isMeant(world, post, target.space)) return;
   const under = where === 'in' ? target.id : target.under;
   const row = notesIn(sync.posts, target.space, under).filter((other) => other.id !== id);
   row.splice(where === 'in' ? row.length : row.findIndex((other) => other.id === target.id) + (where === 'after' ? 1 : 0), 0, post);
@@ -64,17 +69,30 @@ export function place(world: World, id: string, target: Post, where: Where): voi
   });
 }
 
-function mayGo({ sync }: World, post: Post, target?: Post): boolean {
+/** Those who would come to see it there are named first: nobody shares a diary by dragging it. */
+async function isMeant(world: World, post: Post, space: string): Promise<boolean> {
+  if (post.space === space || !world.library.owner) return true;
+  const people = await answers.fetchQuery(ask.people).catch(() => []);
+  const moved = [post, ...below(world.sync.posts, post.id)];
+  const names = people.filter((person) => seesSpace(person, space) && moved.some((one) => !seesPost(person, one))).map(({ name, email }) => name || email);
+  if (!names.length) return true;
+  const to = world.sync.spaces.find(({ id }) => id === space);
+  return sure(t('Move to {name}?', { name: to ? roomName(to) : '' }), t('Move'), t('{names} can see {title} there', { names: listed(names), title: titled(titleOf(post)) }), t('Cancel'), 'main');
+}
+
+function mayGo(world: World, post: Post, space: string, target?: Post): boolean {
+  const { sync } = world;
+  if (!allows(world, 'write', post.space) || !allows(world, 'write', space)) return false;
   if (target && (post.id === target.id || below(sync.posts, post.id).some((other) => other.id === target.id))) return false;
   if (post.live) say(t('Unpublish first'), { bad: true });
   return !post.live;
 }
 
 /** Into another space, last there. */
-export function moveTo(world: World, post: Post, space: Space): void {
+export async function moveTo(world: World, post: Post, space: Space): Promise<void> {
   const { sync } = world;
   if (post.space === space.id && !post.under) return;
-  if (!mayGo(world, post)) return;
+  if (!mayGo(world, post, space.id) || !await isMeant(world, post, space.id)) return;
   const { space: from, under, order } = post;
   const alone = !below(sync.posts, post.id).length;
   sync.update('post', post.id, { space: space.id, under: '', order: lastIn(world, space.id) });

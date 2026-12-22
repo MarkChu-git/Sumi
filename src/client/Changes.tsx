@@ -1,0 +1,183 @@
+// At the foot of a post, until the owner has looked at what agents did to it.
+// Opened, it goes through them like the commits of a pull request: who changed
+// what and how much, marked in the text, each kept or taken back on its own.
+
+import type { Editor } from '@tiptap/core';
+import * as React from 'react';
+
+import { bodyId, type Part, type Post } from '../shared/model.ts';
+import { t } from '../shared/words.ts';
+import { api } from './api.ts';
+import { countEdits, findEdits } from './editor/changes.ts';
+import { useTags } from './library.tsx';
+import { ByMark } from './Marks.tsx';
+import { countOf } from './needs.ts';
+import { FIELD_NAMES } from './parts.tsx';
+import { go, to } from './route.ts';
+import { BackBar } from './stage.tsx';
+import { Faces, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
+import { ago, Button, Menu, Pop, say } from './ui/ui.tsx';
+
+/** The text they are held against, and which of the changes is looked at. */
+export interface Looking { before: object; edit: number }
+interface One extends Part { before: object | null; added: number; removed: number; edits: number }
+interface Open { all: One; parts: One[] }
+
+export function Changes({ post, lang, editor, called, onLook, seeing }: {
+  post: Post;
+  lang: string;
+  editor: Editor | null;
+  /** Goes up each time something else on the page asks to see them. */
+  called: number;
+  onLook: (looking: Looking | null) => void;
+  seeing: Seeing;
+}) {
+  const { unread, asked } = post;
+  const body = bodyId(post, lang);
+  const needs = useNeeds().get(post.id) ?? [];
+  const [busy, setBusy] = React.useState(false);
+  const [open, setOpen] = React.useState<Open | null>(null);
+  /** Whose are marked, or null for everybody's. */
+  const [whose, setWhose] = React.useState<string | null>(null);
+  const [edit, setEdit] = React.useState(0);
+
+  const run = (work: Promise<unknown>, done?: string) => {
+    setBusy(true);
+    work.then(() => { if (done) say(done); }, () => say(t('That did not work, try again'), { bad: true })).finally(() => setBusy(false));
+  };
+  const read = async (): Promise<Open> => {
+    const parts = await api.parts(post.id);
+    const held = async (part: Part, by?: string): Promise<One> => {
+      const before = part.bodies.includes(body) ? (await api.without(post.id, body, by)).doc : null;
+      const edits = before && editor ? findEdits(editor.schema.nodeFromJSON(before), editor.state.doc) : [];
+      return { ...part, before, edits: edits.length, ...(editor ? countEdits(editor.state.doc, edits) : { added: 0, removed: 0 }) };
+    };
+    const everybody = { by: '', at: '', bodies: parts.flatMap(({ bodies }) => bodies), fields: {} };
+    // Of one alone, everything is theirs.
+    const [all, ...each] = await Promise.all([held(everybody), ...(parts.length > 1 ? parts.map((part) => held(part, part.by)) : [])]);
+    return { all, parts: each.length ? each : parts.map((part) => ({ ...all, ...part })) };
+  };
+  const look = (now: Open, by: string | null, at: number) => {
+    const { before } = by === null ? now.all : now.parts.find((part) => part.by === by) ?? now.all;
+    setOpen(now);
+    setWhose(by);
+    setEdit(at);
+    onLook(before && { before, edit: at });
+  };
+  const close = () => { setOpen(null); setWhose(null); onLook(null); };
+  const show = () => run(read().then((all) => look(all, null, 0)));
+  React.useEffect(() => { if (called && unread && editor && !open) show(); }, [called]); // eslint-disable-line react-hooks/exhaustive-deps
+  const looks = open !== null;
+  // Somebody changed more, or something was decided: what is open goes along, and closes with the last of it.
+  React.useEffect(() => {
+    if (!looks) return undefined;
+    let current = true;
+    if (!unread) close();
+    else read().then((now) => { if (current) look(now, now.parts.length > 1 && now.parts.some(({ by }) => by === whose) ? whose : null, 0); }, () => { if (current) close(); });
+    return () => { current = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unread?.at, unread?.by.join('\n'), body]);
+
+  const now = needs.find(({ kind }) => kind === (unread ? 'changes' : 'publish'));
+  if (!now) return needs.some(({ kind }) => kind === 'back') ? <BackBar post={post} /> : null;
+  const rest = needs.filter((need) => need !== now && need.kind !== 'back');
+  const more = rest.length > 0 && (
+    <Pop label={t('For you')} placement="top-end" button={(props) => <button type="button" className="button button-quiet entry-rest" aria-label={t('{n} more', { n: countOf(rest) })} {...props}>+{countOf(rest)}</button>}>
+      {(shut) => <Menu items={needItems(post, rest, seeing)} onDone={shut} />}
+    </Pop>
+  );
+  if (!unread) {
+    return (
+      <div className="agent-bar" role="region" aria-label={t('For you')}>
+        <Faces of={now.by} size={34} />
+        <div className="agent-said"><p>{t('{by} asks to publish', { by: asked!.by })}</p>{asked!.note && <p title={asked!.note}>{asked!.note}</p>}</div>
+        <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>
+        <Button kind="plain" disabled={busy} onClick={seeing.publish}>{t('View')}</Button>
+        {more}
+      </div>
+    );
+  }
+
+  const several = unread.by.length > 1;
+  const decide = (
+    <>
+      <Button disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
+      <Button kind="plain" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
+    </>
+  );
+  if (!open) {
+    return (
+      <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
+        <Faces of={now.by} size={34} />
+        <div className="agent-said"><p>{t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p><p>{ago(unread.at)}</p></div>
+        <Button disabled={busy || !editor} aria-expanded={false} onClick={show}>{t('Show changes')}</Button>
+        {decide}
+        {more}
+      </div>
+    );
+  }
+  const { edits } = whose === null ? open.all : open.parts.find(({ by }) => by === whose) ?? open.all;
+  const step = (by: number) => look(open, whose, (edit + by + edits) % edits);
+  return (
+    <div className="agent-bar agent-open" role="region" aria-label={t('Agent changes')}>
+      <ul className="parts scroll">
+        {open.parts.map((part) => (
+          <li key={part.by} data-picked={part.by === whose ? '' : undefined}>
+            <div className="part">
+              <button type="button" className="part-who" aria-pressed={several ? part.by === whose : undefined} onClick={() => look(open, several && part.by !== whose ? part.by : null, 0)}>
+                <ByMark by={part.by} size={18} />
+                <b>{part.by}</b>
+                <span className="part-count">
+                  {part.added > 0 && <span className="count-added">+{part.added}</span>}
+                  {part.removed > 0 && <span className="count-removed">−{part.removed}</span>}
+                </span>
+                <time dateTime={part.at}>{ago(part.at)}</time>
+              </button>
+              {several && (
+                <span className="part-do">
+                  <Button icon="undo" label={t('Revert')} disabled={busy} onClick={() => run(api.takeBack(post.id, part.by), t('Reverted'))} />
+                  <Button icon="check" label={t('Keep')} disabled={busy} onClick={() => run(api.keep(post.id, part.by))} />
+                </span>
+              )}
+            </div>
+            <Fields of={part.fields} />
+            {part.bodies.filter((other) => other !== body).map((other) => (
+              <p key={other} className="part-field"><button type="button" onClick={() => go(to.text(post, other.split(':')[1] ?? post.lang))}>{t('Text')} · {other.split(':')[1] ?? post.lang}</button></p>
+            ))}
+          </li>
+        ))}
+      </ul>
+      <div className="part-foot">
+        {edits > 1 && (
+          <span className="history-steps">
+            <Button icon="down" className="history-back" label={t('Previous change')} onClick={() => step(-1)} />
+            <span>{edit + 1} / {edits}</span>
+            <Button icon="down" label={t('Next change')} onClick={() => step(1)} />
+          </span>
+        )}
+        <Button onClick={close}>{t('Collapse')}</Button>
+        {decide}
+      </div>
+    </div>
+  );
+}
+
+/** What stood in the properties and what stands there now, as far as words can say it. */
+function Fields({ of }: { of: Part['fields'] }) {
+  const tags = useTags();
+  const said = (field: string, value: unknown): string[] => (field === 'tags' ? (Array.isArray(value) ? value : []).flatMap((id) => tags.find((tag) => tag.id === id)?.name ?? [])
+    : typeof value === 'string' && WORDS.has(field.split(':')[0]!) && value ? [value] : []);
+  return Object.entries(of).map(([field, { from, to: now }]) => {
+    const [was, is] = [said(field, from), said(field, now)];
+    const [gone, come] = [was.filter((one) => !is.includes(one)), is.filter((one) => !was.includes(one))];
+    return (
+      <p key={field} className="part-field">
+        <span>{FIELD_NAMES[field.split(':')[0]!] ?? field}</span>
+        {gone.map((one) => <React.Fragment key={one}><del>{one}</del> </React.Fragment>)}
+        {come.map((one) => <React.Fragment key={one}><ins>{one}</ins> </React.Fragment>)}
+      </p>
+    );
+  });
+}
+/** The fields that are words. Of the others it is enough to say that they changed. */
+const WORDS = new Set(['title', 'excerpt', 'seoTitle', 'seoDescription', 'slug', 'canonical', 'shareImageAlt', 'shareImageCaption']);

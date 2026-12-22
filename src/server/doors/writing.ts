@@ -73,7 +73,7 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
       const made = await designBlock({ wish: String(wish), ...(file ? { file: String(file) } : {}) }, config).catch(failed('design'));
       return made ? json({ file: made }) : no(502, 'design');
     })
-    .get('/widgets', writes, () => json({ waiting: widgets.waiting() }))
+    .get('/widgets', writes, (c) => json({ waiting: c.get('me').spaces ? [] : widgets.waiting() }))
     .post('/widgets', writes, async (c) => {
       const { code, title } = await sent<{ code: string; title: string }>(c);
       return widgets.make(String(code ?? ''), String(title ?? '')).then((made) => json(made, 201), (error: unknown) => json({ error: 'code', ...wrongWith(error) }, 422));

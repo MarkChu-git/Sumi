@@ -1,16 +1,16 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { authorsOf, bodyId, inLang, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
+import { authorsOf, bodyId, inLang, isLent, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
 import { Icon } from './icons.tsx';
-import { languageName, publicUrl, useGlimpses, useKind, usePosts, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
+import { allows, languageName, publicUrl, useGlimpses, useKind, usePosts, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
 import { Area, Dot, Face, Line, Row, STATE_NAMES, useStanding } from './parts.tsx';
 import { go, to } from './route.ts';
-import { moveTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
+import { moveTo, openTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
 import { StageWord } from './stage.tsx';
 import { Button, Menu, moment, Picker, Pop, Switch, Unfold } from './ui/ui.tsx';
@@ -91,7 +91,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
             {!post.slug && offer && <Button className="prop-use" onClick={() => set({ slug: offer })}>{t('Use this')}</Button>}
             {moved && <p className="prop-note">{t(own ? 'Old links will lead here' : 'The site has to redirect the old address')}</p>}
           </Row>
-          <Row icon="eye" name={t('Visibility')} field="visibility">
+          {!isLent(post.space) && <><Row icon="eye" name={t('Visibility')} field="visibility">
             <Choose
               label={t('Who can read')}
               value={post.visibility}
@@ -99,7 +99,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
               onChange={(visibility) => set({ visibility })}
             />
           </Row>
-          <Row icon="pin" name={t('Pin')} field="featured"><Switch label={t('Pin')} on={post.featured} onChange={(featured) => set({ featured })} /></Row>
+          <Row icon="pin" name={t('Pin')} field="featured"><Switch label={t('Pin')} on={post.featured} onChange={(featured) => set({ featured })} /></Row></>}
           {comments && (
             <Row icon="comment" name={t('Comments')} field="comments">
               <Choose
@@ -149,13 +149,13 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
 /** The space it is kept in, once there is another. */
 function Place({ post }: { post: Post }) {
   const world = useWorld();
-  const spaces = useSpaces();
-  const space = spaces.find(({ id }) => id === post.space);
-  if (spaces.length < 2 || !space) return null;
+  const space = useSpaces().find(({ id }) => id === post.space);
+  const spaces = openTo(world);
+  if (!space || !spaces.some(({ id }) => id !== space.id)) return null;
   return (
     <Row icon="folder" name={t('Space')} field="space">
-      <Pop label={t('Space')} button={(props) => <button type="button" className="prop-button" disabled={Boolean(post.live)} title={post.live ? t('Unpublish first') : undefined} {...props}>{spaceName(space)}<Icon name="down" size={12} /></button>}>
-        {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === post.space, run: () => moveTo(world, post, other) }))} />}
+      <Pop label={t('Space')} button={(props) => <button type="button" className="prop-button" disabled={Boolean(post.live) || isLent(post.space)} title={post.live ? t('Unpublish first') : undefined} {...props}>{spaceName(space)}<Icon name="down" size={12} /></button>}>
+        {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === post.space, run: () => void moveTo(world, post, other) }))} />}
       </Pop>
     </Row>
   );
@@ -175,7 +175,7 @@ function Status({ post, lang }: { post: Post; lang: string }) {
               onDone={close}
               items={[
                 { id: 'open', label: t('Open page'), icon: 'out', run: () => void window.open(publicUrl(world, post, lang), '_blank', 'noopener') },
-                { id: 'down', label: t('Unpublish'), icon: 'down-tray', danger: true, apart: true, disabled: status === 'offline', run: () => void takeDown(post) },
+                ...(allows(world, 'publish', post) ? [{ id: 'down', label: t('Unpublish'), icon: 'down-tray' as const, danger: true, apart: true, disabled: status === 'offline', run: () => void takeDown(post) }] : []),
               ]}
             />
           )}
