@@ -14,8 +14,8 @@ import { late } from './sync/renew.ts';
 import { callTab } from './tab.ts';
 import { Button, composing, fadeOut, keys, Menu, NARROW, Pop, useMedia } from './ui/ui.tsx';
 
-const FILES = import.meta.glob<string>('../../docs/{en,zh}/*.md', { query: '?raw', import: 'default' });
-const fileOf = (id: string) => FILES[`../../docs/${tongue}/${id}.md`] ?? FILES[`../../docs/en/${id}.md`];
+const FILES = import.meta.glob<string>('../manual/{en,zh}/*.md', { query: '?raw', import: 'default' });
+const fileOf = (id: string) => FILES[`../manual/${tongue}/${id}.md`] ?? FILES[`../manual/en/${id}.md`];
 
 const GROUPS = SHELF.map(({ name, docs }) => ({ name: t(name), docs: docs.filter(([id]) => fileOf(id)).map(([id, name, icon]): [string, string, IconName] => [id, relay(name), icon]) })).filter(({ docs }) => docs.length);
 export const DOCS = GROUPS.flatMap(({ docs }) => docs);

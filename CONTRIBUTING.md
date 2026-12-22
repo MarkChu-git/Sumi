@@ -31,8 +31,7 @@ bun run build
 | `src/client` | The app |
 | `src/parts` | The libraries a widget may use |
 | `packages` | What a site installs to read the posts |
-| `docs/en`, `docs/zh` | The manual, also shown in the app |
-| `docs/reference` | For those who connect something to Inkstone |
+| `src/manual` | The manual in English and Chinese, shown in the app and on [the website](https://inkstone.tuuhub.com/docs) |
 | `demo` | [The demo](demo/README.md) |
 
 Posts, tags and settings travel as small changes with a number each. Texts are [Yjs](https://yjs.dev) documents.

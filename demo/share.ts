@@ -32,7 +32,7 @@ const named = (name: string, tongue: Tongue) => (tongue === 'zh' && Object.hasOw
 
 // --- The manual ---------------------------------------------------------------------
 
-const FOLDER = join(import.meta.dir, '../docs');
+const FOLDER = join(import.meta.dir, '../src/manual');
 const IDS = SHELF.flatMap(({ docs }) => docs.map(([id]) => id)).filter((id) => existsSync(join(FOLDER, 'en', `${id}.md`)));
 /** English has the short address, which is also the one for whoever has no language of their own. */
 const pathOf = (id: string, tongue: Tongue) => (tongue === 'zh' ? `/docs/zh/${id}` : `/docs/${id}`);

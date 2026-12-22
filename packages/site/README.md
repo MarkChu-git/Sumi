@@ -3,7 +3,7 @@
 Posts written in [Inkstone](https://github.com/TuuHub/inkstone), for a site made
 with Next.js or anything else that runs JavaScript on a server or when it is
 built. From nothing to a published post with Next.js:
-[English](../../docs/en/nextjs.md), [中文](../../docs/zh/nextjs.md). For Astro
+[English](https://inkstone.tuuhub.com/docs/nextjs), [中文](https://inkstone.tuuhub.com/docs/zh/nextjs). For Astro
 there is [a package of its own](../astro/README.md).
 
 ```ts
