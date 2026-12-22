@@ -4,6 +4,7 @@ import { autoUpdate, computePosition, flip, offset, shift, size, type Placement 
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
+import { keysOn } from '../../shared/keys.ts';
 import { locale, t } from '../../shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import { ofMenu } from '../shortcuts.ts';
@@ -16,7 +17,7 @@ export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) =>
 }
 
 export const isMac = /Mac|iPhone|iPad/u.test(navigator.platform);
-export const keys = (text: string) => (isMac ? text : text.replaceAll('⌘', 'Ctrl ').replaceAll('⇧', 'Shift ').replaceAll('⌥', 'Alt '));
+export const keys = (text: string) => keysOn(isMac, text);
 /** The input method is still using this key. */
 export const composing = (event: React.KeyboardEvent) => event.nativeEvent.isComposing || event.keyCode === 229;
 

@@ -8,23 +8,12 @@ import { mixWords } from '../shared/merge.ts';
 import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import type { Permission } from './api.ts';
-import { useShell } from './App.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { useLastRelease, useNews, useRoom, useToday, useWorld } from './library.tsx';
 import type { Shelf } from './route.ts';
 import { Segments } from './ui/Segments.tsx';
 import { Button, day, Menu, Pop, say } from './ui/ui.tsx';
-
-export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
-  const { openSide } = useShell();
-  return (
-    <header className="head">
-      {!sideOpen && <Button icon="sidebar" label={t('Open sidebar')} onClick={openSide} />}
-      {children}
-    </header>
-  );
-}
 
 export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), unlisted: t('Unlisted'), archived: t('Archived') };
 /** What stands in a part of the list. What was put away is only among its own. */
