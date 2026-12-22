@@ -136,7 +136,7 @@ export function Team() {
       <Members />
       <NoAnswer to={agents} />
       {Boolean(agents.data?.length) && (
-        <Group name="Agent" bare>
+        <Group name={t('Agents')} bare>
           <ul className="set-stack">
             {agents.data!.map((agent) => (
               <One

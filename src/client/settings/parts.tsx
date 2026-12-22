@@ -21,7 +21,7 @@ export function Slide({ label, value, least, most, step, onChange }: { label: st
     <>
       <input
         type="range"
-        className="slide"
+        className="slider"
         aria-label={label}
         min={least}
         max={most}
@@ -30,7 +30,7 @@ export function Slide({ label, value, least, most, step, onChange }: { label: st
         style={{ '--part': `${(value - least) / (most - least) * 100}%` } as React.CSSProperties}
         onChange={(event) => onChange(Number(event.target.value))}
       />
-      <span className="slide-now">{value}</span>
+      <span className="slider-now">{value}</span>
     </>
   );
 }

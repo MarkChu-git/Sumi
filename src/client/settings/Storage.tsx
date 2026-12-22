@@ -107,7 +107,7 @@ const KINDS: [keyof Kept['kinds'], string, string][] = [['image', t('Pictures'),
 function Room({ storage: { files, bytes, kinds } }: { storage: Kept }) {
   const those = KINDS.filter(([kind]) => kinds[kind] > 0);
   return (
-    <div className="room">
+    <div className="space-used">
       <p><b>{sizeOf(bytes)}</b>{t('{n} file|{n} files', { n: files })}</p>
       <div aria-hidden="true">{those.map(([kind, , colour]) => <i key={kind} style={{ flexGrow: kinds[kind], background: colour }} />)}</div>
       {those.length > 0 && <p>{those.map(([kind, name, colour]) => <span key={kind}><i style={{ background: colour }} />{name} {sizeOf(kinds[kind])}</span>)}</p>}

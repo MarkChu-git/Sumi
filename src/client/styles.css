@@ -835,16 +835,16 @@ button.set-row:hover { background: var(--hover); }
 .show-text .column { min-height: 0; padding-block: 34px 0; }
 .show-text .title { padding-bottom: 0.4em; }
 
-.slide { flex: 0 1 220px; width: 220px; min-width: 80px; height: 20px; margin: 0; appearance: none; background: none; cursor: pointer; }
-.slide::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--part), var(--line-2) 0); }
-.slide::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line-2); }
-.slide::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
-.slide::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; appearance: none; background: light-dark(#fff, #d6d3cc); box-shadow: 0 0 0 1px var(--line-2), 0 1px 3px rgb(0 0 0 / 0.16); }
-.slide::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: light-dark(#fff, #d6d3cc); box-shadow: 0 0 0 1px var(--line-2), 0 1px 3px rgb(0 0 0 / 0.16); }
-.slide:focus-visible { outline: 0; }
-.slide:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--accent); }
-.slide:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--accent); }
-.slide-now { flex: none; width: 34px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: end; }
+.slider { flex: 0 1 220px; width: 220px; min-width: 80px; height: 20px; margin: 0; appearance: none; background: none; cursor: pointer; }
+.slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--part), var(--line-2) 0); }
+.slider::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line-2); }
+.slider::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+.slider::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; appearance: none; background: light-dark(#fff, #d6d3cc); box-shadow: 0 0 0 1px var(--line-2), 0 1px 3px rgb(0 0 0 / 0.16); }
+.slider::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: light-dark(#fff, #d6d3cc); box-shadow: 0 0 0 1px var(--line-2), 0 1px 3px rgb(0 0 0 / 0.16); }
+.slider:focus-visible { outline: 0; }
+.slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--accent); }
+.slider:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--accent); }
+.slider-now { flex: none; width: 34px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: end; }
 
 /* One site at a time, and room for another. */
 .sites { display: flex; justify-self: start; max-width: 100%; gap: 2px; padding: 2px; overflow-x: auto; border-radius: 9px; background: var(--hover); scrollbar-width: none; }
@@ -880,14 +880,14 @@ button.set-row:hover { background: var(--hover); }
 .writer-text > .line:first-child input { font-weight: 550; }
 
 /* How much room each kind takes. */
-.room { display: grid; gap: 12px; padding: 18px 16px 16px; }
-.room > p:first-child { display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); }
-.room b { font-size: 20px; font-weight: 600; line-height: 26px; color: var(--ink); }
-.room > div { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: 5px; background: var(--hover); }
-.room > div i { min-width: 3px; }
-.room > p:last-child { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.room > p:last-child span { display: flex; align-items: center; gap: 6px; }
-.room > p:last-child i { width: 8px; height: 8px; border-radius: 50%; }
+.space-used { display: grid; gap: 12px; padding: 18px 16px 16px; }
+.space-used > p:first-child { display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); }
+.space-used b { font-size: 20px; font-weight: 600; line-height: 26px; color: var(--ink); }
+.space-used > div { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: 5px; background: var(--hover); }
+.space-used > div i { min-width: 3px; }
+.space-used > p:last-child { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.space-used > p:last-child span { display: flex; align-items: center; gap: 6px; }
+.space-used > p:last-child i { width: 8px; height: 8px; border-radius: 50%; }
 
 /* Who writes here, and what each of them may do. */
 .agent-top { display: flex; align-items: center; gap: 0 12px; width: 100%; min-height: 64px; padding: 8px 14px 8px 16px; text-align: start; }
