@@ -97,6 +97,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'video', label: t('Video'), words: ['video', 'movie', 'film', 'mp4', 'shipin', 'sp'], icon: icon('video'), run: block('video') },
     { id: 'music', label: t('Music'), words: ['music', 'song', 'apple', 'yinyue', 'yy', 'ge', 'gequ', '歌'], icon: icon('music'), run: (editor) => editor.commands.insertMusic() },
     { id: 'audio', label: t('Audio'), words: ['audio', 'sound', 'mp3', 'podcast', 'yinpin', 'yp', 'luyin', '录音', '播客'], icon: icon('audio'), run: block('audio') },
+    { id: 'file', label: t('File@paper'), words: ['file', 'attachment', 'pdf', 'download', 'document', 'word', 'excel', 'wenjian', 'wj', 'fujian', 'fj', 'xiazai', '附件', '下载', '文档'], icon: icon('file'), run: block('file') },
     { id: 'bookmark', label: t('Link card'), words: ['bookmark', 'link', 'card', 'lianjie', 'lj', 'ljkp', 'kapian', '网址'], icon: icon('bookmark'), run: block('bookmark') },
     { id: 'embed', label: t('Embed'), words: ['embed', 'iframe', 'youtube', 'bilibili', 'vimeo', 'spotify', 'qianru', 'qr', '嵌入'], icon: icon('frame'), run: block('embed') },
     { id: 'widget', label: t('Widget'), words: ['widget', 'artifact', 'jsx', 'react', 'interactive', 'claude', 'xiaozujian', 'xzj', 'zujian', 'zj', 'jiaohu', '组件', '交互'], icon: icon('widget'), run: block('widget') },
