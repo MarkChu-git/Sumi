@@ -13,6 +13,7 @@ import { Icon } from './icons.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { FIELD_NAMES } from './parts.tsx';
 import { ago, Button, composing, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
+import { remove } from './undo.ts';
 
 export interface Thread { first: Remark; answers: Remark[] }
 /** Not said yet: where it will stand. */
@@ -273,7 +274,7 @@ function Entry({ remark, active, tools, waits = false }: { remark: Remark; activ
   const mine = isMine(world, remark);
   const items: MenuItem[] = [
     ...(mine ? [{ id: 'edit', label: t('Edit@text'), icon: 'pencil' as const, run: () => setEditing(true) }] : []),
-    ...(mine || allows(world, 'delete') ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => sync.remove('remark', remark.id) }] : []),
+    ...(mine || allows(world, 'delete') ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => remove(sync, 'remark', remark.id, { along: sync.remarks.filter(({ parent }) => parent === remark.id).map(({ id }) => id) }) }] : []),
   ];
   return (
     <div className="remark-entry">

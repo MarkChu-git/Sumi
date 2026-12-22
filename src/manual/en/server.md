@@ -33,6 +33,7 @@ All of these are optional. On Cloudflare they are vars and secrets.
 | --- | --- |
 | `UNSPLASH_ACCESS_KEY` | Search for pictures on Unsplash |
 | `ASK_URL`, `ASK_KEY`, `ASK_MODEL` | A model that answers in the writing help. Any service with an OpenAI-style chat address. |
+| `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A [bucket](storage.md) from the start. `S3_REGION`, `S3_PREFIX` and `S3_PUBLIC_URL` if you need them. |
 
 With Docker, a variable that is not in `compose.yaml` yet has to be added there under `environment`.

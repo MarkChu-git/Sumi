@@ -28,6 +28,8 @@ import type { Releases, Sighting } from './release.ts';
 import { argumentFor, type Remarks } from './remarks.ts';
 import type { Sites } from './sites.ts';
 import type { Files } from './files.ts';
+import { speechTools } from './speech-tools.ts';
+import type { Speech } from './speech/index.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import { Seen, together } from './together.ts';
@@ -156,6 +158,7 @@ export class Agents {
     private shelf: Shelf,
     private outlets: Outlets,
     private widgets: Widgets,
+    private speech: Speech,
     /** Gives the owner another face, everywhere. */
     private wear: (avatar: string) => boolean,
   ) {
@@ -820,20 +823,23 @@ export class Agents {
       },
       {
         name: 'undo_changes',
-        description: 'Takes back everything agents changed in a post since the owner last looked, and nothing the owner wrote.',
+        description: 'Takes back everything agents changed in a post since the owner last looked, and nothing the owner wrote. With by, only what that one did.',
         needs: 'write',
-        properties: { post: POST },
+        properties: { post: POST, by: { type: 'string', description: 'The name of one agent, yours or another. What the others changed stays.' } },
         required: ['post'],
         run: (input) => {
           const post = this.post(input, agent);
-          if (!post.unread) throw new Mistake('There is nothing to take back.');
-          this.unread.takeBack(post.id, agent.name);
-          return { taken_back: { by: post.unread.by, fields: post.unread.fields, texts: post.unread.bodies.length } };
+          const whose = input.by === undefined || input.by === null ? undefined : String(input.by);
+          const parts = this.unread.parts(post.id).filter(({ by }) => whose === undefined || by === whose);
+          if (!parts.length) throw new Mistake(whose !== undefined && post.unread ? `There is nothing of ${whose}'s to take back, only of ${post.unread.by.join(' and ')}.` : 'There is nothing to take back.');
+          this.unread.takeBack(post.id, agent.name, whose);
+          return { taken_back: { by: parts.map(({ by }) => by), fields: [...new Set(parts.flatMap(({ fields }) => Object.keys(fields)))], texts: new Set(parts.flatMap(({ bodies }) => bodies)).size } };
         },
       },
       ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), wear: this.wear, change: this.change }, agent),
       ...widgetTools(this.widgets, this.texts, this.config),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
+      ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),
     ];
   }
 

@@ -8,6 +8,8 @@ Press `/` on an empty line, or the + beside it: pictures, galleries, video, audi
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
+To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are.
+
 ## Markdown works too
 
 | Type | To get |
@@ -19,6 +21,8 @@ Files can be dropped or pasted straight into the text. A link to a video, pasted
 | `>` and a space | A quote |
 | three backticks | A code block |
 | `---` | A divider |
+
+A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning.
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
 
@@ -46,6 +50,12 @@ Add a language to a post with `⌘K`, and write the two side by side. Which lang
 ## Comment in the margin
 
 Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. Readers see none of this.
+
+## Look over what agents changed
+
+A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did.
+
+Keep or revert them one agent at a time, or all together. What you wrote in between stays either way.
 
 ## Several at once
 

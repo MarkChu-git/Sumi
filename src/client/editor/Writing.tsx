@@ -10,20 +10,21 @@ import type * as Y from 'yjs';
 
 import { photoBlock } from '../../shared/pictures.ts';
 import { LINED, type Picture } from '../../shared/text/cards.ts';
+import { Code, CodeColours } from './Code.tsx';
 import { CjkTyping } from '../../shared/text/cjk.ts';
-import { textNodes } from '../../shared/text/nodes.ts';
+import { CODE, textNodes } from '../../shared/text/nodes.ts';
 import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
 import { useShell } from '../shell.ts';
 import { useDraws, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
-import { hasArrived, settleFiles, takeFilm, takePicture, takeSound } from '../sync/files.ts';
+import { hasArrived, keep, settleFiles, takeFilm, takePicture, takeSound } from '../sync/files.ts';
 import { say, useLatest } from '../ui/ui.tsx';
 import { insertBlock } from './blocks.ts';
 import { Callout, Press, Toggle } from './cards/Boxes.tsx';
 import { Files, insertFiles } from './cards/files.ts';
-import { Gallery } from './cards/Gallery.tsx';
+import { Gallery, type GalleryOptions } from './cards/Gallery.tsx';
 import { CardKeys } from './cards/keys.ts';
 import { Audio, Video } from './cards/Media.tsx';
 import { Bookmark, Embed } from './cards/Pages.tsx';
@@ -45,6 +46,7 @@ import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
 import { drawAgain, Pieces, type PieceHost } from './Pieces.ts';
 import { Remarker } from './Remarker.tsx';
+import { Heard } from './heard.ts';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
 import { Slash, SlashMenu, slashItems, type SlashItem, type SlashOptions } from './Slash.tsx';
 import { Toolbar, type ToolbarHandle } from './Toolbar.tsx';
@@ -85,10 +87,10 @@ export interface WritingProps {
 }
 
 /** What a file becomes, and everything else with a view of its own. */
-const cards = (files: Parameters<typeof insertFiles>[2]) => {
-  const { picture: take, onTrouble } = files;
+const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, 'keep'>) => {
+  const { picture: take, keep: put, onTrouble } = files;
   return [
-    Figure.configure({ take, onTrouble }), Gallery.configure({ take, onTrouble }),
+    Figure.configure({ take, keep: put, onTrouble }), Gallery.configure({ take, keep: put, onTrouble }),
     Video.configure({ take, onTrouble, takeOwn: files.film }), Audio.configure({ take, onTrouble, takeOwn: files.sound }),
     Bookmark, Embed, Widget, Callout, Toggle, Press, Files.configure(files), CardKeys,
   ];
@@ -123,6 +125,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   const takesSongs = useLatest(() => music);
   const files = React.useMemo(() => ({
     picture: bare ? refuse : (file: File) => takePicture(file, body),
+    keep: bare ? refuse : (picture: Blob) => keep(picture, body),
     film: bare ? refuse : (file: File) => takeFilm(file, body),
     sound: bare ? refuse : (file: File) => takeSound(file, body),
     hand,
@@ -132,7 +135,9 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   const editor = useEditor({
     editable,
     extensions: React.useMemo(() => [
-      ...textNodes(),
+      ...textNodes(false),
+      Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()) }),
+      CodeColours,
       Collaboration.configure({ document: doc }),
       Placeholder.configure({
         includeChildren: false,
@@ -150,6 +155,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Changes,
       Composing.configure({ hold: () => sync.compose(body) }),
       Carets.configure({ host: carets ?? null }),
+      Heard,
       Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
       Pieces.configure({ lang, host: piecesNow }),
       Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand }),

@@ -12,7 +12,8 @@ import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { useKind, useLastRelease, useNews, useToday, useWorld } from './library.tsx';
 import type { Shelf } from './route.ts';
-import { Button, day, say } from './ui/ui.tsx';
+import { Segments } from './ui/Segments.tsx';
+import { Button, day, Menu, Pop, say } from './ui/ui.tsx';
 
 export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), unlisted: t('Unlisted'), archived: t('Archived') };
 /** What stands in a part of the list. What was put away is only among its own. */
@@ -131,7 +132,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
         placeholder={placeholder}
         lang={lang}
         spellCheck={false}
-        autoComplete="off"
+        autoComplete="off" data-1p-ignore=""
         autoFocus={autoFocus}
         onChange={(event) => { setBad(null); setDraft(event.target.value); }}
         onBlur={save}
@@ -249,36 +250,29 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
   );
 }
 
-/** One of a few, all of them in sight. */
-export function Tabs<Id extends string>({ label, value, options, onChange, className = '' }: {
-  label: string;
-  value: Id | null;
-  options: [Id, string][];
-  onChange: (id: Id) => void;
-  className?: string;
-}) {
-  return (
-    <div className={`tabs ${className}`} role="group" aria-label={label}>
-      {options.map(([id, name]) => <button key={id} type="button" data-id={id} aria-pressed={value === id} onClick={() => onChange(id)}>{name}</button>)}
-    </div>
-  );
-}
+export { Segments as Tabs };
 
 export type Level = Permission;
 /** What an agent may do. */
 export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Everything@may') };
 /** None is lit when it is something in between. */
 export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; names?: Record<Level, string>; onChange: (level: Level) => void }) =>
-  <Tabs label={t('Permission')} className="levels" value={value} options={Object.entries(names) as [Level, string][]} onChange={onChange} />;
+  <Segments label={t('Permission')} className="levels" value={value} options={Object.entries(names) as [Level, string][]} onChange={onChange} />;
 
 // --- Rows of settings ------------------------------------------------------------
 
 /** A group of rows; named only where a page has more than one. */
-export const Group = ({ name, children }: { name?: string; children: React.ReactNode }) => (
-  <section className="set" data-name={name}>{name && <h2>{name}</h2>}{children}</section>
+export const Group = ({ name, more, children }: { name?: string; /** Beside the name. */ more?: React.ReactNode; children: React.ReactNode }) => (
+  <section className="set" data-name={name}>{more ? <div className="set-top"><h2>{name}</h2>{more}</div> : name && <h2>{name}</h2>}{children}</section>
 );
-export const SetRow = ({ name, children }: { name: string; children: React.ReactNode }) => (
-  <div className="set-row" data-name={name}><span>{name}</span><div>{children}</div></div>
+export const SetRow = ({ name, icon, children }: { name: string; icon?: IconName; children: React.ReactNode }) => (
+  <div className="set-row" data-name={name}>{icon && <Icon name={icon} />}<span>{name}</span><div>{children}</div></div>
+);
+/** One of several, listed when it is pressed. */
+export const Choose = <Id extends string>({ label, value, options, onChange }: { label: string; value: Id; options: [Id, string][]; onChange: (id: Id) => void }) => (
+  <Pop label={label} placement="bottom-end" button={(props) => <Button className="choose" aria-label={label} {...props}><span>{options.find(([id]) => id === value)?.[1] ?? value}</span><Icon name="down" size={12} /></Button>}>
+    {(close) => <Menu onDone={close} items={options.map(([id, name]) => ({ id: id || 'none', label: name, checked: id === value, run: () => onChange(id) }))} />}
+  </Pop>
 );
 
 /** In place of what the server was asked and did not say. Without a network it comes by itself later. */

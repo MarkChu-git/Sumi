@@ -1,6 +1,7 @@
 // Where the page begins. Reading the manual takes a small part of the app, and
 // must not wait for the rest of it.
 
+import '@fontsource-variable/geist-mono/index.css';
 import '@fontsource-variable/inter/index.css';
 import './styles.css';
 

@@ -17,6 +17,7 @@ import { pictureUrl } from './sync/files.ts';
 import { openMenu } from './ui/Over.tsx';
 import { Ink } from './ui/Ink.tsx';
 import { Button, Menu, moment, Pop } from './ui/ui.tsx';
+import { Img } from './ui/Img.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
 
 const inMonth = new Intl.DateTimeFormat(locale, { month: 'short' });
@@ -29,7 +30,7 @@ const groupOf = (post: Post, steps: boolean) => (post.live ? year.format(new Dat
 function Cover({ src }: { src: string }) {
   const [bad, setBad] = React.useState<string | null>(null);
   if (bad === src) return null;
-  return <img className="entry-cover" src={atWidth(src, 480)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} />;
+  return <Img className="entry-cover" src={atWidth(src, 480)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} />;
 }
 
 const STILL: ReadonlySet<Standing> = new Set(['writing', 'live', 'archived']);

@@ -128,6 +128,13 @@ CREATE TABLE IF NOT EXISTS files (
   place TEXT NOT NULL
 ) STRICT;
 
+/* A picture in a few dozen points, to stand in its place until it is there. */
+CREATE TABLE IF NOT EXISTS previews (
+  name TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  bytes BLOB NOT NULL
+) STRICT;
+
 /* A text as an agent last had it before it, block by block. */
 CREATE TABLE IF NOT EXISTS seen (
   agent TEXT NOT NULL,
@@ -147,6 +154,62 @@ CREATE TABLE IF NOT EXISTS widgets (
   /** How tall it is at each of a few widths. */
   sizes TEXT
 ) STRICT;
+
+/* Reading out: what was chosen, and whose keys there are. Those are left out of every copy. */
+CREATE TABLE IF NOT EXISTS speech (choice TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS speech_keys (
+  maker TEXT PRIMARY KEY,
+  key TEXT NOT NULL
+) STRICT;
+
+/* Which models each maker offers, as it said last. */
+CREATE TABLE IF NOT EXISTS speech_models (
+  maker TEXT PRIMARY KEY,
+  names TEXT NOT NULL,
+  at INTEGER NOT NULL
+) STRICT;
+
+/* One stretch of a text as it was read out, under all that it was made of. */
+CREATE TABLE IF NOT EXISTS speech_takes (
+  key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  seconds REAL NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
+/* Lines that were read out to hear how it sounds. */
+CREATE TABLE IF NOT EXISTS speech_tries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  take TEXT NOT NULL,
+  text TEXT NOT NULL,
+  voice TEXT NOT NULL,
+  style TEXT NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
+/* How a text is to be read, stretch by stretch. */
+CREATE TABLE IF NOT EXISTS speech_plans (
+  body TEXT PRIMARY KEY,
+  plan TEXT NOT NULL
+) STRICT;
+
+/* All of a text in one file, and from when to when each stretch is heard. */
+CREATE TABLE IF NOT EXISTS speech_wholes (
+  key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  seconds REAL NOT NULL,
+  parts TEXT NOT NULL
+) STRICT;
+
+/* What was made, and for how many dollars, where that is known. */
+CREATE TABLE IF NOT EXISTS speech_spent (
+  at TEXT NOT NULL,
+  by TEXT NOT NULL,
+  body TEXT,
+  seconds REAL NOT NULL,
+  cost REAL
+) STRICT;
+CREATE INDEX IF NOT EXISTS speech_spent_at ON speech_spent (at);
 
 /* Songs that were looked up, so that a post can go out while their catalogue is away. */
 CREATE TABLE IF NOT EXISTS songs (

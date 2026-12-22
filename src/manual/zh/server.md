@@ -33,6 +33,7 @@ Cloudflare 上是 `git pull`、`bun install`、`bun run deploy`。更新前先�
 | --- | --- |
 | `UNSPLASH_ACCESS_KEY` | 搜索 Unsplash 的图片 |
 | `ASK_URL`、`ASK_KEY`、`ASK_MODEL` | 在写作帮助里回答问题的模型，兼容 OpenAI 聊天接口的服务都行 |
+| `SPEECH_INSIDE` | 允许[朗读](speech.md)访问的内网地址，用逗号分隔，比如 `http://kokoro:8880/v1` |
 | `S3_ENDPOINT`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` | 一开始就用[存储桶](storage.md)。需要时再加 `S3_REGION`、`S3_PREFIX`、`S3_PUBLIC_URL` |
 
 用 Docker 时，`compose.yaml` 里还没有的变量，要自己加到 `environment` 下面。

@@ -24,10 +24,12 @@ import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { scopesFor, SECTION_NAMES } from './settings.ts';
 import { Sites } from './Sites.tsx';
 import { People } from './People.tsx';
+import { SpeechPage } from './Speech.tsx';
 import { StoragePage } from './Storage.tsx';
 import { filesWaiting, keepPicture, whyNotSent } from './sync/files.ts';
 import { late } from './sync/renew.ts';
 import { setTheme, useTheme, type Theme } from './theme.ts';
+import { Colour } from './ui/Colour.tsx';
 import { sure } from './ui/Over.tsx';
 import { ago, Button, Dialog, Keys, Menu, Picker, Pop, say, Switch } from './ui/ui.tsx';
 
@@ -180,9 +182,9 @@ function Accent() {
       {ACCENTS.map(([colour, name]) => (
         <button key={name} type="button" className="swatch" title={name} aria-label={name} aria-pressed={accent === colour} style={colour ? { background: colour } : undefined} onClick={() => sync.set({ accent: colour })} />
       ))}
-      <label className="swatch swatch-own" title={t('Custom')} data-on={own || undefined} style={own ? { background: accent } : undefined}>
-        <input type="color" aria-label={t('Custom')} value={accent || '#4c62b8'} onChange={(event) => sync.set({ accent: event.target.value })} />
-      </label>
+      <Pop label={t('Custom')} placement="bottom-end" button={(props) => <button type="button" className="swatch swatch-own" title={t('Custom')} aria-label={t('Custom')} data-on={own || undefined} style={own ? { background: accent } : undefined} {...props} />}>
+        {() => <Colour value={accent || '#4c62b8'} onChange={(hex) => sync.set({ accent: hex })} />}
+      </Pop>
     </div>
   );
 }
@@ -534,7 +536,7 @@ function Account() {
 /** With the reader of block files, which nothing else needs. */
 const Blocks = React.lazy(() => late(() => import('./Blocks.tsx')).then((page) => ({ default: page.Blocks })));
 
-const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, people: People, blocks: Blocks, sites: Sites, agents: Agents, storage: StoragePage, transfer: Transfer };
+const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, people: People, blocks: Blocks, sites: Sites, speech: SpeechPage, agents: Agents, storage: StoragePage, transfer: Transfer };
 
 export function Settings({ section, item, sideOpen }: { section: Section; item?: string; sideOpen: boolean }) {
   const world = useWorld();
