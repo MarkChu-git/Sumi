@@ -1,13 +1,34 @@
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/images/name-dark.webp">
+    <img src=".github/images/name-light.webp" alt="Inkstone" width="320">
+  </picture>
+</h1>
+
+<p align="center">An open source writing app: a quiet place to write, and a way out to your own site.</p>
+
+<p align="center">
+  <a href="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://inkstone.tuuhub.com"><img alt="Demo" src="https://img.shields.io/website?url=https%3A%2F%2Finkstone.tuuhub.com&amp;label=demo&amp;up_message=live&amp;down_message=away&amp;labelColor=262523&amp;up_color=6f6a62"></a>
+  <a href="LICENSE"><img alt="TuuHub License" src="https://img.shields.io/badge/license-TuuHub_1.0-6f6a62?labelColor=262523&amp;logoColor=white"></a>
+  <a href="https://bun.sh"><img alt="Bun" src="https://img.shields.io/badge/Bun-1.5-6f6a62?labelColor=262523&amp;logoColor=white&amp;logo=bun"></a>
+  <a href="https://www.typescriptlang.org"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-7-6f6a62?labelColor=262523&amp;logoColor=white&amp;logo=typescript"></a>
+  <a href="https://inkstone.tuuhub.com/docs/install"><img alt="Docker" src="https://img.shields.io/badge/Docker-ready-6f6a62?labelColor=262523&amp;logoColor=white&amp;logo=docker"></a>
+  <a href="https://inkstone.tuuhub.com/docs/install"><img alt="Cloudflare Workers" src="https://img.shields.io/badge/Cloudflare-Workers-6f6a62?labelColor=262523&amp;logoColor=white&amp;logo=cloudflareworkers"></a>
+  <a href="https://inkstone.tuuhub.com/docs/agents"><img alt="MCP" src="https://img.shields.io/badge/agents-MCP-6f6a62?labelColor=262523&amp;logoColor=white&amp;logo=modelcontextprotocol"></a>
+</p>
+
+<p align="center">
+  <a href="https://inkstone.tuuhub.com"><b>Try it</b></a> &nbsp;·&nbsp;
+  <a href="https://inkstone.tuuhub.com/docs/install">Install</a> &nbsp;·&nbsp;
+  <a href="https://inkstone.tuuhub.com/docs">Docs</a> &nbsp;·&nbsp;
+  <a href="https://inkstone.tuuhub.com/docs/zh/start">中文文档</a>
+</p>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/images/dark.webp">
   <img src=".github/images/light.webp" alt="A post open in Inkstone, with the library beside it">
 </picture>
-
-# Inkstone
-
-A quiet place to write, and a way out to your own site.
-
-[Try it](https://inkstone.tuuhub.com) · [Install](docs/en/install.md) · [Manual](docs/en/start.md) · [中文手册](docs/zh/start.md)
 
 ## What it does
 
@@ -30,15 +51,15 @@ docker compose up -d
 docker compose exec inkstone bun build/server/link.js
 ```
 
-The last line prints a link that signs you in. [Installing Inkstone](docs/en/install.md) covers a real server with HTTPS, and Cloudflare.
+The last line prints a link that signs you in. [Installing Inkstone](https://inkstone.tuuhub.com/docs/install) covers a real server with HTTPS, and Cloudflare.
 
 ## Connect it
 
-| To | Read |
+| | |
 | --- | --- |
-| Your site | [Next.js](docs/en/nextjs.md), [Astro](docs/en/astro.md), [Hugo](docs/en/hugo.md), [Hexo](docs/en/hexo.md), [anything else](docs/reference/site.md) |
-| An agent | [Agents](docs/reference/agents.md) |
-| Your own kinds of content | [Blocks and widgets](docs/reference/blocks.md) |
+| **Your site** | [Next.js](https://inkstone.tuuhub.com/docs/nextjs) · [Astro](https://inkstone.tuuhub.com/docs/astro) · [Hugo](https://inkstone.tuuhub.com/docs/hugo) · [Hexo](https://inkstone.tuuhub.com/docs/hexo) · [any other](https://inkstone.tuuhub.com/docs/api) |
+| **An agent** | [Claude, ChatGPT and others, over MCP](https://inkstone.tuuhub.com/docs/agents) |
+| **Your own content** | [Blocks and widgets](https://inkstone.tuuhub.com/docs/blocks) |
 
 ## Contribute
 
@@ -46,6 +67,6 @@ The last line prints a link that signs you in. [Installing Inkstone](docs/en/ins
 
 ## Licence
 
-Inkstone is source available under the [TuuHub License](LICENSE). Use it, change it and share it freely, also for your own site or that of your company. Selling it, hosting it for a fee and putting it into a commercial product need permission.
+Inkstone is open source under the [TuuHub License](LICENSE). Use it, change it and share it freely, also for your own site or that of your company. What it does not allow without permission is commercial use: selling it, hosting it for a fee, or putting it into a commercial product.
 
 The packages in [`packages/`](packages) are [MIT](packages/site/LICENSE), so that they can go into any site. Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
