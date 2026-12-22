@@ -5,6 +5,7 @@ import { newLook } from '../shared/face/address.ts';
 import { chooseTongue, t, tongue, TONGUES } from '../shared/words.ts';
 import { api, Refused, type Me } from './api.ts';
 import { FacePicker } from './face/FacePicker.tsx';
+import { Maker } from './Maker.tsx';
 import { Logo } from './Marks.tsx';
 import { addPasskey, hasPasskeys } from './passkey.ts';
 import { go, to } from './route.ts';
@@ -235,6 +236,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         )}
         {wrong && <p role="alert">{wrong}</p>}
       </form>
+      <Maker />
     </main>
   );
 }
