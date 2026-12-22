@@ -20,6 +20,7 @@ import { Ink } from './ui/Ink.tsx';
 import { Button, Menu, moment, Pop } from './ui/ui.tsx';
 import { Img } from './ui/Img.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
+import { useWants, Wants } from './Wants.tsx';
 
 const inMonth = new Intl.DateTimeFormat(locale, { month: 'short' });
 const EMPTY: Partial<Record<Shelf, string>> = { all: t('Blank paper'), drafts: t('No drafts'), published: t('Nothing published yet') };
@@ -74,17 +75,17 @@ export function Entry({ post, tags, glimpse, steps, needs }: { post: Post; tags:
 export const howListed = ({ dense, covers, openings, tags }: Prefs) => ({ 'data-dense': dense || undefined, 'data-no-covers': !covers || undefined, 'data-no-openings': !openings || undefined, 'data-no-tags': !tags || undefined });
 
 /** Posts one under the other, by year once they are out. `steps`: only drafts, by how far along they are. `urgent`: only what waits for somebody here, the most pressing first. */
-export function Entries({ posts, steps = false, urgent = false }: { posts: Post[]; steps?: boolean; urgent?: boolean }) {
+export function Entries({ posts, steps = false, urgent = false, named = false }: { posts: Post[]; steps?: boolean; urgent?: boolean; /** There is more than posts in it. */ named?: boolean }) {
   const tags = useTags();
   const glimpses = useGlimpses();
   const names = React.useMemo(() => new Map(tags.map((tag) => [tag.id, tag.name])), [tags]);
   const needs = useNeeds();
-  const groups = urgent ? new Map([['', posts.toSorted(byNeed(needs))]]) : Map.groupBy(inOrder(posts), (post) => groupOf(post, steps));
+  const groups = urgent ? new Map(posts.length ? [[named ? t('Posts@site') : '', posts.toSorted(byNeed(needs))]] : []) : Map.groupBy(inOrder(posts), (post) => groupOf(post, steps));
   return (
     <>
       {[...groups].map(([name, list]) => (
         <section key={name}>
-          {name && (groups.size > 1 || list[0]!.live) && <h2>{name}</h2>}
+          {name && (urgent || groups.size > 1 || list[0]!.live) && <h2>{name}</h2>}
           <ul>{list.map((post) => <Entry key={post.id} post={post} tags={names} glimpse={glimpses[bodyId(post, post.lang)]} steps={steps} needs={needs.get(post.id) ?? []} />)}</ul>
         </section>
       ))}
@@ -99,9 +100,11 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const all = usePosts();
   const posts = all.filter((post) => post.space === at);
   const needs = useNeeds();
+  const wants = useWants(at);
   const today = useToday();
   const within = (id: Shelf) => (id === 'waiting' ? posts.filter((post) => needs.has(post.id)) : posts.filter((post) => inShelf(id, post, today)));
   const shown = within(shelf);
+  const asked = shelf === 'waiting' ? wants : [];
   const notes = space?.kind === 'notes';
   const name = notes ? spaceName(space) : SHELF_NAMES.all;
   const writes = allows(world, 'write');
@@ -114,7 +117,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
         {sideOpen ? <h1 className="head-title">{shelf === 'all' ? name : SHELF_NAMES[shelf]}</h1> : (
           <div className="tabs" role="group" aria-label={spaceName(space)}>
             {(['all', ...shelvesOf(space.kind)] as Shelf[]).map((id) => {
-              const count = within(id).length;
+              const count = within(id).length + (id === 'waiting' ? wants.length : 0);
               if (!count && id !== 'all' && id !== shelf) return null;
               return <button key={id} type="button" aria-pressed={shelf === id} onClick={() => go(to.shelf(id, at))}>{id === 'all' ? name : SHELF_NAMES[id]}<span className="tab-count">{count}</span></button>;
             })}
@@ -124,7 +127,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
         {!sideOpen && writes && <Button icon="compose" kind="plain" shortcut={KEYS.create} className="head-new" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
       </Head>
       <div className="scroll">
-        {shown.length ? <div className="entries" {...howListed(prefs)}><Entries posts={shown} steps={shelf === 'drafts'} urgent={shelf === 'waiting'} /></div> : (
+        {shown.length || asked.length ? <div className="entries" {...howListed(prefs)}><Wants wants={asked} /><Entries posts={shown} steps={shelf === 'drafts'} urgent={shelf === 'waiting'} named={asked.length > 0} /></div> : (
           <div className="blank blank-ink">
             <Ink />
             <h2>{notes ? t('No notes yet') : EMPTY[shelf] ?? t('Nothing here yet')}</h2>

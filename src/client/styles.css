@@ -1732,10 +1732,9 @@ textarea.title::placeholder { opacity: 0.45; }
   .set-sites .set-row:has(.line) { display: grid; gap: 2px; padding: 10px 0 6px; }
   .set-sites .line { width: 100%; }
   .set-sites .line input { margin: 0 -8px; width: calc(100% + 16px); text-align: start; }
-  .agent-bar { flex-wrap: wrap; justify-content: flex-end; width: calc(100% - 24px); }
-  /* Beside the faces, and as wide as that leaves it: what there is to press goes below when it does not fit. */
-  .agent-bar p { flex: 1 1 auto; max-width: calc(100% - 84px); white-space: normal; }
-  .agent-bar p span { white-space: nowrap; }
+  .agent-bar { flex-wrap: wrap; width: calc(100% - 24px); }
+  .agent-said { flex: 1 0 calc(100% - 48px); }
+  .agent-bar .button:first-of-type { margin-left: auto; }
 }
 
 @media (pointer: coarse) {

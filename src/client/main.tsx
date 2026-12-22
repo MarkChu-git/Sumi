@@ -16,6 +16,7 @@ import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx'
 import { isNew, Login } from './Login.tsx';
 import { forgetPrefs, hearPrefs, prefs } from './prefs.ts';
 import { read, root, router, useRoute } from './route.ts';
+import { keepPlace, openFirst } from './start.ts';
 import './styles.css';
 import { startFiles } from './sync/files.ts';
 import { mender } from './sync/mend.ts';
@@ -38,6 +39,7 @@ async function openWorld(library: Library): Promise<World> {
   // Markup kept from an import becomes blocks as soon as there are blocks for it.
   void import('./outside/turn.ts').then(({ keepTurning }) => keepTurning(world));
   await Promise.all([world.glimpses.ready, writeIn(prefs().font ?? sync.settings.font)]);
+  openFirst(world);
   return world;
 }
 
@@ -123,6 +125,7 @@ root.update({ component: Root });
 const first = lent ? null : read(router.matchRoutes(router.latestLocation).at(-1));
 // The page may have come with the text of the manual in it. It is taken over once the same can be put there.
 if (first?.page === 'docs') await ready(first.doc);
+if (!lent) keepPlace();
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={answers}>
     {lent ? <GuestDoor of={lent} /> : <RouterProvider router={router} />}
