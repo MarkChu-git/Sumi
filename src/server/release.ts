@@ -177,13 +177,13 @@ export class Releases {
   }
 
   /** A post brought in from elsewhere that readers already have: nothing to send. */
-  async adopt(id: string): Promise<boolean> {
+  async adopt(id: string, by: string): Promise<boolean> {
     const before = this.store.get('post', id);
     if (before) await this.ready(before);
     const post = this.store.get('post', id);
     if (!post || post.live || !post.slug || !post.publishedAt || this.store.kindOf(post) !== 'site') return false;
-    const { release, url } = this.record(post, this.read(post), 'owner');
-    this.store.add('release', release, { post: id, space: post.space, kind: 'publish', by: 'owner', url, state: 'live', error: null, liveAt: post.publishedAt });
+    const { release, url } = this.record(post, this.read(post), by);
+    this.store.add('release', release, { post: id, space: post.space, kind: 'publish', by, url, state: 'live', error: null, liveAt: post.publishedAt });
     this.store.backdate(id, post.publishedAt);
     return true;
   }

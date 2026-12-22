@@ -1,7 +1,7 @@
 // Underline and highlight. Markdown has no signs for them that every site
 // reads, so they are written as the tags they are.
 
-import { Mark, markInputRule, type MarkdownToken } from '@tiptap/core';
+import { Mark, markInputRule, type JSONContent, type MarkdownParseHelpers, type MarkdownRendererHelpers, type MarkdownToken } from '@tiptap/core';
 
 interface Lexer { inlineTokens: (source: string) => MarkdownToken[] }
 
@@ -18,8 +18,8 @@ function tagged(name: string, tag: string) {
         return raw && text?.trim() ? { type: name, raw, text, tokens: lexer.inlineTokens(text) } as MarkdownToken : undefined;
       },
     },
-    parseMarkdown: (token: MarkdownToken, helpers: { applyMark: (name: string, inside: never) => unknown; parseInline: (tokens: MarkdownToken[]) => unknown }) => helpers.applyMark(name, helpers.parseInline(token.tokens ?? []) as never) as never,
-    renderMarkdown: (node: never, helpers: { renderChildren: (node: never) => string }) => `<${tag}>${helpers.renderChildren(node)}</${tag}>`,
+    parseMarkdown: (token: MarkdownToken, helpers: MarkdownParseHelpers) => helpers.applyMark(name, helpers.parseInline(token.tokens ?? [])),
+    renderMarkdown: (node: JSONContent, helpers: MarkdownRendererHelpers) => `<${tag}>${helpers.renderChildren(node.content ?? [])}</${tag}>`,
   };
 }
 

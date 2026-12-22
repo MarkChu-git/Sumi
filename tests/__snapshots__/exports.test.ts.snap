@@ -203,7 +203,7 @@ heading level=3: Heading three
 heading level=4: Heading four
 heading level=4: Heading five
 heading level=4: Heading six
-paragraph: <bold>bold</> <italic>italic</> <strike>struck</> under <code>code</> sub sup mark <italic><bold>both</></> <link __GHOST_URL__/words/>inside link</> <link https://example.com/?a=1&b=2>outside</>
+paragraph: <bold>bold</> <italic>italic</> <strike>struck</> <underline>under</> <code>code</> sub sup <highlight>mark</> <italic><bold>both</></> <link __GHOST_URL__/words/>inside link</> <link https://example.com/?a=1&b=2>outside</>
 paragraph: One line{hardBreak}and the next
 bulletList
   listItem

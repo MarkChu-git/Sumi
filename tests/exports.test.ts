@@ -135,6 +135,16 @@ test('a file linked in a line comes along under its own name, and a page does no
   });
 });
 
+test('notes that highlight with two signs are read that way, and code is not', async () => {
+  const { world, space, text } = library({});
+  const shelf = await shelfOf('ghost.json');
+  shelf.posts = [{ ...shelf.posts[0]!, slug: 'marks', html: undefined, markdown: 'A ==bright **idea**== and `==none==`, a == b == c' }];
+  await bringIn(world, shelf, 'https://old.example', space, { fetchFiles: false, onStep: () => undefined });
+  expect(text('marks').match(/<highlight>/gu)).toHaveLength(2);
+  expect(text('marks')).toContain('==none==');
+  expect(text('marks')).toContain('a == b == c');
+});
+
 test('files stay where they are when nobody asks for them, and so do links without a new address', async () => {
   await withServer(async (asked) => {
     const { world, space, text, sync } = library({});
