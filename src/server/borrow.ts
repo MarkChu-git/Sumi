@@ -4,6 +4,7 @@
 
 import { defaultTreeAdapter as tree, html as names, parse, parseFragment, serialize, type DefaultTreeAdapterMap as Map5 } from 'parse5';
 
+import { codeHtml } from '../shared/text/code.ts';
 import { withFootnotes } from './body.ts';
 
 type Node = Map5['node'];
@@ -165,6 +166,49 @@ const anchorOf = (element: Element): string | null => {
   try { return decodeURIComponent(href.slice(1)); } catch { return href.slice(1); }
 };
 
+/**
+ * As light or dark as the words around them, so that they can be read on
+ * whatever the site puts behind its code. Themes may lay out each thing in there as a line, so all of it is in one.
+ */
+const HUES = { key: 335, text: 155, value: 55, name: 265, type: 210, mark: 90, added: 155, removed: 30 };
+const COLOURS = `pre [class^=ink-]{display:inline!important;margin:0;padding:0}pre .ink-code{display:block!important}${Object.entries(HUES).map(([kind, hue]) => `.ink-${kind}{color:oklch(from currentColor clamp(.5,l,.8) .09 ${hue})}`).join('')}.ink-quiet{opacity:.65}`;
+const inside = (element: Element, name: string) => elements(element).filter(({ tagName }) => tagName === name);
+const isCode = (pre: Element) => inside(pre, 'code').some((code) => /\blanguage-/u.test(attr(code, 'class') ?? ''));
+
+/** Code as the site shows it: in the box that code of the last post is in, and bare where that is. */
+function colour(coming: Child[], old: Child[]): boolean {
+  const theirs = old.flatMap((node) => elements(node)).filter(({ tagName }) => tagName === 'pre');
+  const drawn = theirs.find((pre) => inside(pre, 'span').length > 0);
+  if (!drawn && theirs.some(isCode)) return false;
+  let frame = drawn;
+  for (let up = drawn?.parentNode; up && isElement(up) && (/^(?:figure|table|tbody|tr|td)$/u.test(up.tagName) || /highlight|code|chroma|shiki|hljs/iu.test(attr(up, 'class') ?? '')); up = up.parentNode) frame = up;
+  const pattern = frame && serialize({ ...parseFragment(''), childNodes: [frame] } as Parent);
+
+  // A card is finished before the site gets it.
+  const cards = new Set<Node>(coming.flatMap((node) => elements(node)).filter((element) => /(?:^|\s)(?:kg|ink)-/u.test(attr(element, 'class') ?? '')));
+  let any = false;
+  for (const pre of coming.flatMap((node) => elements(node, cards)).filter((element) => element.tagName === 'pre' && isCode(element))) {
+    const code = inside(pre, 'code')[0]!;
+    const words = rawText(code);
+    const put = (into: Element, html: string) => { into.childNodes = []; fill(into, 0, parseFragment(html).childNodes); };
+    const inner = `<span class="ink-code">${codeHtml(words, attr(code, 'class')!.match(/\blanguage-(\S+)/u)?.[1])}</span>`;
+    any = true;
+    const box = pattern === undefined ? null : parseFragment(pattern).childNodes[0]!;
+    if (!box || !isElement(box)) { put(code, inner); continue; }
+    const sheets = inside(box, 'pre');
+    const innermost = (sheet: Element) => inside(sheet, 'code').at(-1) ?? sheet;
+    put(innermost(sheets.at(-1)!), inner);
+    const numbers = words.replace(/\n$/u, '').split('\n').map((_, index) => index + 1).join('\n');
+    for (const sheet of sheets.slice(0, -1)) put(innermost(sheet), numbers);
+    for (const caption of inside(box, 'figcaption')) tree.detachNode(caption);
+    // In its place, and the same one: whoever holds on to it holds on to this.
+    Object.assign(pre, { tagName: box.tagName, nodeName: box.nodeName, attrs: box.attrs });
+    pre.childNodes = [];
+    fill(pre, 0, box.childNodes);
+  }
+  return any;
+}
+
 /** `at`: where the page is from. `here`: where it is shown. Null when the post is not found in it. */
 export function borrow(source: string, at: string, here: string, was: Said, now: Said, end = ''): string | null {
   const page = parse(source, { scriptingEnabled: false });
@@ -180,6 +224,7 @@ export function borrow(source: string, at: string, here: string, was: Said, now:
   const ids = new Set(old.flatMap((node) => elements(node)).flatMap((element) => attr(element, 'id') ?? []));
   const coming = [...parseFragment(withFootnotes(now.html)).childNodes];
   fill(box, from, coming);
+  const isColoured = colour(coming, old);
   const body = new Set<Node>(coming);
   const headings = coming.flatMap((node) => elements(node)).filter(({ tagName }) => /^h[23]$/u.test(tagName));
   headings.forEach((heading, index) => { if (!attr(heading, 'id')) setAttr(heading, 'id', `part-${index + 1}`); });
@@ -227,7 +272,7 @@ export function borrow(source: string, at: string, here: string, was: Said, now:
   // The address the rest is read from would take these along.
   for (const element of elements(page)) if (element.tagName === 'a' && attr(element, 'href')?.startsWith('#')) setAttr(element, 'href', here + attr(element, 'href')!);
   const base = tree.createElement('base', names.NS.HTML, [{ name: 'href', value: at }]);
-  fill(head, 0, [base]);
+  fill(head, 0, [base, ...(isColoured ? parseFragment(`<style>${COLOURS}</style>`).childNodes : [])]);
   fill(screen, 0, parseFragment(`<script>${WEAR}</script>`).childNodes);
   fill(screen, screen.childNodes.length, parseFragment(end).childNodes);
   return serialize(page);
