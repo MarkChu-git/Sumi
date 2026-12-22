@@ -100,7 +100,7 @@ export async function fill(app: App): Promise<void> {
 
   for (const song of SONGS) store.db.query('INSERT INTO songs (key, song, at) VALUES (?, ?, ?)').run(`:${song.id}`, JSON.stringify(song), Date.now());
   put('settings', SETTINGS, { ...SETTINGS_HERE, authors: SETTINGS_HERE.authors!.map((author) => ({ ...author, avatar: author.avatar && find(author.avatar.replace('media/', '')) })) }, 'update');
-  auth.setPerson(OWNER, OWNER_HERE.name, OWNER_HERE.email);
+  auth.setPerson(OWNER, OWNER_HERE.name, OWNER_HERE.email, find(OWNER_HERE.avatar));
   for (const { id, set } of Object.values(SPACES)) put('space', id, set);
   for (const tag of TAGS) put('tag', `demo-tag-${tag.slug}`, { ...tag });
   for (const file of readdirSync(join(HERE, 'blocks'))) {

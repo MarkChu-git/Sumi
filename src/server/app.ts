@@ -120,7 +120,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   }
   const introduce = () => tell(({ me }) => youAre(me));
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
-  const youAre = ({ id, may: level, without, spaces }: Member): FromServer => ({ type: 'you', you: { id, may: level, without, spaces, people: people.names(), faces: people.faces() } });
+  const youAre = ({ id, may: level, without, spaces }: Member): FromServer => ({ type: 'you', you: { id, may: level, without, spaces, people: people.names(), faces: people.looks() } });
   const photos = new Photos(config);
 
   /** To the others who may see the post it is in. Whoever may see only the one before hears that they left. */
@@ -154,7 +154,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
   const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null)));
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets, wants);
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets, wants, (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; });
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     const frame = writeBody({ kind: BODY.update, ...change });

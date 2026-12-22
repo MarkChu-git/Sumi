@@ -613,7 +613,7 @@ test('an account is a name, an address and a way in that needs no mail', async (
   expect(await (await post('/api/account', { name: ' ', email: 'lin@example.com' })).json()).toEqual({ error: 'name' });
   for (const email of ['', 'lin', 'lin@localhost', 'a b@example.com', 'lin@@example.com']) expect(await (await post('/api/account', { name: '林一', email })).json()).toEqual({ error: 'email' });
   const authors = app.store.settings.authors.length;
-  expect(await (await post('/api/account', { site: '海边', name: '林一', email: ' Lin@Example.com ' })).json()).toEqual({ person: { id: 'owner', name: '林一', email: 'lin@example.com', password: false, face: expect.any(Number) } });
+  expect(await (await post('/api/account', { site: '海边', name: '林一', email: ' Lin@Example.com ' })).json()).toEqual({ person: { id: 'owner', name: '林一', email: 'lin@example.com', password: false, avatar: expect.stringMatching(/^\/face\//u) } });
   expect(app.store.settings.name).toBe('海边');
   expect(app.store.settings.authors.length).toBe(Math.max(1, authors));
   // Later changes leave the site and its authors alone.
@@ -750,6 +750,11 @@ test('an agent can do whatever the owner does here, except to let others in', as
   expect((await tool('set_settings', { accent: '#b4532a', authors: [{ name: '阿砚' }] })).data).toMatchObject({ accent: '#b4532a', authors: [{ name: '阿砚' }], languages: before.languages });
   expect((await tool('set_post', { post: note.id, authors: ['阿砚'] })).data.authors).toEqual(['阿砚']);
   expect((await tool('set_post', { post: note.id, authors: ['谁'] })).error).toContain('no author');
+  // An agent changes the owner's face everywhere, and an author's own.
+  const [first] = (await tool('set_settings', { authors: [{ name: '阿砚', person: 'owner' }] })).data.authors;
+  expect((await tool('set_settings', { authors: [{ ...first, avatar: '/face/42.svg', bio: '写字的' }] })).data.authors).toMatchObject([{ id: first.id, person: 'owner', avatar: '/face/42.svg', bio: '写字的' }]);
+  expect(app.auth.person('owner')?.avatar ?? '/face/42.svg').toBe('/face/42.svg');
+  expect((await tool('set_settings', { authors: [{ ...first, avatar: 'nowhere' }] })).error).toContain('avatar');
   await tool('set_settings', { accent: before.accent, authors: before.authors });
 
   // What readers have can be taken back from them, and an old text read and restored.

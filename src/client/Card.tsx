@@ -4,6 +4,7 @@
 import * as React from 'react';
 
 import { CARD_THEMES, cardAddress, cardDay, type CardFacts } from '../shared/card.ts';
+import { authorLook } from '../shared/face/address.ts';
 import { authorsOf, inLang, type Post, type SettingsFields, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { siteName, usePosts, useSettings, useWorld } from './library.tsx';
@@ -22,7 +23,7 @@ function factsOf(world: World, settings: SettingsFields, post: Post, lang: strin
     site: siteName(world, post.space),
     excerpt,
     author: author?.name,
-    avatar: absolute(author?.avatar),
+    avatar: author && absolute(authorLook(author, world.library.faces ?? {})),
     tag: tag && (tag[`name:${lang}`] || tag.name),
     date: cardDay(post.publishedAt ?? new Date().toISOString(), lang),
     icon: absolute(settings.logo),

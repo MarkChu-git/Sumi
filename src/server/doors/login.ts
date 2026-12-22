@@ -21,7 +21,7 @@ export const login = ({ config, store, auth, people, whoIs }: House) => {
           ways: auth.passkeys(me.id),
           may: me.may, without: me.without, spaces: me.spaces,
           people: people.names(),
-          faces: people.faces(),
+          faces: people.looks(),
           directives: config.directives,
           code: config.code,
           previews: Boolean(config.preview),

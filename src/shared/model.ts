@@ -18,14 +18,17 @@ export interface Credit {
 /** Whose picture it is, and where they are found. */
 export interface PictureBy { name: string; url: string }
 
-/** Who a text is by. Not an account: nobody signs in as one. */
+/** Who a text is by. Not an account, though it can be somebody who has one. */
 export interface Author {
   id: string;
   name: string;
   /** Their own page. */
   url: string;
+  /** What they look like: see face/address.ts. Empty until somebody chose. */
   avatar: string;
   bio: string;
+  /** Who it is among those who sign in. They have that person's face then. */
+  person?: string;
 }
 
 export interface Live {
@@ -335,8 +338,8 @@ const languages: Check = (value) => Array.isArray(value) && value.length <= 20 &
 const ids = (max: number): Check => (value) => Array.isArray(value) && value.length <= max && value.every((id) => typeof id === 'string' && ID.test(id));
 const author = (value: unknown): boolean => {
   if (typeof value !== 'object' || value === null) return false;
-  const { id, name, url, avatar, bio, ...more } = value as Author;
-  return typeof id === 'string' && ID.test(id) && text(80)(name) && address(url) && address(avatar) && text(500)(bio) && !Object.keys(more).length;
+  const { id, name, url, avatar, bio, person, ...more } = value as Author;
+  return typeof id === 'string' && ID.test(id) && text(80)(name) && address(url) && address(avatar) && text(500)(bio) && (person === undefined || isPerson(person)) && !Object.keys(more).length;
 };
 
 const CHECKS: Record<Writable, Record<string, Check>> = {
