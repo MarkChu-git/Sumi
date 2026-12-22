@@ -448,6 +448,11 @@ test('a link to one text opens it for others, and nothing else', async () => {
   expect([await seen('iframe'), await seen('document')]).toEqual([200, 404]);
   await share(false);
   expect((await stranger.ask('GET', `/api/note/${link}`)).status).toBe(404);
+  // The same for a whole space, page after page.
+  const { shared } = await (await one.ask('POST', '/api/spaces/demo-manual/share', { open: true })).json() as { shared: { key: string } };
+  const { pages } = await (await stranger.ask('GET', `/api/note/${shared.key}`)).json() as { pages: { id: string }[] };
+  expect(pages.length).toBeGreaterThan(3);
+  expect((await stranger.ask('GET', `/n/${shared.key}/${pages[3]!.id}`)).status).toBe(200);
 });
 
 test('whoever only looked makes room before whoever wrote, and waits for nobody', async () => {
