@@ -225,3 +225,24 @@ test('at another address every file is named by the new one, and nothing else ch
   moveIn(store, 'https://new.example');
   expect(store.settings.logo).toBe(`https://new.example${url}`);
 });
+
+test('a picture has a few points of itself to stand in for it, once a browser has made them', async () => {
+  const { files, keep } = room();
+  const { url } = await keep('a picture', 'image/jpeg') as { url: string };
+  const name = url.split('/').at(-1)!;
+  const small = new Uint8Array([...Buffer.from('RIFF\x10\0\0\0WEBP', 'latin1'), 1, 2, 3]);
+  expect(files.preview(name).status).toBe(204);
+  expect(files.keepPreview(name, Buffer.from('<svg onload="alert(1)"/>'))).toBe(false);
+  expect(files.keepPreview(name, new Uint8Array([...small, ...new Uint8Array(5000)]))).toBe(false);
+  expect(files.keepPreview(name, small)).toBe(true);
+  // The first one stays: an address never changes what it means.
+  files.keepPreview(name, new Uint8Array([...small, 4]));
+  const answer = files.preview(name);
+  expect(answer.headers.get('content-type')).toBe('image/webp');
+  expect(answer.headers.get('cache-control')).toContain('immutable');
+  expect(new Uint8Array(await answer.arrayBuffer())).toEqual(small);
+  // And none for what is not here.
+  const other = `${'a'.repeat(32)}.png`;
+  files.keepPreview(other, small);
+  expect(files.preview(other).status).toBe(204);
+});

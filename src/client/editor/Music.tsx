@@ -12,6 +12,7 @@ import { ask, useSettled } from '../answers.ts';
 import { api } from '../api.ts';
 import { Icon } from '../icons.tsx';
 import { Button, composing } from '../ui/ui.tsx';
+import { Tools } from './cards/parts.tsx';
 import { insertBlock } from './blocks.ts';
 import { useFloating } from './floating.ts';
 import { useHost } from './host.ts';
@@ -117,7 +118,7 @@ function SongField({ hasSong, onPick, onLeave }: {
           aria-expanded={open}
           aria-controls={listId}
           aria-activedescendant={open ? `${listId}-${active}` : undefined}
-          autoComplete="off"
+          autoComplete="off" data-1p-ignore=""
           spellCheck={false}
           onChange={(event) => setValue(event.target.value)}
           onPaste={(event) => { if (take(event.clipboardData.getData('text/plain'))) event.preventDefault(); }}
@@ -253,7 +254,7 @@ function MusicView({ node, editor, getPos, selected, updateAttributes }: NodeVie
   return (
     <NodeViewWrapper className="ed-block ed-music" data-selected={selected && !asking ? '' : undefined} data-issue={issue ?? undefined}>
       {body}
-      {live && answer?.ok && !asking && <Button className="song-change" onClick={() => setChanging(true)}>{t('Change song')}</Button>}
+      {live && answer?.ok && !asking && <Tools><Button icon="swap" label={t('Change song')} onClick={() => setChanging(true)} /></Tools>}
     </NodeViewWrapper>
   );
 }

@@ -137,6 +137,13 @@ CREATE TABLE IF NOT EXISTS files (
   place TEXT NOT NULL
 ) STRICT;
 
+/* A picture in a few dozen points, to stand in its place until it is there. */
+CREATE TABLE IF NOT EXISTS previews (
+  name TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  bytes BLOB NOT NULL
+) STRICT;
+
 /* A text as an agent last had it before it, block by block. */
 CREATE TABLE IF NOT EXISTS seen (
   agent TEXT NOT NULL,
