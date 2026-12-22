@@ -461,6 +461,7 @@ export const zh = {
   'It answered {what}': '对方返回 {what}',
   'It got there': '已送达',
   'It is there already': '已经加过了',
+  'Only the owner can use this address': '只有所有者可以使用此地址',
   'Notifications': '发布通知',
   'Send a test': '发一条测试',
   'Add address': '添加地址',

@@ -20,7 +20,7 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
       setAdding(false);
       onLinks();
     } catch (error) {
-      if (error instanceof Refused && error.status === 400) say(t('It is there already'), { bad: true }); else failed();
+      if (error instanceof Refused && error.status === 400) say(error.message === 'inside' ? t('Only the owner can use this address') : t('It is there already'), { bad: true }); else failed();
     }
   };
   const test = ({ id }: Listener) => void api.testListener(space.id, id).then(({ trouble }) => { say(trouble ? relay(trouble) : t('It got there'), { bad: Boolean(trouble) }); onLinks(); }, failed);

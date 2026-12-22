@@ -9,7 +9,7 @@ import { hasThemes, readCard } from '../shared/card.ts';
 import { isDated, isZone, MAIN, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { ask, askAgain, useAskAgain } from './answers.ts';
-import { api, type SiteLinks } from './api.ts';
+import { api, Refused, type SiteLinks } from './api.ts';
 import { CardLook } from './Card.tsx';
 import { useHost } from './editor/host.ts';
 import { Icon } from './icons.tsx';
@@ -102,7 +102,7 @@ function Site({ space, named, links, onLinks }: { space: Space; named: boolean; 
             value=""
             autoFocus={editing}
             check={(text) => (!text || (/^https?:\/\//iu.test(text) && URL.canParse(text)) ? { good: text } : { bad: t('Not an address') })}
-            onSave={(hook) => void api.setHook(space.id, hook).then(() => { setEditing(false); onLinks(); }, failed)}
+            onSave={(hook) => void api.setHook(space.id, hook).then(() => { setEditing(false); onLinks(); }, (error: unknown) => (error instanceof Refused && error.message === 'inside' ? say(t('Only the owner can use this address'), { bad: true }) : failed()))}
             onLeave={() => setEditing(false)}
           />
         ))}

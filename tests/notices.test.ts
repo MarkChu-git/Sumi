@@ -31,7 +31,7 @@ const out = async (id: string) => { const went = await releases.publish(id, 'own
 const types = () => heard.map(({ told: { type } }) => type);
 
 const other = new Notices(db, store, (post) => post, () => 'Rain', [20, 20]);
-const { id, secret } = other.add(MAIN, address)!;
+const { id, secret } = other.add(MAIN, address, true)!;
 
 test('a new post, a change and the end of it, each once and signed', async () => {
   apply('post-rain', { title: 'Rain', slug: 'rain', lang: 'en', excerpt: 'Wet' }, 'create');
@@ -84,7 +84,7 @@ test('it is tried again, survives a stop, and is given up in the end', async () 
   other.reached(release);
   await until(() => heard.length === 3 && !other.busy);
   expect(new Set(heard.map(({ headers }) => headers.get('webhook-id'))).size).toBe(1);
-  expect(other.all(MAIN)[0]).toMatchObject({ trouble: 'It answered 500', address: `localhost:${ear.port}/hook` });
+  expect(other.all(MAIN)[0]).toMatchObject({ trouble: 'It answered 500', address: `localhost:${ear.port}/…` });
   // What was put down before a stop goes out after it.
   answer = 204;
   db.query('INSERT INTO notices (id, listener, said) VALUES (?, ?, ?)').run('msg_kept', id, heard[0]!.body);
@@ -103,7 +103,7 @@ test('a chat is given a line in its own words, and only for what is new', async 
     return String(url).includes('feishu') ? Response.json({ code: 19024, msg: 'Key Words Not Found' }) : new Response('ok');
   }) as typeof fetch;
   try {
-    const ids = chats.map((url) => { const one = other.add(MAIN, url)!; expect(one.secret).toBeNull(); return one.id; });
+    const ids = chats.map((url) => { const one = other.add(MAIN, url, true)!; expect(one.secret).toBeNull(); return one.id; });
     expect(other.add(MAIN, chats[0]!)).toBeNull();
     apply('post-loud', { title: '@everyone <b> & co', slug: 'loud', lang: 'en' }, 'create');
     say('post-loud', 'Hey.');
@@ -123,6 +123,12 @@ test('a chat is given a line in its own words, and only for what is new', async 
 
 test('only somebody who runs the place sets one, and an agent that may', async () => {
   expect((await fetch(`${origin}/api/sites/${MAIN}/notices`, { method: 'POST', body: '{"url":"https://example.com"}' })).status).toBe(401);
+  // One that somebody else added does not get into the owner's network.
+  heard.length = 0;
+  const theirs = other.add(MAIN, `${address}/theirs`)!;
+  expect(await other.test(MAIN, theirs.id)).toBe('It did not answer');
+  expect(heard).toHaveLength(0);
+  other.remove(MAIN, theirs.id);
   expect(other.add(MAIN, 'file:///etc/passwd')).toBeNull();
   expect(await other.test('space-other', id)).toBeUndefined();
   heard.length = 0;

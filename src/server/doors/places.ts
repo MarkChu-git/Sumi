@@ -1,11 +1,16 @@
 // Where things go: the sites that are written for, and the place the files are kept.
 
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
 import type { House } from '../app.ts';
+import { OWNER } from '../auth.ts';
+import { leadsOut } from '../face.ts';
 import type { OutletInput } from '../outlets.ts';
 import type { BucketInput } from '../s3.ts';
 import { json, no, runs, sent, type Env } from './door.ts';
+
+/** What only this machine can reach is the owner's to point at. */
+const reaches = async (c: Context<Env>, address: string, now?: string) => c.get('me').id === OWNER || address === now || await leadsOut(/^https?:/iu.test(address) ? address : `https://${address}`);
 
 export const places = ({ sites, outlets, files, notices }: House) => {
   const links = (id: string) => ({ ...sites.links(id), notices: notices.all(id) });
@@ -16,11 +21,15 @@ export const places = ({ sites, outlets, files, notices }: House) => {
     .patch('/sites/:id', runs, known, async (c) => {
       const id = c.req.param('id');
       const { hook } = await sent<{ hook: string }>(c);
-      return sites.setHook(id, String(hook ?? '').trim()) ? json(links(id)) : no(400, 'hook');
+      const address = String(hook ?? '').trim();
+      if (address && !await reaches(c, address)) return no(400, 'inside');
+      return sites.setHook(id, address) ? json(links(id)) : no(400, 'hook');
     })
     // Whoever is told when something is out.
     .post('/sites/:id/notices', runs, known, async (c) => {
-      const made = notices.add(c.req.param('id'), String((await sent<{ url: string }>(c)).url ?? '').trim());
+      const address = String((await sent<{ url: string }>(c)).url ?? '').trim();
+      if (!await reaches(c, address)) return no(400, 'inside');
+      const made = notices.add(c.req.param('id'), address, c.get('me').id === OWNER);
       return made ? json(made, 201) : no(400, 'url');
     })
     .post('/sites/:id/notices/:listener/test', runs, known, async ({ req }) => {
@@ -38,7 +47,10 @@ export const places = ({ sites, outlets, files, notices }: House) => {
     .post('/sites/:id/outlet', runs, known, async ({ req }) => json(await outlets.sendAll(req.param('id'))))
     .put('/sites/:id/outlet', runs, known, async (c) => {
       const id = c.req.param('id');
-      const refused = await outlets.connect(id, await sent(c) as OutletInput);
+      const input = await sent(c) as OutletInput;
+      const address = String(input.address ?? '').trim();
+      if (address && !await reaches(c, address, sites.outlet(id)?.web)) return json({ field: 'address', error: 'Only the owner can use this address' }, 400);
+      const refused = await outlets.connect(id, input);
       return refused ? json(refused, 400) : json(links(id));
     })
     .delete('/sites/:id/outlet', runs, known, ({ req }) => {
@@ -49,7 +61,13 @@ export const places = ({ sites, outlets, files, notices }: House) => {
 
     .get('/storage', runs, () => json(files.storage()))
     .put('/storage', runs, async (c) => {
-      const refused = await files.connect(await sent(c) as BucketInput);
+      const input = await sent(c) as BucketInput;
+      const now = files.storage().bucket;
+      for (const [field, was] of [['endpoint', now && new URL(now.address).origin], ['public', now?.public]] as const) {
+        const address = String(input[field] ?? '').trim();
+        if (address && !await reaches(c, address, was ?? undefined)) return json({ field }, 400);
+      }
+      const refused = await files.connect(input);
       return refused ? json(refused, 400) : json(files.storage());
     })
     .delete('/storage', runs, () => { files.leave(); return json(files.storage()); })

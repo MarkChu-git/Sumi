@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS listeners (
   space TEXT NOT NULL,
   url TEXT NOT NULL,
   secret TEXT NOT NULL,
+  owned INTEGER NOT NULL DEFAULT 0,
   told_at TEXT,
   trouble TEXT
 ) STRICT;

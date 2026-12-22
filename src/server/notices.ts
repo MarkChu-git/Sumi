@@ -7,6 +7,7 @@ import { createHmac } from 'node:crypto';
 
 import type { Release } from '../shared/model.ts';
 import type { Database } from './db.ts';
+import { sendOut, type Send } from './hooks.ts';
 import type { Published } from './release.ts';
 import type { Store } from './store.ts';
 
@@ -17,7 +18,7 @@ const MOST = 20;
 
 /** What an owner sees of one. The address is a secret, so it is only hinted at. */
 export interface Listener { id: string; name: string; address: string; chat: boolean; /** When it last answered well. */ at: string | null; trouble: string | null }
-interface Row { id: string; space: string; url: string; secret: string; told_at: string | null; trouble: string | null }
+interface Row { id: string; space: string; url: string; secret: string; /** Added by the owner, so it may be inside their own network. */ owned: number; told_at: string | null; trouble: string | null }
 export interface Told {
   type: 'post.published' | 'post.updated' | 'post.unpublished' | 'test';
   timestamp: string;
@@ -36,10 +37,15 @@ const CHATS: { name: string; is: RegExp; says: (told: Told) => object }[] = [
 ];
 const chatOf = (url: string) => CHATS.find(({ is }) => is.test(url));
 
+const sendAnywhere: Send = async (address, headers, body) => {
+  const response = await fetch(address, { method: 'POST', redirect: 'manual', headers, body, signal: AbortSignal.timeout(PATIENCE) });
+  return { status: response.status, text: await response.text() };
+};
+
+/** The rest of it is as good as a key. */
 const hint = (address: string) => {
   const { host, pathname, search } = new URL(address);
-  const rest = `${pathname}${search}`;
-  return rest.length > 12 ? `${host}/…${rest.slice(-4)}` : `${host}${rest === '/' ? '' : rest}`;
+  return `${host}${pathname === '/' && !search ? '' : '/…'}`;
 };
 
 export class Notices {
@@ -57,15 +63,15 @@ export class Notices {
       .map(({ id, url, told_at: at, trouble }) => ({ id, name: chatOf(url)?.name ?? new URL(url).host, address: hint(url), chat: Boolean(chatOf(url)), at, trouble }));
   }
 
-  /** Null for what is no address. The secret is what it can check a call by; a chat has no use for one. */
-  add(space: string, address: string): { id: string; secret: string | null } | null {
+  /** Null for what is no address. Only one of the owner's own may lead into their network. The secret is what it can check a call by; a chat has no use for one. */
+  add(space: string, address: string, owned = false): { id: string; secret: string | null } | null {
     const url = URL.parse(address);
     if (!url || !/^https?:$/u.test(url.protocol) || address.length > 2000) return null;
     const there = this.db.query<Row, [string]>('SELECT * FROM listeners WHERE space = ?').all(space);
     if (there.length >= MOST || there.some((row) => row.url === url.href)) return null;
     const id = crypto.randomUUID();
     const secret = `whsec_${Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')}`;
-    this.db.query('INSERT INTO listeners (id, space, url, secret) VALUES (?, ?, ?, ?)').run(id, space, url.href, secret);
+    this.db.query('INSERT INTO listeners (id, space, url, secret, owned) VALUES (?, ?, ?, ?, ?)').run(id, space, url.href, secret, Number(owned));
     return { id, secret: chatOf(url.href) ? null : secret };
   }
 
@@ -156,20 +162,18 @@ export class Notices {
     }
   }
 
-  private async send({ url, secret }: Row, id: string, told: Told): Promise<string | null> {
+  private async send({ url, secret, owned }: Row, id: string, told: Told): Promise<string | null> {
     const chat = chatOf(url);
     const body = JSON.stringify(chat ? chat.says(told) : told);
     const at = String(Math.floor(Date.now() / 1000));
     const signed = createHmac('sha256', Buffer.from(secret.slice(6), 'base64')).update(`${id}.${at}.${body}`).digest('base64');
     try {
-      const response = await fetch(url, {
-        method: 'POST', redirect: 'manual', body, signal: AbortSignal.timeout(PATIENCE),
-        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Inkstone', ...(chat ? {} : { 'webhook-id': id, 'webhook-timestamp': at, 'webhook-signature': `v1,${signed}` }) },
-      });
-      if (!response.ok) return `It answered ${response.status}`;
+      const headers = { 'Content-Type': 'application/json', 'User-Agent': 'Inkstone', ...(chat ? {} : { 'webhook-id': id, 'webhook-timestamp': at, 'webhook-signature': `v1,${signed}` }) };
+      const { status, text } = await (owned ? sendAnywhere : sendOut)(url, headers, body);
+      if (status < 200 || status > 299) return `It answered ${status}`;
       // These say no with a 200.
       if (chat && /^https:\/\/open\./u.test(url)) {
-        const { code = 0, msg = '' } = await response.json() as { code?: number; msg?: string };
+        const { code = 0, msg = '' } = JSON.parse(text) as { code?: number; msg?: string };
         return code ? `It answered ${code} ${msg}`.trim().slice(0, 200) : null;
       }
       return null;
