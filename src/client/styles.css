@@ -1250,7 +1250,9 @@ button.agent-top:hover { background: var(--hover); }
 .row-emoji { width: 16px; font-style: normal; text-align: center; }
 .login-form > div:last-child { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .login-form > div:last-child .button { justify-content: center; }
-.login [role='alert'] { color: var(--danger); }
+.login-code { display: flex; gap: 8px; width: min(280px, 100%); }
+.login-code .field { flex: 1; min-width: 0; text-align: center; letter-spacing: .1em; }
+.login [role='alert'] { min-height: 1.5em; color: var(--danger); }
 .dialog-link .dialog-in { align-items: center; gap: 14px; width: min(320px, calc(100vw - 32px)); padding: 24px; text-align: center; color: var(--ink-2); }
 .dialog-link h2 { font-size: 15px; font-weight: 600; color: var(--ink); }
 .dialog-link .dialog-in > div:last-child { display: flex; gap: 8px; }
@@ -2320,6 +2322,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-people + .lend-link { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .lend-under { min-height: 32px; padding: 0 3px 0 10px; }
 .lend-under .lend-name { color: var(--ink-2); }
+.lend-code { flex: none; height: 24px; padding: 0 8px; border-radius: 6px; color: var(--ink); letter-spacing: .06em; user-select: text; }
+.lend-code:hover { background: var(--hover); }
 .lend-mark { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--hover); color: var(--ink-2); }
 .lend-address { display: flex; align-items: center; gap: 4px; margin: 2px 0 4px; padding: 3px 3px 3px 10px; border-radius: 9px; background: var(--hover); }
 .lend-address code { flex: 1; overflow: hidden; font: inherit; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
