@@ -3,7 +3,8 @@
 
 import * as Y from 'yjs';
 
-import { isBody, postOfBody } from '../shared/model.ts';
+import { mayIn } from '../shared/may.ts';
+import { isBody, isPerson, postOfBody } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
 import { Auth, OWNER } from './auth.ts';
@@ -27,6 +28,7 @@ import { Photos } from './photos.ts';
 import { Preferences } from './prefs.ts';
 import { Releases } from './release.ts';
 import { Remarks } from './remarks.ts';
+import { Schedule } from './schedule.ts';
 import { Sites } from './sites.ts';
 import { Songs } from './songs.ts';
 import { Speech } from './speech/index.ts';
@@ -103,6 +105,10 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   const people = new People(store, auth);
   const prefs = new Preferences(db);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
+  const schedule = new Schedule(store, releases, (by, space) => {
+    const member = isPerson(by) ? people.member(by) : auth.agents().find(({ name }) => name === by) ?? null;
+    return member !== null && mayIn({ places: {}, ...member }, 'publish', space);
+  });
   const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' '), sites.cards().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
   const lines = new Set<Line>();
   /** Who is at the other end of a line, and what of the library is theirs. Looked up again when that changes. */
@@ -170,7 +176,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
   const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null)));
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets, speech, wants, {
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, wants, {
     wear: (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; },
     likes: () => prefs.of(OWNER),
     prefer: (set) => prefer(OWNER, set),
@@ -294,14 +300,14 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   };
 
   return {
-    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, speech, wants, prefs, prefer, backups,
+    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, wants, prefs, prefer, backups,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, releases, outlets, auth, agents, files, events, speech, lines, leave, hear, whoIs } = house;
+  const { store, texts, releases, schedule, outlets, auth, agents, files, events, speech, lines, leave, hear, whoIs } = house;
   const { fetch: open, routes } = doors(house);
 
   async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
@@ -317,6 +323,9 @@ export function createApp(config: Config, under: Under) {
     resume: () => { moveIn(store, config.origin); releases.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } events.stop(); },
+    /** When a post is to go out, and sending it once that is come. */
+    get next() { return schedule.next; },
+    keepTime: () => schedule.run(),
     /** Whether something is going on that no request waits for. */
     get busy() { return releases.busy || outlets.busy || files.busy || events.busy || speech.busy; },
   };

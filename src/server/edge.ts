@@ -227,13 +227,17 @@ export class Inkstone {
     if (line) this.app.leave(line);
   }
 
-  /** While a page is watched or files move, nobody may be asking for anything. */
+  /** While a page is watched or files move, nobody may be asking for anything. And a post may have its time. */
   private async stayAwake(): Promise<void> {
-    if (this.app.busy && await this.state.storage.getAlarm() === null) await this.state.storage.setAlarm(Date.now() + AWAKE_MS);
+    const wake = Math.min(this.app.busy ? Date.now() + AWAKE_MS : Infinity, Math.max(Date.now(), this.app.next ?? Infinity));
+    if (wake === Infinity) return;
+    const set = await this.state.storage.getAlarm();
+    if (set === null || wake < set) await this.state.storage.setAlarm(wake);
   }
 
   async alarm(): Promise<void> {
-    if (this.app.busy) await this.state.storage.setAlarm(Date.now() + AWAKE_MS);
+    await this.app.keepTime();
+    await this.stayAwake();
   }
 }
 

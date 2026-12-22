@@ -1,0 +1,112 @@
+// Posts that go out by themselves at a time somebody chose. What goes out is the
+// post as it stands then, so whoever may not publish must not get words out by
+// changing one that is waiting: after them it stays until somebody has agreed.
+
+import { isPerson, outward, postOfBody, type Post } from '../shared/model.ts';
+import type { Issue } from '../shared/checks.ts';
+import type { Releases } from './release.ts';
+import type { Store } from './store.ts';
+
+/** How long half a sentence is waited for. */
+const PATIENCE_MS = 2 * 60_000;
+const SOON_MS = 5_000;
+const LATER_MS = 60_000;
+
+export class Schedule {
+  /** When there is something to do, if ever. Whoever keeps the time looks here. */
+  next: number | null = null;
+  private running = false;
+
+  /** `lets`: whether somebody may publish what is in this space, as things are now. */
+  constructor(private store: Store, private releases: Releases, private lets: (by: string, space: string) => boolean) {
+    store.onActions((actions) => {
+      const mine = actions.filter(({ model, op, set }) => model === 'post' && (op === 'delete' || Object.keys(set).length));
+      for (const { record, set, by } of mine) {
+        const post = store.get('post', record);
+        if (!post?.due || 'due' in set) continue;
+        if (post.archivedAt || store.kindOf(post) !== 'site') this.cancel(record);
+        else if (Object.keys(set).some((field) => field in outward(post))) this.touched(post, by);
+      }
+      if (mine.some(({ op, set }) => op === 'delete' || 'due' in set)) this.count();
+    });
+    store.onBody(({ body, by }) => {
+      const post = store.get('post', postOfBody(body));
+      if (post?.due) this.touched(post, by);
+    });
+    this.count();
+  }
+
+  private waiting(): (Post & { due: NonNullable<Post['due']> })[] {
+    return this.store.list('post').filter((post): post is Post & { due: NonNullable<Post['due']> } => Boolean(post.due && !post.due.trouble));
+  }
+  private count(soonest = 0): void {
+    const all = this.waiting().map(({ due }) => Date.parse(due.at));
+    this.next = all.length ? Math.max(soonest, Math.min(...all)) : null;
+  }
+
+  private touched(post: Post, by: string): void {
+    const { due, id, space } = post;
+    if (!due || by === 'server' || due.held.includes(by) || this.lets(by, space)) return;
+    this.store.set('post', id, { due: { ...due, held: [...due.held, by] } });
+  }
+
+  /** Null for what never goes out. */
+  async set(id: string, at: string, by: string): Promise<{ at: string } | { issues: Issue[] } | { past: true } | null> {
+    const before = this.store.get('post', id);
+    const time = Date.parse(at);
+    if (!before) return null;
+    if (!(time > Date.now()) || time > Date.UTC(9999, 0)) return { past: true };
+    await this.releases.ready(before);
+    const post = this.store.get('post', id);
+    if (!post || post.archivedAt || this.store.kindOf(post) !== 'site') return null;
+    const issues = this.releases.check(post).filter(({ level }) => level === 'stop');
+    if (issues.length) return { issues };
+    const due = { at: new Date(time).toISOString(), by, held: [], trouble: null };
+    this.store.set('post', id, { due, asked: null, deferred: '' }, by);
+    return { at: due.at };
+  }
+
+  cancel(id: string, by = 'server'): void {
+    if (this.store.get('post', id)?.due) this.store.set('post', id, { due: null }, by);
+  }
+
+  /** Somebody who may publish has looked at what agents did to it, or at what one of them did. */
+  agree(id: string, by?: string): void {
+    const due = this.store.get('post', id)?.due;
+    if (due?.held.length) this.store.set('post', id, { due: { ...due, held: due.held.filter((one) => (by === undefined ? isPerson(one) : one !== by)) } });
+  }
+
+  /** Costs nothing while it is nobody's time. */
+  async run(now = Date.now()): Promise<void> {
+    if (this.running || this.next === null || now < this.next) return;
+    this.running = true;
+    let soonest = 0;
+    try {
+      for (const post of this.waiting().sort((a, b) => a.due.at.localeCompare(b.due.at))) {
+        if (Date.parse(post.due.at) > now) break;
+        const wait = await this.send(post, now);
+        if (wait) soonest = now + wait;
+      }
+    } finally {
+      this.running = false;
+      this.count(soonest);
+    }
+  }
+
+  /** How long until it should be tried again, or 0. */
+  private async send({ id, space, due }: Post & { due: NonNullable<Post['due']> }, now: number): Promise<number> {
+    const fail = (trouble: 'changed' | 'issues' | 'right') => { this.store.set('post', id, { due: { ...due, trouble } }); return 0; };
+    if (!this.lets(due.by, space)) return fail('right');
+    if (due.held.length) return fail('changed');
+    if (this.store.busy(id, '') && now - Date.parse(due.at) < PATIENCE_MS) return SOON_MS;
+    try {
+      const went = await this.releases.publish(id, due.by);
+      if (!went) this.cancel(id);
+      else if ('issues' in went) return fail('issues');
+      return 0;
+    } catch (error) {
+      console.error('schedule', id, error);
+      return LATER_MS;
+    }
+  }
+}

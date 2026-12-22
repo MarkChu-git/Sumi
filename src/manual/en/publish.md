@@ -22,6 +22,16 @@ The address is made from the title and shown above the button. To choose it your
 
 `⌘⇧E` shows the post as readers will see it.
 
+## At a time you choose
+
+**Schedule**, beside **Publish**, asks for a day and a time, in the time zone of your device. The post then says when it goes out, and does so by itself, as it stands by then: go on writing until that moment. Changes to a post that is already out can wait for their time in the same way.
+
+Press **Scheduled** to choose another time, to take the time back, or to publish at once. Archiving or unpublishing the post takes the time back too.
+
+It stays in, and says **Did not go out on time** in **For you**, when something is in the way by then, such as an empty title. The same goes for a post that was changed since by an agent or a person who may not publish. Choose the time again, or press **Keep** on what an agent changed, and it goes out as planned.
+
+If Inkstone is switched off at that time, the post goes out as soon as it is back.
+
 ## The picture where it is shared
 
 The **share card** in the properties shows what a link to the post looks like in a chat or on social media. The post's cover is used. Without one, a picture with its title is drawn by the service under **Settings, Sites**, **Share images**.

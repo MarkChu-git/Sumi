@@ -235,7 +235,7 @@ export class Releases {
     for (const { lang, rev } of texts) if (bodies[bodyId(post, lang)]) bodies[bodyId(post, lang)] = rev;
     this.store.set('post', id, {
       // Should it ever be a draft again, it is one like any other.
-      status: 'published', stage: 'writing', deferred: '', ...(this.store.get('post', id)!.publishedAt ? {} : { publishedAt }), asked: null, live: { release, at: now, url, fields: outward(out), bodies },
+      status: 'published', stage: 'writing', deferred: '', ...(this.store.get('post', id)!.publishedAt ? {} : { publishedAt }), asked: null, due: null, live: { release, at: now, url, fields: outward(out), bodies },
     }, by);
     return { release, url };
   }
@@ -310,7 +310,7 @@ export class Releases {
     if (!post?.live) return null;
     const release = newId();
     this.store.db.query('DELETE FROM published WHERE post = ?').run(id);
-    this.store.set('post', id, { status: 'draft', live: null, asked: null }, by);
+    this.store.set('post', id, { status: 'draft', live: null, asked: null, due: null }, by);
     this.begin(release, { post: id, space: post.space, kind: 'unpublish', by, url: post.live.url });
     return { release };
   }

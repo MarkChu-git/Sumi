@@ -1,6 +1,6 @@
 // What is done to a post, its versions, and the way out of here with all of it.
 
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { encodeStateAsUpdate } from 'yjs';
 
 import { mayAt, mayIn, type Permission } from '../../shared/may.ts';
@@ -15,7 +15,7 @@ const VERSION = '/versions/:version{[0-9]+}';
 /** Whose, where it is about one of several. What makes no name is nobody's, rather than everybody's. */
 const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
-export const posts = ({ store, texts, releases, drafts, exports, guests, unread, agents, people }: House) => {
+export const posts = ({ store, texts, releases, drafts, exports, guests, unread, agents, people, schedule }: House) => {
   /** One they may not see is answered as one that is not there. */
   const where = (need: Permission): MiddlewareHandler<Env, '/:id'> => async (c, next) => {
     const id = c.req.param('id');
@@ -30,6 +30,9 @@ export const posts = ({ store, texts, releases, drafts, exports, guests, unread,
     return version && c.get('sight').post(postOfBody(version.body)) && version.at >= (c.get('sight').since(postOfBody(version.body)) ?? '') ? next() : no(404);
   };
 
+  /** Whoever may publish it has looked at what an agent did, or at what all did, so that no longer keeps it from going out at its time. */
+  const agreed = (c: Context<Env>, by?: string) => { const post = store.get('post', c.req.param('id')!); if (post && mayAt(c.get('me'), 'publish', post)) schedule.agree(post.id, by); };
+
   return new Hono<Env>()
     .post('/posts/:id/publish', publishes, out, async (c) => {
       const id = c.req.param('id');
@@ -38,6 +41,14 @@ export const posts = ({ store, texts, releases, drafts, exports, guests, unread,
       if (went && 'release' in went) unread.keep(id);
       return went ? json(went, 'issues' in went ? 422 : 'behind' in went ? 409 : 200) : no(404);
     })
+    .post('/posts/:id/schedule', publishes, out, async (c) => {
+      const id = c.req.param('id');
+      const { at } = await sent<{ at: string }>(c);
+      const went = await schedule.set(id, String(at ?? ''), c.get('me').id);
+      if (went && 'at' in went) unread.keep(id);
+      return went ? json(went, 'issues' in went ? 422 : 'past' in went ? 400 : 200) : no(404);
+    })
+    .post('/posts/:id/unschedule', publishes, out, (c) => { schedule.cancel(c.req.param('id'), c.get('me').id); return done(); })
     .post('/posts/:id/unpublish', publishes, out, (c) => json(releases.unpublish(c.req.param('id'), c.get('me').id) ?? {}))
     .post('/posts/:id/adopt', publishes, out, async ({ req }) => json({ ok: await releases.adopt(req.param('id')) }))
     .post('/posts/:id/share', publishes, out, async (c) => {
@@ -52,8 +63,8 @@ export const posts = ({ store, texts, releases, drafts, exports, guests, unread,
       return address ? json({ url: address }) : no(404);
     })
     // What agents changed that nobody has looked at yet, all of it or one agent's: kept, taken back, or how the text was without it.
-    .post('/posts/:id/keep', writes, written, inside, async (c) => { unread.keep(c.req.param('id'), one((await sent<{ by: string }>(c)).by)); return done(); })
-    .post('/posts/:id/take-back', writes, written, inside, async (c) => { unread.takeBack(c.req.param('id'), c.get('me').id, one((await sent<{ by: string }>(c)).by)); return done(); })
+    .post('/posts/:id/keep', writes, written, inside, async (c) => { const by = one((await sent<{ by: string }>(c)).by); unread.keep(c.req.param('id'), by); agreed(c, by); return done(); })
+    .post('/posts/:id/take-back', writes, written, inside, async (c) => { const by = one((await sent<{ by: string }>(c)).by); unread.takeBack(c.req.param('id'), c.get('me').id, by); agreed(c, by); return done(); })
     .post('/posts/:id/without', reads, seen, inside, async (c) => {
       const { body, by } = await sent<{ body: string; by: string }>(c);
       const doc = unread.without(c.req.param('id'), String(body ?? ''), one(by));

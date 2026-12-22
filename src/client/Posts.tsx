@@ -27,7 +27,7 @@ const inMonth = new Intl.DateTimeFormat(locale, { month: 'short' });
 const EMPTY: Partial<Record<Shelf, string>> = { all: t('Blank paper'), drafts: t('No drafts'), published: t('Nothing published yet') };
 const year = new Intl.DateTimeFormat(locale, { year: 'numeric' });
 /** `steps`: drafts by how far along they are, where there is nothing but them. */
-const groupOf = (post: Post, steps: boolean) => (post.live ? year.format(new Date(post.publishedAt!)) : post.archivedAt ? SHELF_NAMES.archived : isDeferred(post) ? SHELF_NAMES.deferred : steps ? STATE_NAMES[post.stage] : SHELF_NAMES.drafts);
+const groupOf = (post: Post, steps: boolean) => (post.live ? year.format(new Date(post.publishedAt!)) : post.archivedAt ? SHELF_NAMES.archived : isDeferred(post) ? SHELF_NAMES.deferred : steps ? STATE_NAMES[post.due ? 'due' : post.stage] : SHELF_NAMES.drafts);
 
 /** Its picture, or nothing at all when it will not open. */
 function Cover({ src }: { src: string }) {
@@ -58,7 +58,7 @@ export function Entry({ post, tags, glimpse, steps, needs }: { post: Post; tags:
       </div>
       <div className="entry-foot">
         {/* Most are being written, or out and settled, and those say nothing. */}
-        {(back || standing === 'deferred' || !(steps || STILL.has(standing))) && <span className="entry-state" data-state={standing}><Dot state={back ? 'deferred' : standing} /><span>{words}</span></span>}
+        {(back || standing === 'deferred' || post.due || !(steps || STILL.has(standing))) && <span className="entry-state" data-state={standing}><Dot state={back ? 'deferred' : standing} /><span>{words}</span></span>}
         <Waiting post={post} needs={needs} known={standing === 'news'} />
         {mine.length > 0 && <span className="entry-tags">{mine.map((id) => <Link key={id} to={to.tag(id)}>{tags.get(id)}</Link>)}</span>}
       </div>
