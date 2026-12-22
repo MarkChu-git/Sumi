@@ -44,7 +44,7 @@ A link to another post has that post's public address in `html` and `markdown`, 
 
 ## Pictures
 
-A picture from `/media/` comes in smaller sizes. In `html` it has a `srcset` for them, so that a phone does not load more than it shows. For a cover you draw yourself, ask for them with `?w=480`, `?w=960` or `?w=1600`. None is wider than the picture was, and other widths give the whole one.
+A picture from `/media/` comes in smaller sizes. In `html` it has a `srcset` for them, so that a phone does not load more than it shows. For a cover you draw yourself, ask for them with `?w=480`, `?w=800` or `?w=1320`. None is wider than the picture was, and other widths give the whole one.
 
 Drawings and pictures that move come only as they are. So do those in a bucket with a public address, and all of them on Cloudflare.
 

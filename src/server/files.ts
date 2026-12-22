@@ -23,7 +23,7 @@ const OWN: Record<string, string> = { 'text/jsx': 'jsx', 'text/html': 'html', 't
 export const MEDIA_LIMIT = 500 * 1024 * 1024;
 export const PREVIEW_LIMIT = 4096;
 /** How wide the smaller ones of a picture are, for whoever has a small screen. */
-export const WIDTHS = [480, 960, 1600];
+export const WIDTHS = [480, 800, 1320];
 /** What each kind starts with. No SVG: that one can be drawn small as it is. */
 const BEGINS = { 'image/webp': /^RIFF.{4}WEBP/su, 'image/png': /^\x89PNG\r\n/u, 'image/jpeg': /^\xff\xd8\xff/u };
 const NAME = /^[a-f0-9]{32}\.(\w+)$/u;
