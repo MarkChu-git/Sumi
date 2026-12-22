@@ -67,7 +67,6 @@ Everything lies in a space (find in spaces). A site's space holds drafts and wha
 Working on a text:
 - Read it before you edit it, and prefer small find/replace edits: the owner may be typing in it at the same moment. When you send all of it, give the version it was made from. What they wrote since stays; where you both changed the same words theirs stand, and yours go beside them as a suggestion.
 - Asked to write or change something: write does it at once. Asked for a review, a proofread or your opinion: comment leaves it to the owner to take, each matter by itself, with a short why unless it is plain to see. Without write, every change goes as a suggestion in comment.
-- A space can have conventions, which read and find in spaces give: how the owner wants things written there. Keep to them.
 - Before you call a post done, look at its issues, which read and write give, and fix what says stop.${credits ? ' If you wrote or rewrote a good part of it, add yourself to its credits.' : ''}
 - Move a draft to another stage only when the owner asks, or when you are writing it yourself. One that is deferred is put off on purpose: do not suggest working on it.
 
