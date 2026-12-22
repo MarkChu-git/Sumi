@@ -16,6 +16,7 @@ const { configFrom } = await import('../src/server/config.ts');
 const { openDatabase, start, Folder } = await import('../src/server/machine.ts');
 const { Sites } = await import('../src/server/sites.ts');
 const { Texts } = await import('../src/server/text.ts');
+const { UnreadEdits } = await import('../src/server/unread.ts');
 const { hasNews } = await import('../src/shared/model.ts');
 
 const port = 4797;
@@ -25,6 +26,7 @@ const { app, server } = start(config, { db: openDatabase(':memory:'), dist, grou
 afterAll(() => { void server.stop(true); });
 const { store } = app;
 const sites = new Sites(store, config);
+const unread = new UnreadEdits(store);
 
 let known = 0;
 const as = (name: string) => {
@@ -251,6 +253,44 @@ test('taking back what an agent did leaves what came after it', async () => {
   const names = store.list('tag');
   expect(post(id).tags.map((tag: string) => names.find(({ id: other }) => other === tag)!.name)).toEqual(['Food', 'Travel']);
   expect(post(id)).toMatchObject({ title: 'Noodles at home', visibility: 'public', unread: null });
+});
+
+test('of several agents, one is kept or taken back and the others stay', async () => {
+  const [ada, ben, cleo] = [as('Ada'), as('Ben'), as('Cleo')];
+  const id = await begin(ada, { title: 'Broth', excerpt: 'Hot.', markdown: 'First bones.\n\nThen patience.' });
+  unread.keep(id);
+  for (const agent of [ben, cleo]) await agent('read_post', { post: id });
+  await ben('edit_post', { post: id, edits: [{ find: 'First bones.', replace: 'First bones, roasted.' }] });
+  await ben('set_post', { post: id, title: 'Good broth', excerpt: 'Hot and clear.' });
+  await cleo('read_post', { post: id });
+  await cleo('edit_post', { post: id, edits: [{ find: 'Then patience.', replace: 'Then patience, and salt.' }] });
+  await cleo('set_post', { post: id, title: 'Good broth, slowly' });
+  const [Ben, Cleo] = unread.parts(id).map(({ by }) => by) as [string, string];
+  expect(unread.parts(id)).toMatchObject([
+    { by: Ben, bodies: [id], fields: { title: { from: 'Broth', to: 'Good broth' }, excerpt: { from: 'Hot.', to: 'Hot and clear.' } } },
+    { by: Cleo, bodies: [id], fields: { title: { from: 'Good broth', to: 'Good broth, slowly' } } },
+  ]);
+  const text = (doc = store.doc(id)) => app.texts.toMarkdown(app.texts.read(doc));
+  expect(text(unread.without(id, id, Cleo)!)).toBe('First bones, roasted.\n\nThen patience.');
+
+  // Nobody by that name, so nothing happens to anybody else's.
+  expect((await cleo('undo_changes', { post: id, by: 'Dan' })).error).toContain(`only of ${Ben} and ${Cleo}`);
+  await cleo('undo_changes', { post: id, by: Ben });
+  expect(text()).toBe('First bones.\n\nThen patience, and salt.');
+  // Cleo's word came after Ben's and stands. Without it, the title is the one from before both.
+  expect(post(id)).toMatchObject({ title: 'Broth, slowly', excerpt: 'Hot.', unread: { by: [Cleo], fields: ['title'] } });
+  expect(unread.parts(id)).toMatchObject([{ by: Cleo, fields: { title: { from: 'Broth', to: 'Broth, slowly' } } }]);
+  unread.takeBack(id);
+  expect(post(id)).toMatchObject({ title: 'Broth', excerpt: 'Hot.', unread: null });
+  expect(text()).toBe('First bones.\n\nThen patience.');
+
+  for (const agent of [ben, cleo]) await agent('read_post', { post: id });
+  await ben('set_post', { post: id, excerpt: 'Clear.' });
+  await cleo('set_post', { post: id, title: 'Stock' });
+  unread.keep(id, Ben);
+  expect(post(id).unread).toMatchObject({ by: [Cleo], fields: ['title'] });
+  unread.takeBack(id, 'owner', Cleo);
+  expect(post(id)).toMatchObject({ title: 'Broth', excerpt: 'Clear.', unread: null });
 });
 
 test('a new key leaves the old one be until the site has it', async () => {

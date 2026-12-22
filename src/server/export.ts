@@ -8,6 +8,7 @@ import { fieldsFor, fieldsOf } from '../shared/fields.ts';
 import { authorsOf, bodyId, inLang, langsOf, MAIN, NEW_POST, type Post } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Files } from './files.ts';
+import type { Sight } from './people.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
@@ -79,7 +80,8 @@ export class Exports {
     return [...text.matchAll(new RegExp(`(?:${home})?/media/([a-f0-9]{32}\\.\\w+)`, 'gu'))].map((match) => match[1]!);
   }
 
-  async entries(posts: Post[], withMedia: boolean): Promise<Entry[]> {
+  /** `sight`: what of the rest goes with them. */
+  async entries(posts: Post[], withMedia: boolean, sight: Pick<Sight, 'settings' | 'tags'>): Promise<Entry[]> {
     const taken = new Set<string>();
     const media = new Set<string>();
     const local = (text: string, up: string) => {
@@ -94,11 +96,11 @@ export class Exports {
       taken.add(path.toLowerCase());
       return { path, bytes: local(this.markdown(post, lang), '../'.repeat(folder.split('/').length)), at: post.updatedAt };
     }));
-    const settings = local(JSON.stringify(this.store.settings), '');
+    const settings = local(JSON.stringify(sight.settings()), '');
     const whole = {
       made: new Date().toISOString(),
       settings: JSON.parse(settings) as unknown,
-      tags: this.store.list('tag'),
+      tags: sight.tags(),
       blocks: this.store.list('block'),
       entries: posts.map((post) => ({ ...post, live: post.live && { at: post.live.at, url: post.live.url }, texts: Object.fromEntries(langsOf(post).map((lang) => [lang, this.texts.read(this.store.doc(bodyId(post, lang))).toJSON() as unknown])) })),
     };

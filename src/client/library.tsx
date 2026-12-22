@@ -11,8 +11,8 @@ import type { BlockFields } from '../shared/blocks/define.ts';
 import { blocksOf } from '../shared/blocks/draw.ts';
 import { fieldsOf } from '../shared/fields.ts';
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
-import { addressOf, bodyId, dayOf, hasNews, inLang, isPerson, langsOf, MAIN, OWNER, type Block, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
-import { may, type Ability, type Permission } from '../shared/may.ts';
+import { addressOf, bodyId, dayOf, hasNews, inLang, isLent, isPerson, langsOf, MAIN, OWNER, type Block, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
+import { may, mayAt, mayIn, maySome, type Ability, type Permission } from '../shared/may.ts';
 import type { AgentState } from '../shared/protocol.ts';
 import { markupOf } from '../shared/text/html.ts';
 import { openingOf, settle, teachMarkdown, wordsIn } from '../shared/text/markdown.ts';
@@ -50,8 +50,8 @@ export function WorldProvider({ value, children }: { value: World; children: Rea
   const you = React.useSyncExternalStore(sync.subscribe, () => sync.you ?? null);
   const host = React.useMemo(() => value.hostOf(blocks), [value, blocks]);
   const world = React.useMemo(() => {
-    const { may: level, without, spaces, people, faces } = you ?? value.library;
-    return { ...value, host, library: { ...value.library, may: level, without, spaces, people, faces } };
+    const { may: level, without, spaces, places, people, faces } = you ?? value.library;
+    return { ...value, host, library: { ...value.library, may: level, without, spaces, places, people, faces } };
   }, [value, host, you]);
   return <WorldContext.Provider value={world}><HostProvider value={world.host}>{children}</HostProvider></WorldContext.Provider>;
 }
@@ -123,13 +123,20 @@ export const useKind = (post: Post | undefined): Space['kind'] => useSpaces().fi
 /** What the site of a post asks of it besides. */
 export const useFields = (post: Post) => fieldsOf(useSpaces().find((space) => space.id === post.space));
 
-/** What whoever is at this screen may do. `whole`: only somebody who is let into every space may. */
-export function allows({ library, guest }: World, need: Permission | Ability, whole = false): boolean {
+/**
+ * What whoever is at this screen may do: in a space, by its id, or with a post.
+ * `'all'`: what takes somebody who is let into every space. Left out: whether
+ * there is anywhere that they may.
+ */
+export function allows({ library, guest }: World, need: Permission | Ability, where?: string | Post): boolean {
   if (guest) return false;
-  const { may: level = 'publish', without = [], spaces = null } = library;
-  return may({ may: level, without }, need) && !(whole && spaces);
+  const { may: level = 'publish', without = [], spaces = null, places = {} } = library;
+  const reach = { may: level, without, spaces, places };
+  if (where === undefined) return maySome(reach, need);
+  if (where === 'all') return spaces === null && may(reach, need);
+  return typeof where === 'string' ? !isLent(where) && mayIn(reach, need, where) : mayAt(reach, need, where);
 }
-export const useAllows = (need: Permission | Ability, whole = false): boolean => allows(useWorld(), need, whole);
+export const useAllows = (need: Permission | Ability, where?: string | Post): boolean => allows(useWorld(), need, where);
 
 /** By what the log and the margin say of who did something. */
 export const isMe = ({ library }: World, by: string): boolean => by === (library.person?.id ?? OWNER);

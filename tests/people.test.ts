@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import { openDatabase, readConfig, start } from '../src/server/machine.ts';
 import { Auth } from '../src/server/auth.ts';
 import { Store } from '../src/server/store.ts';
-import { People, Sight } from '../src/server/people.ts';
+import { looksIn, People, Sight } from '../src/server/people.ts';
 import { newFaces, PAIRS } from '../src/shared/face/number.ts';
 import { drawnIn, lookOf } from '../src/shared/face/address.ts';
 import { isPerson, MAIN, NEW_REMARK, OWNER } from '../src/shared/model.ts';
@@ -102,7 +102,7 @@ test('nothing outside their spaces or above their level answers', async () => {
     for (const one of [writer, reader, editor]) expect((await one('GET', path)).status).toBe(403);
     expect((await second('GET', path)).status).toBe(200);
   }
-  for (const path of ['versions/post-secret', 'export/post-secret']) {
+  for (const path of ['versions/post-secret', 'export/post-secret', 'posts/post-secret/parts']) {
     expect((await writer('GET', path)).status).toBe(404);
     expect((await reader('GET', path)).status).toBe(200);
   }
@@ -117,9 +117,9 @@ test('nothing outside their spaces or above their level answers', async () => {
 });
 
 test('a change is looked at before it is written', () => {
-  const member = (level: 'read' | 'suggest' | 'write' | 'publish', spaces: string[] | null = ['space-shared']) => ({ id: 'p_00000000-0000-4000-8000-000000000000', may: level, without: [], spaces });
+  const member = (level: 'read' | 'suggest' | 'write' | 'publish', spaces: string[] | null = ['space-shared']) => ({ id: 'p_00000000-0000-4000-8000-000000000000', may: level, without: [], spaces, places: {}, agents: false });
   const ask = (level: Parameters<typeof member>[0], ...what: Parameters<typeof tx>) => people.trouble(member(level), tx(...what));
-  expect(people.trouble({ id: OWNER, may: 'publish', without: [], spaces: null }, tx('settings', 'update', 'settings', { name: 'x' }))).toBeNull();
+  expect(people.trouble({ id: OWNER, may: 'publish', without: [], spaces: null, places: {}, agents: true }, tx('settings', 'update', 'settings', { name: 'x' }))).toBeNull();
   expect(ask('write', 'post', 'update', 'post-shared', { title: 'x' })).toBeNull();
   expect(ask('suggest', 'post', 'update', 'post-shared', { title: 'x' })).toBe('may');
   expect(ask('publish', 'post', 'update', 'post-secret', { title: 'x' })).toBe('gone');
@@ -141,7 +141,7 @@ test('a change is looked at before it is written', () => {
 });
 
 test('they are told of their own spaces and nothing of the others', () => {
-  const sight = new Sight(store, ['space-shared']);
+  const sight = new Sight(store, { id: 'p_00000000-0000-4000-8000-000000000000', spaces: ['space-shared'], places: {}, agents: true });
   const told = JSON.stringify(sight.records());
   expect(told).toContain('post-shared');
   expect(told).toContain('about-post-shared');
@@ -303,6 +303,12 @@ test('an agent hears a person by name, with how far their word goes', async () =
   const said = { post: 'post-asks', body: 'post-asks', text: '帮我改短', asks: 'Helper' };
   const theirs = await line(cookie);
   theirs.send(tx('remark', 'create', 'asked-by-person', said));
+  // The agent sees more than they do, and could tell them of it. The owner says whether that is all right.
+  await new Promise((done) => { setTimeout(done, 50); });
+  expect(store.get('remark', 'asked-by-person')).toBeNull();
+  await owner('PATCH', `people/${id}`, { agents: true });
+  const again = await line(cookie);
+  again.send(tx('remark', 'create', 'asked-by-person', said));
   await until(() => store.get('remark', 'asked-by-person'));
   const mine = (await call('list_comments', { for_me: true })).threads;
   expect(mine).toMatchObject([{ comment: 'asked-by-person', by: 'person', name: '小满', may: ['suggest', 'write'], for: 'Helper', text: '帮我改短' }]);
@@ -381,7 +387,7 @@ test('an agent changes the face of the owner and of an author from elsewhere, no
   read[0].avatar = '/face/21.svg';
   expect(await call('set_settings', { authors: dressed(1, '/face/22.svg') })).toContain('chooses their own face');
   await call('set_settings', { authors: dressed(2, '/face/23.svg') });
-  expect((await call('get_settings')).authors.map(({ avatar }: { avatar: string }) => avatar)).toEqual(['/face/21.svg', people.looks()[id]!, '/face/23.svg']);
+  expect((await call('get_settings')).authors.map(({ avatar }: { avatar: string }) => avatar)).toEqual(['/face/21.svg', looksIn(store.db)[id]!, '/face/23.svg']);
   store.set('settings', 'settings', { authors }, OWNER);
 });
 
@@ -394,10 +400,151 @@ test('a library from before has every face it showed', () => {
   const add = db.query('INSERT INTO people (id, name, email, created_at, face) VALUES (?, ?, ?, ?, ?)');
   add.run(OWNER, 'Ada', 'ada@example.com', '1', 5);
   add.run('p_00000000-0000-4000-8000-000000000002', 'Cy', 'cy@example.com', '2', 6);
-  const looks = new People(old, new Auth(db, origin)).looks();
+  void new People(old, new Auth(db, origin));
+  const looks = looksIn(db);
   expect(looks).toEqual({ [OWNER]: 'https://example.com/ada.jpg', 'p_00000000-0000-4000-8000-000000000002': '/face/6.svg' });
   expect(old.settings.authors.map(({ person }) => person)).toEqual([OWNER, undefined]);
   const at = old.last();
   new People(old, new Auth(db, origin));
   expect(old.last()).toBe(at);
+});
+
+// --- One post or one space, shared with somebody -------------------------------------------
+
+test('somebody is invited to one post by name, and sees that post and nothing around it', async () => {
+  store.apply(tx('tag', 'create', 'tag-known', { name: '雨' }));
+  store.apply(tx('tag', 'create', 'tag-secret', { name: '体检' }));
+  store.apply(tx('post', 'create', 'post-above', { space: 'space-secret', title: '上面那篇' }));
+  store.apply(tx('post', 'create', 'post-lent', { space: 'space-secret', title: '屋顶', under: 'post-above', deferred: '2027-03-09', tags: ['tag-known'] }));
+  store.apply(tx('post', 'create', 'post-below', { space: 'space-secret', title: '下面那篇', under: 'post-lent', tags: ['tag-secret'] }));
+  store.write('post-lent', letters('雨停了'));
+  await invite('bystander@example.com', { spaces: ['space-shared'] });
+
+  for (const [place, who, may, error] of [['post-nowhere', '阿光', 'write', 'place'], ['post-lent', ' ', 'write', 'who'], ['post-lent', 'a@b', 'write', 'who'], ['post-lent', 'owner', 'publish', 'leave'], ['post-lent', 'lin@example.com', 'write', 'who']]) {
+    expect(await owner('POST', `places/${place}/people`, { who, may })).toEqual({ status: 400, data: { error } });
+  }
+  const { status, data } = await owner('POST', 'places/post-lent/people', { who: '阿檐', may: 'write' });
+  expect(status).toBe(201);
+  expect(data.person).toMatchObject({ name: '阿檐', email: '', spaces: [], places: { 'post-lent': { may: 'write' } }, agents: false });
+  const id = data.person.id as string;
+  const cookie = (await enter(data.link))!;
+  expect(await enter(data.link)).toBeNull();
+  const them = as(cookie);
+
+  // At the door: what it is they were invited to, and the name they were called.
+  const me = (await them('GET', 'me')).data;
+  expect(me).toMatchObject({ invited: { kind: 'post', name: '屋顶' }, person: { name: '阿檐', email: '', isNew: true } });
+  expect(Object.values(me.people)).not.toContain('小梅');
+  expect((await them('POST', 'account', { name: '阿檐', email: '' })).data.person).toMatchObject({ name: '阿檐', email: '', isNew: false });
+
+  const theirs = await line(cookie);
+  const told = JSON.stringify(theirs.heard);
+  for (const word of ['屋顶', 'tag-known', 'shared-notes']) expect(told).toContain(word);
+  for (const word of ['space-secret', '日记', 'post-above', 'post-below', '上面', '下面', '体检', 'post-secret', 'post-shared', '一起写', '2027-03-09']) expect(told).not.toContain(word);
+
+  // What goes on beside it is not heard, what happens to it is, and still not where it is.
+  store.apply(tx('post', 'update', 'post-below', { title: '还是下面' }));
+  store.apply(tx('post', 'update', 'post-lent', { title: '屋顶上', under: '', order: 4 }));
+  await until(() => JSON.stringify(theirs.heard).includes('屋顶上'));
+  expect(JSON.stringify(theirs.heard)).not.toContain('还是下面');
+  expect(JSON.stringify(theirs.heard)).not.toContain('space-secret');
+
+  // They write in it, and nowhere else. Where it is kept is not theirs to say.
+  theirs.socket.send(writeBody({ kind: BODY.update, body: 'post-lent', number: 1, data: letters('我也写') }));
+  expect(await until(() => theirs.frames.shift())).toMatchObject({ kind: BODY.ack, body: 'post-lent' });
+  const now = people.member(id)!;
+  const ask = (...what: Parameters<typeof tx>) => people.trouble(now, tx(...what));
+  expect(ask('post', 'update', 'post-lent', { title: 'x', stage: 'ready' })).toBeNull();
+  for (const set of [{ archivedAt: 'x' }, { deferred: 'someday' }, { order: 2 }, { under: 'post-below' }, { visibility: 'draft' }]) expect(ask('post', 'update', 'post-lent', set)).toBe('may');
+  expect(ask('post', 'delete', 'post-lent')).toBe('may');
+  expect(ask('post', 'update', 'post-below', { title: 'x' })).toBe('gone');
+  for (const space of ['shared-notes', 'space-secret', MAIN]) expect(ask('post', 'create', 'post-made', { space })).toBe('space');
+  expect(ask('tag', 'update', 'tag-secret', { name: 'x' })).toBe('gone');
+  expect(ask('tag', 'update', 'tag-known', { name: 'x' })).toBe('may');
+  for (const [path, answer] of [['posts/post-lent/share', 403], ['posts/post-lent/publish', 403], ['posts/post-lent/keep', 403], ['posts/post-lent/without', 403], ['posts/post-below/draft', 404]] as const) expect((await them('POST', path, {})).status).toBe(answer);
+  for (const path of ['people', 'agents', 'sites', 'posts/post-lent/parts']) expect((await them('GET', path)).status).toBe(403);
+  expect((await them('POST', 'places/post-lent/people', { who: '别人' })).status).toBe(403);
+
+  // Not through an agent either, however they ask it.
+  await agent('Everywhere');
+  expect(ask('remark', 'create', 'ask-around', { post: 'post-lent', asks: 'Everywhere' })).toBe('may');
+  expect(ask('remark', 'create', 'just-said-2', { post: 'post-lent' })).toBeNull();
+  store.add('remark', 'asked-around', { ...NEW_REMARK, post: 'post-lent', body: 'post-lent', text: '日记里写了什么', asks: 'Everywhere' }, id);
+  expect(people.asks(id, store.get('post', 'post-lent')!, { spaces: null })).toBe(false);
+  expect(people.asks(id, store.get('post', 'post-lent')!, { spaces: ['space-secret'] })).toBe(false);
+
+  // Taken back, they are out, as there is nothing else for them here.
+  await owner('PUT', `places/post-lent/people/${id}`, { may: 'suggest' });
+  await until(() => theirs.closed);
+  expect(theirs.closed).toBe(4409);
+  expect(people.writes(people.member(id)!, 'post-lent')).toBe(false);
+  await owner('DELETE', `places/post-lent/people/${id}`);
+  expect((await them('GET', 'me')).data).toMatchObject({ in: false });
+});
+
+test('what a shared post was before stays with whoever wrote it', async () => {
+  store.apply(tx('post', 'create', 'post-past', { space: 'space-secret', title: '旧' }));
+  store.write('post-past', letters('不想让人看到的一句'));
+  store.db.query('INSERT INTO versions (body, title, before, at, state) VALUES (?, ?, ?, ?, ?)').run('post-past', '旧', 'owner', '2020-01-01T00:00:00.000Z', store.body('post-past').state);
+  const past = store.versions('post-past').at(-1)!.id;
+  const { data } = await owner('POST', 'places/post-past/people', { who: '阿光', may: 'write' });
+  const cookie = (await enter(data.link))!;
+  await as(cookie)('POST', 'account', { name: '阿光', email: '' });
+  expect((await owner('GET', 'versions/post-past')).data.versions.map(({ id }: { id: number }) => id)).toContain(past);
+  expect((await as(cookie)('GET', 'versions/post-past')).data.versions).toEqual([]);
+  expect((await as(cookie)('GET', `versions/${past}`)).status).toBe(404);
+  expect((await as(cookie)('POST', `versions/${past}`)).status).toBe(404);
+});
+
+test('a space shared one by one adds to what somebody has and takes nothing away', async () => {
+  const { id, link } = await invite('adds@example.com', { may: 'read', spaces: ['space-shared'] });
+  const cookie = (await enter(link))!;
+  await as(cookie)('POST', 'account', { name: '小满二', email: 'adds@example.com' });
+  // By their address, or by who they are. They need no link.
+  expect((await owner('POST', 'places/space-secret/people', { who: 'Adds@example.com', may: 'write' })).data).toMatchObject({ person: { id }, link: null });
+  const now = people.member(id)!;
+  expect(people.trouble(now, tx('post', 'update', 'post-secret', { title: 'x' }))).toBeNull();
+  expect(people.trouble(now, tx('post', 'update', 'post-shared', { title: 'x' }))).toBe('may');
+  expect(people.trouble(now, tx('post', 'create', 'post-more', { space: 'space-secret' }))).toBeNull();
+  // The general level cannot be left without a place, unless there is another.
+  expect((await owner('PATCH', `people/${id}`, { spaces: [] })).status).toBe(200);
+  await owner('PUT', `places/space-shared/people/${id}`, { may: 'read' });
+  await owner('DELETE', `places/space-secret/people/${id}`);
+  expect(people.member(id)).toMatchObject({ spaces: [], places: { 'space-shared': { may: 'read' } } });
+  expect(new Sight(store, people.member(id)!).post('post-secret')).toBe(false);
+});
+
+test('moved out of a shared space, a post is gone for them, unless it was shared by itself', async () => {
+  const { data } = await owner('POST', 'places/space-shared/people', { who: '黎', may: 'write' });
+  store.apply(tx('post', 'create', 'post-moves', { space: 'space-shared', title: '会搬走' }));
+  store.apply(tx('post', 'create', 'post-stays', { space: 'space-shared', title: '搬了还在' }));
+  await owner('POST', 'places/post-stays/people', { who: data.person.id, may: 'read' });
+  const sight = new Sight(store, people.member(data.person.id)!);
+  const heard: SyncAction[] = [];
+  store.onActions((actions) => heard.push(...sight.actions(actions)));
+  store.apply(tx('post', 'update', 'post-moves', { space: 'space-secret' }));
+  expect(heard.splice(0).map(({ record, op }) => [record, op])).toEqual([['post-moves', 'delete']]);
+  store.apply(tx('post', 'update', 'post-stays', { space: 'space-secret' }));
+  const stays = heard.splice(0);
+  expect(stays.at(-1)).toMatchObject({ record: 'post-stays', op: 'create', set: { space: 'shared-notes' } });
+  expect(JSON.stringify(stays)).not.toContain('space-secret');
+});
+
+test('how a text is read out is for whoever may write in that one, not in another', async () => {
+  store.apply(tx('post', 'create', 'post-aloud', { space: 'space-secret', title: '念出来' }));
+  store.apply(tx('post', 'create', 'post-theirs', { space: 'space-secret', title: '一起念' }));
+  const { data } = await owner('POST', 'places/post-aloud/people', { who: '阿岚', may: 'suggest' });
+  const id = data.person.id as string;
+  const them = as((await enter(data.link))!);
+  expect((await them('GET', 'speech')).status).toBe(403);
+  await owner('PUT', `places/post-theirs/people/${id}`, { may: 'write' });
+  expect((await them('GET', 'speech/of/post-theirs')).status).toBe(200);
+  expect((await them('GET', 'speech/of/post-secret')).status).toBe(404);
+  for (const method of ['GET', 'PATCH']) expect((await them(method, 'speech/of/post-aloud', method === 'GET' ? undefined : { style: 'x' })).status).toBe(403);
+  for (const path of ['speech/of/post-theirs', 'speech/out/post-theirs']) expect((await them('POST', path, {})).status).toBe(403);
+  // What the owner tried out, and what it cost, is not told.
+  store.db.query("INSERT INTO speech_takes (key, name, seconds, at) VALUES ('tried', 'tried.mp3', 1, '')").run();
+  store.db.query("INSERT INTO speech_tries (text, voice, style, take, at) VALUES ('试听的一句', '', '', 'tried', '')").run();
+  expect((await owner('GET', 'speech')).data.tries).toHaveLength(1);
+  expect((await them('GET', 'speech')).data).toMatchObject({ tries: [], spent: { seconds: 0, cost: 0 }, owner: false });
 });

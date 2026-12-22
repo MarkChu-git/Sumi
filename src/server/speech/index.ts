@@ -30,8 +30,8 @@ interface Whole { name: string; seconds: number; parts: string }
 /** What can be said about one stretch. Its place alone does not say which it is while somebody writes. */
 export interface PartChange { at: number; source: string; own?: string | null; style?: string; skip?: boolean }
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
+const MINUTE = 60_000;
+const DAY = 1440 * MINUTE;
 const AT_ONCE = 3;
 const MOST_GONE = 60;
 const MOST_TRIES = 30;
@@ -118,15 +118,15 @@ export class Speech {
     return row && { names: JSON.parse(row.names) as string[], at: row.at };
   }
 
-  /** Asks a maker once a day what it has. Where it does not say, what was known goes on, and it is asked again in an hour. */
-  async lookAround(maker = this.choice.maker): Promise<void> {
+  /** Asks a maker what it has, unless it said so just now. Never by the clock: only when the settings are opened, or a model will not read. Where it does not say, what was known goes on. */
+  async lookAround(maker = this.choice.maker, old = DAY): Promise<void> {
     const key = this.key(maker);
     const known = this.offers(maker);
-    if (this.off || maker === 'custom' || !key || (known && Date.now() - known.at < DAY)) return;
+    if (this.off || maker === 'custom' || !key || (known && Date.now() - known.at < old)) return;
     const work = this.looking.get(maker) ?? offered(maker, key, this.config.speech).then((names) => {
       // The key was changed meanwhile: this is the answer to another.
       if (this.key(maker) !== key) return;
-      this.db.query('INSERT INTO speech_models (maker, names, at) VALUES (?, ?, ?) ON CONFLICT (maker) DO UPDATE SET names = excluded.names, at = excluded.at').run(maker, JSON.stringify(names ?? known?.names ?? []), names ? Date.now() : Date.now() - DAY + HOUR);
+      this.db.query('INSERT INTO speech_models (maker, names, at) VALUES (?, ?, ?) ON CONFLICT (maker) DO UPDATE SET names = excluded.names, at = excluded.at').run(maker, JSON.stringify(names ?? known?.names ?? []), names ? Date.now() : 0);
     }).finally(() => this.looking.delete(maker));
     this.looking.set(maker, work);
     await work;
@@ -151,16 +151,19 @@ export class Speech {
     };
   }
 
-  /** With the newest of a line, or the one before it where that does not work, so that a new model never stops a reading. */
+  /** With the newest known of a line. Its maker is asked what else there is only when that one will not read: it may be gone, or not be for this key. */
   private async speak(wish: Wish, secret: string): ReturnType<typeof speak> {
-    await this.lookAround(wish.maker);
-    const [first, before] = this.readersOf(wish.maker, wish.model);
+    const read = (model: string) => speak({ ...wish, model }, secret, this.config.speech);
+    const [first] = this.readersOf(wish.maker, wish.model);
     try {
-      return await speak({ ...wish, model: first! }, secret, this.config.speech);
+      return await read(first!);
     } catch (error) {
-      if (!before || !(error instanceof SpeechTrouble) || !['other', 'key'].includes(error.trouble.kind)) throw error;
+      if (!lineOf(wish.maker, wish.model) || !(error instanceof SpeechTrouble) || !['other', 'key'].includes(error.trouble.kind)) throw error;
+      await this.lookAround(wish.maker, MINUTE);
+      const other = this.readersOf(wish.maker, wish.model).find((id) => id !== first);
+      if (!other) throw error;
       // Where that does not help either, it was not the model.
-      const sound = await speak({ ...wish, model: before }, secret, this.config.speech).catch(() => { throw error; });
+      const sound = await read(other).catch(() => { throw error; });
       this.refusing.set(first!, Date.now() + DAY);
       return sound;
     }

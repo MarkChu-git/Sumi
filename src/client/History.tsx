@@ -164,7 +164,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
                       <Counted count={counts.get(id)} />
                     </span>
                   </button>
-                  {id === picked && id !== NOW && allows(world, 'write') && <Button kind="plain" disabled={sync.status === 'offline'} onClick={() => restore(id)}>{t('Restore')}</Button>}
+                  {id === picked && id !== NOW && allows(world, 'write', post) && <Button kind="plain" disabled={sync.status === 'offline'} onClick={() => restore(id)}>{t('Restore')}</Button>}
                 </li>
               ))}
             </ul>
