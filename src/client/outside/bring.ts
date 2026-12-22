@@ -303,7 +303,12 @@ export function bring(root: HTMLElement, { grammar, keep = false }: BringOptions
     const caption = figure.querySelector(':scope > figcaption');
     const pictures = [...figure.querySelectorAll('img')];
     if (held && !figure.querySelector('video, audio, iframe')) {
-      if (caption) caption.replaceWith(make(page, 'p', {}, ...caption.childNodes));
+      // A block of code has a place for the name of its file.
+      if (figure.matches('.kg-code-card') && caption && words(caption).length <= 100 && !caption.querySelector('a')) continue;
+      if (held.matches('table') && figure.querySelectorAll('table').length === 1 && caption && words(caption).length <= 300 && !caption.querySelector('a') && !held.querySelector('caption')) {
+        held.prepend(make(page, 'caption', {}, words(caption)));
+        caption.remove();
+      } else if (caption) caption.replaceWith(make(page, 'p', {}, ...caption.childNodes));
       unwrap(figure);
     } else if (pictures.length > 1 && !figure.matches('.kg-gallery-card, .kg-bookmark-card') && !figure.querySelector('video, audio, iframe')) {
       figure.replaceWith(gallery(page, pictures, caption, widthOf(figure)));

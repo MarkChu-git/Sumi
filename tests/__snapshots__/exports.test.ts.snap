@@ -294,10 +294,9 @@ paragraph: [^1]: The note.
 paragraph: Own <italic>markup</>
 htmlBlock html=<form action="https://example.com"><input name="q"><button>Search</button></form>
 horizontalRule
-codeBlock language=js: const a = 1 < 2;
+codeBlock language=js title="Some code": const a = 1 < 2;
 
 if (a) go();
-paragraph: Some code
 callout emoji=💡 color=yellow: Mind <bold>this</>
 callout color=grey: No sign
 toggle summary=Question
@@ -533,7 +532,7 @@ file src=http://old-press.example/wp-content/uploads/2026/12/notes.txt name=note
 embed src=https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ w=16 h=9: A rabbit
 bookmark url=https://twitter.com/jack/status/20
 bookmark url=https://wordpress.org/news
-table
+table caption=A table
   tableRow
     tableHeader colspan=1 rowspan=1
       paragraph: h1
@@ -549,7 +548,6 @@ table
       paragraph: f1
     tableCell colspan=1 rowspan=1
       paragraph: f2
-paragraph: A table
 button href=https://example.com/go align=center: Go
 button href=https://example.com/also align=center: Also
 horizontalRule
