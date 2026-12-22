@@ -39,6 +39,7 @@ import { Changes, showChanges } from './changes.ts';
 import { CITES, citeItems, Cites } from './cite.ts';
 import { Figure } from './Figure.tsx';
 import { Fill } from './Fill.tsx';
+import { Find } from './find.ts';
 import { Formula } from './Formula.tsx';
 import { Hand } from './hand.ts';
 import { HtmlBlock } from './HtmlBlock.tsx';
@@ -166,6 +167,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Maths, Equation, CiteNode, References, Numbers.configure({ lang }),
       Lint.configure({ grammar: grammarNow }),
       Changes,
+      Find,
       Composing.configure({ hold: () => sync.compose(body) }),
       Carets.configure({ host: carets ?? null }),
       Heard,
