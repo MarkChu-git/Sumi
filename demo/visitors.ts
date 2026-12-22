@@ -13,7 +13,9 @@ import { Backups } from '../src/server/backup.ts';
 import type { Config } from '../src/server/config.ts';
 import type { Coming } from '../src/server/files.ts';
 import { SETTINGS } from '../src/shared/model.ts';
+import { carryOver, move } from '../src/server/live.ts';
 import { Folder, openDatabase, sockets, type Peer } from '../src/server/machine.ts';
+import { PretendDrive } from './drive.ts';
 import { fill } from './fill.ts';
 import { readyHere } from './ready.ts';
 
@@ -175,7 +177,8 @@ export class Visitors {
       const db = openDatabase(join(this.home(id), 'inkstone.db'));
       const { page_size: page } = db.query<{ page_size: number }, []>('PRAGMA page_size').get()!;
       db.exec(`PRAGMA max_page_count = ${Math.floor(this.limits.writing / page)}`);
-      const backups = new Backups(db, join(this.home(id), 'backups'), BACKUPS);
+      const goBack = (path: string) => this.goBack(id, path);
+      const backups = new Backups(db, join(this.home(id), 'backups'), BACKUPS, new PretendDrive(db, join(this.home(id), 'drive'), goBack), goBack);
       const app = createApp(this.config, { db, ground: new Shelf(join(this.home(id), 'media'), this.shared, this.limits), pages: this.pages, backups });
       // Pictures, sound and film stay in the visitor's browser. A public server that takes them in holds anything.
       app.files.keep = () => Promise.resolve({ error: 'demo', status: 403 });
@@ -190,7 +193,16 @@ export class Visitors {
     return visitor;
   }
 
-  private rests = ({ app, going }: Visitor) => !going && !app.lines.size && !app.busy;
+  /** Whoever asks for it next finds it as it was. */
+  private goBack(id: string, path: string): void {
+    const file = join(this.home(id), 'inkstone.db');
+    carryOver(file, path);
+    const visitor = this.open.get(id);
+    if (visitor) this.shut(visitor);
+    move(path, file);
+  }
+
+  private rests = ({ app, going, backups }: Visitor) => !going && !app.lines.size && !app.busy && !backups.drive?.state().busy;
   private note = ({ id, usedAt, app }: Visitor) => { this.list.query('UPDATE visitors SET used_at = ?, due = ? WHERE id = ?').run(usedAt, app.next, id); };
   private backUp({ backups }: Visitor): void {
     try { backups.run(new Date(this.now())); } catch (error) { console.error('Backup failed:', error); }
@@ -212,6 +224,7 @@ export class Visitors {
   private shut(visitor: Visitor): void {
     this.note(visitor);
     this.open.delete(visitor.id);
+    visitor.backups.close();
     visitor.app.close();
     visitor.db.close();
   }
