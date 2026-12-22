@@ -228,6 +228,20 @@ real('only the owner, and never where pictures are for everybody', async () => {
   house.end();
 });
 
+real('somebody who signed in once can try again, and hears soon when nothing answers', async () => {
+  const house = new House(4878);
+  // Lets them in, and knows of no files.
+  const door = Bun.serve({ port: 0, fetch: () => Response.json({ access_token: 'a', refresh_token: 'r', token_type: 'bearer', expires_in: 14_400 }) });
+  const { HTTPS_PROXY: _, https_proxy: __, ...env } = process.env;
+  const drive = new Drive(house.live.app.store.db, house.folder, () => undefined, { ...env, RCLONE_DROPBOX_TOKEN_URL: door.url.href, HTTPS_PROXY: 'http://127.0.0.1:9' });
+  const address = new URL((await drive.signIn({ kind: 'dropbox' }))!);
+  expect(address.origin + address.pathname).toBe('https://www.dropbox.com/oauth2/authorize');
+  const came = `http://localhost:53682/?code=c&state=${address.searchParams.get('state')}`;
+  for (let i = 0; i < 2; i += 1) expect(await drive.connect({ kind: 'dropbox', came }).catch(({ trouble }) => trouble)).toBe('unreachable');
+  expect(drive.state().drive).toBeNull();
+  drive.close(); void door.stop(true); house.end();
+});
+
 real('a copy beside it can be gone back to as well', async () => {
   const house = await new House(4877).enter();
   house.write('a', 'Before');

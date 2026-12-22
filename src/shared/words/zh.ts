@@ -1191,6 +1191,8 @@ export const zh = {
   'Connected@drive': '已连接',
   'Could not go back to this backup': '无法恢复此备份',
   'In the drive': '云盘中的备份',
+  'Sign in to {name}@drive': '登录 {name}',
+  'Disconnect {name}?@drive': '断开 {name}？',
   'It replaces everything that is here now': '当前的全部内容将被替换',
   'Last backup failed': '上次备份失败',
   'New recovery key': '更换恢复密钥',

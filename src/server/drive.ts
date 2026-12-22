@@ -261,15 +261,16 @@ export class Drive implements Away {
     return token;
   }
   /** Once it is there it can be used again, should the folder turn out to be the wrong one. */
-  private got: { kind: DriveKind; lines: Record<string, string> } | null = null;
+  private got: { kind: DriveKind; came: string; lines: Record<string, string> } | null = null;
 
   /** What rclone has to know, and where in the drive the copies are. */
   private async described(input: DriveInput, folder: string): Promise<{ lines: Record<string, string>; path: string; at: string }> {
     const kind = input.kind as DriveKind;
     const type = SIGN_IN[kind];
     if (type) {
-      if (line(input.came, 8000)) {
-        const token = await this.token(line(input.came, 8000));
+      const came = line(input.came, 8000);
+      if (came && this.got?.came !== came) {
+        const token = await this.token(came);
         const client = this.asking!.client;
         const lines: Record<string, string> = { type, token, ...(client ? { client_id: client[0], client_secret: client[1] } : {}), ...(kind === 'google' ? { scope: 'drive.file' } : {}) };
         if (kind === 'onedrive') {
@@ -279,7 +280,7 @@ export class Drive implements Away {
           Object.assign(lines, { drive_id: line(drive.id), drive_type: line(drive.driveType) });
         }
         await this.stopAsking();
-        this.got = { kind, lines };
+        this.got = { kind, came, lines };
       }
       if (this.got?.kind !== kind) throw new DriveRefusal('code', 'came');
       return { lines: this.got.lines, path: folder, at: '' };
@@ -330,6 +331,8 @@ export class Drive implements Away {
       writeFileSync(join(coming, 'key'), key, { mode: 0o600 });
       writeFileSync(join(coming, 'rclone.conf'), `[drive]\n${Object.entries(lines).map(([name, value]) => `${name} = ${value}\n`).join('')}`, { mode: 0o600 });
       const there = { home: coming, path };
+      const why = await this.why(coming, path);
+      if (why) throw new DriveRefusal(why);
       const { code } = await this.restic(['cat', 'config'], { ...there, fine: [10, 12] });
       if (code === 12) throw new DriveRefusal(given || old ? 'key' : 'found', 'key');
       if (code === 10 && given) throw new DriveRefusal('none', 'key');

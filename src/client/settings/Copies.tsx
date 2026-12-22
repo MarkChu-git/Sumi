@@ -90,7 +90,7 @@ function Connect({ kind, folder = '', again, onDone, onLeave }: { kind: DriveKin
       {more && !again ? <>{field(['folder', t('Folder'), { placeholder: 'Inkstone' }])}{field(['key', t('Recovery key'), { placeholder: t('Only for backups that are there already') }])}</>
         : !again && <div><Button type="button" icon="down" onClick={() => setMore(true)}>{t('More options')}</Button></div>}
       <div>
-        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Trying it') : waits ? t('Sign in to {name}', { name: DRIVES[kind] }) : t('Connect@bucket')}</Button>
+        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Trying it') : waits ? t('Sign in to {name}@drive', { name: DRIVES[kind] }) : t('Connect@bucket')}</Button>
         <Button type="button" disabled={busy} onClick={onLeave}>{t('Cancel')}</Button>
       </div>
     </form>
@@ -148,7 +148,7 @@ export function Backups() {
   const there = drive?.copies.find(({ id }) => id === away) ?? drive?.copies[0];
   const work = (task: () => Promise<Plan>) => { setWorking(true); void task().then(take, failed).finally(() => setWorking(false)); };
   const newKey = () => { setWorking(true); void api.newDriveKey().then(({ key: made, ...next }) => { take(next); setKey(made); }, failed).finally(() => setWorking(false)); };
-  const leave = async () => { if (await sure(t('Disconnect {name}?', { name: DRIVES[drive!.drive!.kind] }), t('Disconnect'), t('Backups that are there stay'))) { setKey(null); work(api.leaveDrive); } };
+  const leave = async () => { if (await sure(t('Disconnect {name}?@drive', { name: DRIVES[drive!.drive!.kind] }), t('Disconnect'), t('Backups that are there stay'))) { setKey(null); work(api.leaveDrive); } };
   const part = busy && busy.part !== null ? ` ${Math.floor(busy.part * 100)}%` : '';
   const still = working || Boolean(busy) || going !== null;
   return (
