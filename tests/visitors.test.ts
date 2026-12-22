@@ -473,7 +473,7 @@ test('one who asks for too much waits, and the others do not', async () => {
   const [greedy, other] = [browser(at), browser(at)];
   await greedy.me(); await other.me();
   const { key } = await (await greedy.ask('POST', '/api/agents', { name: 'Writer', may: 'write' })).json() as { key: string };
-  const all = Promise.all(Array.from({ length: 60 }, async () => (await greedy.ask('POST', '/v1/create_post', { title: 'Long', markdown: 'Word\n\n'.repeat(1000) }, { authorization: `Bearer ${key}`, cookie: '' })).status));
+  const all = Promise.all(Array.from({ length: 240 }, async () => (await greedy.ask('POST', '/v1/create_post', { title: 'Long', markdown: 'Word\n\n'.repeat(1000) }, { authorization: `Bearer ${key}`, cookie: '' })).status));
   await Bun.sleep(300);
   const began = performance.now();
   expect((await other.ask('GET', '/read/')).status).toBe(200);
