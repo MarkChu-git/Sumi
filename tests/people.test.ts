@@ -102,7 +102,7 @@ test('nothing outside their spaces or above their level answers', async () => {
     for (const one of [writer, reader, editor]) expect((await one('GET', path)).status).toBe(403);
     expect((await second('GET', path)).status).toBe(200);
   }
-  for (const path of ['versions/post-secret', 'export/post-secret']) {
+  for (const path of ['versions/post-secret', 'export/post-secret', 'posts/post-secret/parts']) {
     expect((await writer('GET', path)).status).toBe(404);
     expect((await reader('GET', path)).status).toBe(200);
   }
@@ -461,8 +461,8 @@ test('somebody is invited to one post by name, and sees that post and nothing ar
   for (const space of ['shared-notes', 'space-secret', MAIN]) expect(ask('post', 'create', 'post-made', { space })).toBe('space');
   expect(ask('tag', 'update', 'tag-secret', { name: 'x' })).toBe('gone');
   expect(ask('tag', 'update', 'tag-known', { name: 'x' })).toBe('may');
-  for (const [path, answer] of [['posts/post-lent/share', 403], ['posts/post-lent/publish', 403], ['posts/post-lent/keep', 403], ['posts/post-below/draft', 404]] as const) expect((await them('POST', path, {})).status).toBe(answer);
-  for (const path of ['people', 'agents', 'sites']) expect((await them('GET', path)).status).toBe(403);
+  for (const [path, answer] of [['posts/post-lent/share', 403], ['posts/post-lent/publish', 403], ['posts/post-lent/keep', 403], ['posts/post-lent/without', 403], ['posts/post-below/draft', 404]] as const) expect((await them('POST', path, {})).status).toBe(answer);
+  for (const path of ['people', 'agents', 'sites', 'posts/post-lent/parts']) expect((await them('GET', path)).status).toBe(403);
   expect((await them('POST', 'places/post-lent/people', { who: '别人' })).status).toBe(403);
 
   // Not through an agent either, however they ask it.

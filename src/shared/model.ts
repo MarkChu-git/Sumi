@@ -241,6 +241,8 @@ export interface Unread {
   bodies: string[];
   fields: string[];
 }
+/** What one of them did, with how each field was and what they made of it. */
+export interface Part { by: string; at: string; bodies: string[]; fields: Record<string, { from: unknown; to: unknown }> }
 export type Post = PostFields & Dated & {
   live: Live | null;
   asked: Asked | null;
