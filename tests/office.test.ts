@@ -49,6 +49,14 @@ test('notes of Word have no line left above them, and Google Docs no empty ones'
   expect(read('<b style="font-weight:normal" id="docs-internal-guid-1"><p>One</p><br><ul><li><p>Two</p></li></ul></b><br class="Apple-interchange-newline">')).toEqual(['paragraph One', '* Two']);
 });
 
+test('what is set in a typewriter\'s letters is code', () => {
+  const marked = (html: string) => { const said: string[] = []; readHtml(html, schema, {}).node.descendants((node) => { if (node.marks.some(({ type }) => type.name === 'code')) said.push(node.text!); }); return said; };
+  const docs = (font: string) => `<b style="font-weight:normal" id="docs-internal-guid-1"><p><span style="font-family:Arial">Run </span><span style="font-size:11pt;font-family:${font}">bun dev</span></p></b>`;
+  for (const font of ["'Courier New',monospace", "'Roboto Mono',monospace", 'Consolas']) expect(marked(docs(font))).toEqual(['bun dev']);
+  expect(marked(docs('Georgia'))).toEqual([]);
+  expect(marked(`<p class=MsoNormal>Run <span lang=EN style='font-family:"Courier New"'>bun dev</span></p>${word(1, 'o', 'No code')}`)).toEqual(['bun dev']);
+});
+
 test('pictures come from beside the words, or not at all', async () => {
   const hex = 'ffd8ffe000104a464946'.repeat(2);
   const pict = (kind: string, data: string) => String.raw`{\*\shppict{\pict{\*\picprop{\sp{\sn a}{\sv 75}}}\picw10\pich10` + `\\${kind}\\bliptag12{\\*\\blipuid 0123456789abcdef0123456789abcdef}${data.slice(0, 12)}\n${data.slice(12)}}}` + String.raw`{\nonshppict{\pict\wmetafile8 0100}}`;

@@ -8,6 +8,7 @@ import { waitsAt } from './bring.ts';
 interface Line { element: Element; level: number; start: number | null; parts: Node[] }
 
 const styleOf = (element: Element) => element.getAttribute('style') ?? '';
+const TYPED = /font-family:\s*["']?(?:courier|consolas|menlo|monaco|cascadia|[\w ]+ (?:mono|code)\b)/iu;
 const COUNTED = /^\(?(?:(\d{1,4})|[a-z]{1,5}|[一二三四五六七八九十]{1,3})[.)、．）]/iu;
 
 /** The lines of one list, each under the last one that stood further out. */
@@ -131,6 +132,13 @@ export function settleOffice(root: HTMLElement): void {
     root.querySelectorAll(':is([style*="footnote-list" i], [style*="endnote-list" i]) > :is(hr, br)').forEach((line) => line.remove());
     for (const title of root.querySelectorAll('p.MsoTitle')) { const heading = page.createElement('h1'); heading.append(...title.childNodes); title.replaceWith(heading); }
     joinLines(root, page);
+  }
+  // Neither has code. Whoever writes it there takes a typewriter's letters.
+  for (const span of root.querySelectorAll('span[style*="font-family" i]')) {
+    if (!TYPED.test(styleOf(span)) || !span.textContent.trim() || span.closest('code, pre') || span.querySelector('img, br, code')) continue;
+    const code = page.createElement('code');
+    code.append(...span.childNodes);
+    span.replaceWith(code);
   }
   // Both leave an empty line between things, which stand apart here by themselves.
   root.querySelectorAll('br.Apple-interchange-newline').forEach((line) => line.remove());
