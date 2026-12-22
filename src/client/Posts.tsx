@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { bodyId, isBack, isDeferred, type Post } from '../shared/model.ts';
+import { bodyId, isBack, isDeferred, isLent, type Post } from '../shared/model.ts';
 import { atWidth } from '../shared/pictures.ts';
 import { locale, t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
@@ -90,14 +90,15 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const world = useWorld();
   const space = useSpaces().find(({ id }) => id === at);
   const all = usePosts();
-  const posts = all.filter((post) => post.space === at);
+  // What was shared one by one is one list, whatever each is for.
+  const posts = all.filter((post) => post.space === at || (isLent(at) && isLent(post.space)));
   const needs = useNeeds();
   const today = useToday();
   const within = (id: Shelf) => (id === 'waiting' ? posts.filter((post) => needs.has(post.id)) : posts.filter((post) => inShelf(id, post, today)));
   const shown = within(shelf);
   const notes = space?.kind === 'notes';
   const name = notes ? spaceName(space) : SHELF_NAMES.all;
-  const writes = allows(world, 'write');
+  const writes = allows(world, 'write', at);
   const begin = () => newPost(world, { space: at });
   if (!space) return <><Head sideOpen={sideOpen}>{null}</Head>{world.sync.status !== 'starting' && <div className="blank"><p>{t('Nothing here yet')}</p></div>}</>;
   return (

@@ -1,41 +1,189 @@
+// Handing out one post or one space: to people who come in by name, and to
+// whoever has a link. The same here for both, so that it is learned once.
+
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { below, type Post } from '../shared/model.ts';
-import { t } from '../shared/words.ts';
-import { api } from './api.ts';
+import { LENDS, seesPost, seesSpace, type Permission } from '../shared/may.ts';
+import { below, isLent, OWNER, type Post, type Space } from '../shared/model.ts';
+import { t, titled } from '../shared/words.ts';
+import { ask, askAgain } from './answers.ts';
+import { api, Refused, type Member } from './api.ts';
 import { Ask } from './Docs.tsx';
-import { usePosts, useWorld } from './library.tsx';
-import { Button, Pop, say, Switch } from './ui/ui.tsx';
+import { Icon } from './icons.tsx';
+import { useKind, usePosts, useWorld } from './library.tsx';
+import { ByMark } from './Marks.tsx';
+import { Copied, MAY, NoAnswer, type Level } from './parts.tsx';
+import { spaceName } from './spaces.tsx';
+import { sure } from './ui/Over.tsx';
+import { Button, Dialog, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
 
-/** Hands a note to whoever has its link, until it is taken back. */
-export function Share({ post }: { post: Post }) {
+const failed = () => say(t('That did not work, try again'), { bad: true });
+/** People say what they think in words. Only agents suggest a change as such. */
+export const PERSON_MAY: Record<Level, string> = { ...MAY, suggest: t('Comment@ability') };
+export const calledOf = ({ name, email }: Pick<Member, 'name' | 'email'>): string => name || email;
+
+/** A link that lets one person in, to be sent in whatever way they talk. */
+export function Handed({ link }: { link: string }) {
+  return (
+    <>
+      <Copied name={t('Link')} text={link} />
+      <p>{t('Works once, within 7 days. Send it any way you like')}</p>
+    </>
+  );
+}
+
+/** How far somebody may go in one place, and the way to take it back. */
+export function LentLevel({ value, label, more = [], onChange }: { value: Permission; label: string; more?: MenuItem[]; onChange: (value: Permission) => void }) {
+  return (
+    <Pop label={label} placement="bottom-end" button={(props) => <Button className="lend-may" aria-label={`${label} ${PERSON_MAY[value]}`} {...props}>{PERSON_MAY[value]}<Icon name="down" size={12} /></Button>}>
+      {(close) => <Menu onDone={close} items={[...LENDS.map((level) => ({ id: level, label: PERSON_MAY[level], checked: level === value, run: () => onChange(level) })), ...more]} />}
+    </Pop>
+  );
+}
+
+/** Takes a place back from somebody. With nothing else of theirs here, they are out, so that is asked. */
+export async function takeBack(person: Member, place: string): Promise<void> {
+  const last = person.spaces?.length === 0 && Object.keys(person.places).every((id) => id === place);
+  if (last && !await sure(t('Remove {name}?', { name: calledOf(person) }), t('Remove'), person.seenAt ? t('They are signed out at once. What they wrote stays') : undefined)) return;
+  await api.lend(place, person.id, null).then(() => askAgain(ask.people), failed);
+}
+
+/** Who sees it, and one more. For the owner alone, as only they let anybody in. */
+function WithPeople({ place, isIn, sees }: { place: string; /** Whether they see the whole space it is in. */ isIn: (person: Member) => boolean; sees: (person: Member) => boolean }) {
+  const { library } = useWorld();
+  const people = useQuery(ask.people);
+  const [who, setWho] = React.useState('');
+  const [level, setLevel] = React.useState<Permission>('write');
+  const [wrong, setWrong] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [made, setMade] = React.useState<{ id: string; link: string } | null>(null);
+  const all = people.data ?? [];
+  const here = all.filter(sees);
+  const words = who.trim().toLowerCase();
+  const others = all.filter((person) => !sees(person) && (!words || `${person.name}\n${person.email}`.toLowerCase().includes(words)));
+
+  const invite = (whom: string) => {
+    if (busy || !whom) return;
+    setBusy(true);
+    setWrong('');
+    api.shareWith(place, whom, level).then(({ person, link }) => {
+      setWho('');
+      setMade(link ? { id: person.id, link } : null);
+      askAgain(ask.people);
+      if (!link) say(t('Shared with {name}', { name: calledOf(person) }));
+    }, (error: unknown) => setWrong(error instanceof Refused && error.data.error === 'who' ? t('Check the name or email') : t('That did not work, try again'))).finally(() => setBusy(false));
+  };
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    // Somebody of that name who is here already is who is meant.
+    const same = all.filter((person) => [person.name, person.email].some((name) => name && name.toLowerCase() === words));
+    if (same.length === 1 && sees(same[0]!)) return setWrong(t('{name} sees it already', { name: calledOf(same[0]!) }));
+    invite(same.length === 1 ? same[0]!.id : who.trim());
+  };
+  const change = (person: Member, may: Permission) => void api.lend(place, person.id, may).then(() => askAgain(ask.people), failed);
+  const again = (person: Member) => void api.linkFor(person.id).then((link) => { setMade({ id: person.id, link }); askAgain(ask.people); }, failed);
+
+  return (
+    <>
+      <form className="lend-ask" onSubmit={submit} noValidate>
+        <input className="field" value={who} placeholder={t('Name or email')} aria-label={t('Name or email')} aria-invalid={wrong ? true : undefined} maxLength={120} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(event) => { setWrong(''); setWho(event.target.value); }} />
+        <LentLevel value={level} label={t('Permission')} onChange={setLevel} />
+        <Button kind="main" type="submit" disabled={busy || !words}>{t('Invite')}</Button>
+      </form>
+      {wrong && <p role="alert">{wrong}</p>}
+      {others.length > 0 && (
+        <ul className="lend-known" aria-label={t('Already here')}>
+          {others.slice(0, 4).map((person) => <li key={person.id}><button type="button" disabled={busy} onClick={() => invite(person.id)}><ByMark by={person.id} size={18} /><span>{calledOf(person)}</span></button></li>)}
+        </ul>
+      )}
+      <NoAnswer to={people} />
+      <ul className="lend-people">
+        <li><div className="lend-one"><ByMark by={OWNER} size={24} /><span className="lend-name">{library.person?.name}</span><span className="lend-fixed">{t('Owner')}</span></div></li>
+        {here.map((person) => {
+          const lent = person.places[place];
+          const more: MenuItem[] = [
+            ...(person.seenAt ? [] : [{ id: 'link', label: t('New link'), icon: 'link' as const, apart: true, run: () => again(person) }]),
+            { id: 'off', label: t('Remove'), icon: 'close', danger: true, apart: Boolean(person.seenAt), run: () => void takeBack(person, place) },
+          ];
+          const note = person.seenAt ? (isIn(person) ? t('Sees the whole space') : '') : person.waits ? t('Not here yet') : t('Link expired');
+          return (
+            <li key={person.id}>
+              <div className="lend-one">
+                <ByMark by={person.id} size={24} />
+                <span className="lend-name">{calledOf(person)}{note && <span>{note}</span>}</span>
+                {lent ? <LentLevel value={lent.may} label={calledOf(person)} more={more} onChange={(may) => change(person, may)} /> : <span className="lend-fixed">{person.without.length ? t('Custom@may') : PERSON_MAY[person.may]}</span>}
+              </div>
+              {made?.id === person.id && <div className="lend-made"><b>{t('Send this link to {name}', { name: calledOf(person) })}</b><Handed link={made.link} /></div>}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+type Open = 'off' | 'read' | 'suggest';
+/** Hands a post to whoever has its link, until it is taken back. */
+function WithLink({ post, onHelp }: { post: Post; onHelp: () => void }) {
   const { library } = useWorld();
   const posts = usePosts();
   const { shared } = post;
   const [busy, setBusy] = React.useState(false);
-  const set = (open: boolean, remarks?: boolean) => {
+  const set = (open: Open) => {
     if (busy) return;
     setBusy(true);
-    api.share(post.id, { open, remarks }).catch(() => say(t('That did not work, try again'), { bad: true })).finally(() => setBusy(false));
+    api.share(post.id, { open: open !== 'off', remarks: open === 'suggest' }).catch(failed).finally(() => setBusy(false));
   };
+  const now: Open = !shared ? 'off' : shared.remarks ? 'suggest' : 'read';
+  const names: Record<Open, string> = { off: t('Off@link'), read: PERSON_MAY.read, suggest: PERSON_MAY.suggest };
   const address = shared && `${library.origin}/n/${shared.key}`;
   return (
-    <Pop label={t('Share')} placement="bottom-end" className="lend" button={(props) => <Button aria-pressed={Boolean(shared)} {...props}>{shared ? t('Shared') : t('Share')}</Button>}>
+    <div className="lend-link">
+      <div className="lend-one">
+        <span className="lend-mark"><Icon name="link" size={14} /></span>
+        <span className="lend-name lend-what">{t('Anyone with the link@who')}<Ask of="notes" at={t('Share by link')} onOpen={onHelp} /></span>
+        <Pop label={t('Anyone with the link@who')} placement="bottom-end" button={(props) => <Button className="lend-may" aria-label={`${t('Anyone with the link@who')} ${names[now]}`} disabled={busy} {...props}>{names[now]}<Icon name="down" size={12} /></Button>}>
+          {(close) => <Menu onDone={close} items={(['off', 'read', 'suggest'] as const).map((id) => ({ id, label: names[id], checked: id === now, run: () => set(id) }))} />}
+        </Pop>
+      </div>
+      {address && (
+        <>
+          <div className="lend-address"><code>{address.replace(/^https?:\/\//u, '')}</code><Button onClick={() => void navigator.clipboard.writeText(address).then(() => say(t('Copied')))}>{t('Copy')}</Button></div>
+          {below(posts, post.id).length > 0 && <p>{t('Notes under it are not included')}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** On a post: everything there is to sharing it. Who may publish but does not own this has the link alone. */
+export function Share({ post }: { post: Post }) {
+  const { library } = useWorld();
+  const { data } = useQuery({ ...ask.people, enabled: library.owner });
+  const note = useKind(post) === 'notes';
+  const out = Boolean(post.shared) || (data ?? []).some(({ places }) => Object.hasOwn(places, post.id));
+  if (isLent(post.space)) return null;
+  return (
+    <Pop label={t('Share')} placement="bottom-end" className="lend" button={(props) => <Button aria-pressed={out} {...props}>{note && out ? t('Shared') : t('Share')}</Button>}>
       {(close) => (
         <>
-          <div className="lend-row"><span className="lend-what">{t('Anyone with the link can read it')}<Ask of="notes" at={t('Share a note')} onOpen={close} /></span><Switch label={t('Anyone with the link can read it')} on={Boolean(shared)} onChange={(on) => set(on)} /></div>
-          {address && (
-            <>
-              <div className="lend-link">
-                <code>{address.replace(/^https?:\/\//u, '')}</code>
-                <Button onClick={() => void navigator.clipboard.writeText(address).then(() => say(t('Copied')))}>{t('Copy')}</Button>
-              </div>
-              <div className="lend-row"><span>{t('They can comment')}</span><Switch label={t('They can comment')} on={shared.remarks} onChange={(on) => set(true, on)} /></div>
-              {below(posts, post.id).length > 0 && <p>{t('Notes under it are not included')}</p>}
-            </>
-          )}
+          {library.owner && <WithPeople place={post.id} isIn={(person) => seesSpace(person, post.space)} sees={(person) => seesPost(person, post)} />}
+          <WithLink post={post} onHelp={close} />
         </>
       )}
     </Pop>
+  );
+}
+
+/** A whole space, with all that will be in it. */
+export function ShareSpace({ space, onClose }: { space: Space; onClose: () => void }) {
+  return (
+    <Dialog onClose={onClose} className="dialog-sure dialog-lend" label={t('Share')}>
+      <h2>{t('Share {name}', { name: titled(spaceName(space)) })}</h2>
+      <div className="lend-all">
+        <WithPeople place={space.id} isIn={() => false} sees={(person) => seesSpace(person, space.id)} />
+      </div>
+    </Dialog>
   );
 }

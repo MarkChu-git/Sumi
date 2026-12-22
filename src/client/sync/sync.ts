@@ -11,6 +11,7 @@
 import * as Y from 'yjs';
 
 import type { BlockFields } from '../../shared/blocks/define.ts';
+import { seesPost, seesSpace } from '../../shared/may.ts';
 import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '../../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx, type Whereabouts, type You } from '../../shared/protocol.ts';
 import { bring, pick } from '../../shared/merge.ts';
@@ -932,7 +933,7 @@ export class Sync {
       case 'refused': {
         // A new or rescued post whose place is out of reach: its text can go nowhere, but its writer can have it.
         const late = this.pending.find(({ tx }) => tx.id === message.tx)?.tx;
-        if (late?.model === 'post' && late.op === 'create' && (message.reason === 'gone' || message.reason === 'may')) this.shutPosts([late.record]);
+        if (late?.model === 'post' && late.op === 'create' && ['gone', 'may', 'space'].includes(message.reason)) this.shutPosts([late.record]);
         const tx = this.settle(message.tx);
         if (tx) this.without(tx, message.reason);
         this.changed(...MODELS);
@@ -1174,9 +1175,9 @@ export class Sync {
     this.you = you;
     void this.disk.set('you', you);
     if (you.spaces) {
-      const seen = new Set(you.spaces);
-      this.shutPosts(this.posts.filter(({ space }) => !seen.has(space)).map(({ id }) => id));
-      for (const id of [...this.base.space.keys()]) if (!seen.has(id)) for (const { tx } of this.pending.filter(({ tx }) => tx.record === id)) this.settle(tx.id);
+      const reach = { spaces: you.spaces, places: you.places ?? {} };
+      this.shutPosts(this.posts.filter((post) => !seesPost(reach, post)).map(({ id }) => id));
+      for (const id of [...this.base.space.keys()]) if (!seesSpace(reach, id)) for (const { tx } of this.pending.filter(({ tx }) => tx.record === id)) this.settle(tx.id);
     }
     this.changed(...MODELS);
   }

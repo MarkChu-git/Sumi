@@ -15,7 +15,7 @@ export const SCOPES: { name: string; sections: [Section, string, IconName][] }[]
 export function opensTo(world: World, section: Section): boolean {
   if (section === 'look' || section === 'account') return true;
   if (section === 'people' || section === 'agents') return world.library.owner;
-  return allows(world, section === 'transfer' ? 'write' : 'manage', section !== 'transfer');
+  return section === 'transfer' ? world.sync.spaces.some(({ id }) => allows(world, 'write', id)) : allows(world, 'manage', 'all');
 }
 export const scopesFor = (world: World) => SCOPES.map((scope) => ({ ...scope, sections: scope.sections.filter(([id]) => opensTo(world, id)) })).filter(({ sections }) => sections.length);
 export const SECTION_NAMES = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, name]) => [id, name]))) as Record<Section, string>;

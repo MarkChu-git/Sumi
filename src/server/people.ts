@@ -53,7 +53,7 @@ export const looksIn = (db: Store['db']): Record<string, string> =>
   Object.fromEntries(db.query<{ id: string; avatar: string }, []>('SELECT id, avatar FROM people WHERE avatar IS NOT NULL').all().map(({ id, avatar }) => [id, avatar]));
 
 /** Of a post, what only those who see the space around it may change. */
-const PLACED = ['space', 'under', 'order', 'archivedAt', 'featured', 'visibility'];
+const PLACED = ['space', 'under', 'order', 'archivedAt', 'deferred', 'featured', 'visibility'];
 
 /**
  * Whether an agent may do as they ask. One that sees more than they do could
@@ -284,7 +284,7 @@ export class People {
 // --- What reaches them -----------------------------------------------------------------
 
 /** Said of a post that was shared alone: nothing of what is around it, or of what goes on between the owner and agents. */
-const ALONE = { under: '', order: 0, asked: null, unread: null, shared: null, madeBy: null } as const;
+const ALONE = { under: '', order: 0, deferred: '', asked: null, unread: null, shared: null, madeBy: null } as const;
 type Fields = Record<string, unknown>;
 type Step = Pick<SyncAction, 'model' | 'record' | 'op' | 'set'>;
 const whole = ({ id: _, ...fields }: { id: string }) => fields as Fields;

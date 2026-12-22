@@ -485,7 +485,7 @@ test('somebody is invited to one post by name, and sees that post and nothing ar
 test('what a shared post was before stays with whoever wrote it', async () => {
   store.apply(tx('post', 'create', 'post-past', { space: 'space-secret', title: '旧' }));
   store.write('post-past', letters('不想让人看到的一句'));
-  store.db.query("INSERT INTO versions (body, title, before, at, state) SELECT 'post-past', '旧', 'owner', '2020-01-01T00:00:00.000Z', state FROM bodies WHERE body = 'post-past'").run();
+  store.db.query('INSERT INTO versions (body, title, before, at, state) VALUES (?, ?, ?, ?, ?)').run('post-past', '旧', 'owner', '2020-01-01T00:00:00.000Z', store.body('post-past').state);
   const past = store.versions('post-past').at(-1)!.id;
   const { data } = await owner('POST', 'places/post-past/people', { who: '阿光', may: 'write' });
   const cookie = (await enter(data.link))!;

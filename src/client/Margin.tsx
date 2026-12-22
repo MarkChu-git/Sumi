@@ -4,11 +4,12 @@
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
+import type { Ability, Permission } from '../shared/may.ts';
 import type { Edit, Post, Remark, Wish } from '../shared/model.ts';
 import type { Quoted } from '../shared/text/places.ts';
 import { t } from '../shared/words.ts';
 import { placesOf, takeEdits, type Shown } from './editor/remarks.ts';
-import { allows, isMe, nameOf, NOBODY, useAgents, useAllows, usePost, useWorld, type World } from './library.tsx';
+import { allows, isMe, nameOf, NOBODY, useAgents, usePost, useWorld, type World } from './library.tsx';
 import { Icon } from './icons.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { FIELD_NAMES } from './parts.tsx';
@@ -143,10 +144,17 @@ const CALL = t('Listen for the comments I put to you in Inkstone, and answer eac
  * Who it would be put to: whoever is in this thread, or was asked last, or
  * listens. Null for nobody. With no agent around there is nothing to choose.
  */
+/** What they may do with the post that this is about. */
+function useMay(id: string): (need: Permission | Ability) => boolean {
+  const world = useWorld();
+  const post = usePost(id);
+  return (need) => post !== undefined && allows(world, need, post);
+}
+
 function useAsk(post: string, thread?: Thread) {
   const all = useAgents(usePost(post));
   // It writes for whoever asks, so only somebody who may write asks one.
-  const writes = useAllows('write');
+  const writes = useMay(post)('write');
   const agents = writes ? all : NOBODY;
   const [picked, setPicked] = React.useState<string | null>();
   const here = (name: string | null | undefined) => agents.some((agent) => agent.name === name);
@@ -271,9 +279,10 @@ function Entry({ remark, active, tools, waits = false }: { remark: Remark; activ
   const { sync } = world;
   const [editing, setEditing] = React.useState(false);
   const mine = isMine(world, remark);
+  const may = useMay(remark.post);
   const items: MenuItem[] = [
     ...(mine ? [{ id: 'edit', label: t('Edit@text'), icon: 'pencil' as const, run: () => setEditing(true) }] : []),
-    ...(mine || allows(world, 'delete') ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => sync.remove('remark', remark.id) }] : []),
+    ...(mine || may('delete') ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => sync.remove('remark', remark.id) }] : []),
   ];
   return (
     <div className="remark-entry">
@@ -298,6 +307,7 @@ function Card({ thread, editor, active, lost, plain = false }: { thread: Thread;
   const world = useWorld();
   const { first, answers } = thread;
   const ask = useAsk(first.post, thread);
+  const may = useMay(first.post);
   // Only the last word to an agent is still waiting for one.
   const asked = answers.findLast((remark) => remark.asks) ?? (first.asks ? first : null);
   const waits = !world.guest && asked && !answers.some(({ by, createdAt }) => by === asked.asks && createdAt > asked.createdAt) ? asked.id : null;
@@ -307,9 +317,9 @@ function Card({ thread, editor, active, lost, plain = false }: { thread: Thread;
   const drop = () => close(world, thread, 'left');
   const accept = () => take(world, editor, [thread]);
   const done = () => close(world, thread, 'done');
-  const speaks = world.guest !== undefined || allows(world, 'suggest');
+  const speaks = world.guest !== undefined || may('suggest');
   // A change is made by whoever may write.
-  const settles = offer ? allows(world, 'write') : allows(world, 'suggest');
+  const settles = offer ? may('write') : may('suggest');
   const tools = plain || !settles ? null : offer ? (
     <>
       <Button icon="close" label={t('Reject')} onClick={(event) => { event.stopPropagation(); drop(); }} />
@@ -378,8 +388,9 @@ function wishes(editor: Editor | null, threads: Thread[], draft: Draft | null, t
 }
 
 export function Margin(props: MarginProps & { shown: boolean }) {
-  const { editor, threads, active, onActive, draft, onDraft, shown } = props;
+  const { post, editor, threads, active, onActive, draft, onDraft, shown } = props;
   const world = useWorld();
+  const may = useMay(post.id);
   const { ask, send } = useSend(props);
   const column = React.useRef<HTMLDivElement>(null);
   const [tops, setTops] = React.useState<{ at: ReadonlyMap<string, number>; lost: ReadonlySet<string>; height: number } | null>(null);
@@ -437,7 +448,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
   };
   return (
     <aside className="margin" aria-label={t('Comments@margin')} inert={!shown}>
-      {changes.length > 1 && allows(world, 'write') && (
+      {changes.length > 1 && may('write') && (
         <div className="margin-top">
           <span>{t('{n} change|{n} changes', { n: changes.length })}</span>
           <Button onClick={() => { for (const { first } of changes) world.sync.update('remark', first.id, { closed: 'left' }); }}>{t('Reject all')}</Button>
@@ -469,7 +480,7 @@ export function Margin(props: MarginProps & { shown: boolean }) {
           </section>
         )}
       </div>
-      {!threads.length && !draft && <p className="margin-none">{world.guest ? t('Select words to comment') : !allows(world, 'suggest') ? t('No comments yet') : !allows(world, 'write') ? t('Select words to comment') : t('Select words to comment, then ask an agent to look')}</p>}
+      {!threads.length && !draft && <p className="margin-none">{world.guest ? t('Select words to comment') : !may('suggest') ? t('No comments yet') : !may('write') ? t('Select words to comment') : t('Select words to comment, then ask an agent to look')}</p>}
     </aside>
   );
 }

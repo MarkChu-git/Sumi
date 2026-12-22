@@ -30,16 +30,18 @@ const MAKING_MS = 2200;
 const RING = 28 / 32;
 const COMMAND = <code>bun run link</code>;
 
-const isReady = (me: Me) => Boolean(me.person?.name) && ((me.ways ?? me.passkeys) > 0 || me.person!.password);
+/** Whoever was invited needs a name and nothing else to begin: a way to come back with can wait. */
+const isReady = (me: Me) => (me.in && !me.owner && !me.demo ? !me.person?.isNew : Boolean(me.person?.name) && ((me.ways ?? me.passkeys) > 0 || me.person!.password));
 /** Somebody is in, but there is no account to come back with yet. */
 export const isNew = (me: Me) => me.in && !isReady(me);
 
 function firstStep(me: Me): Step {
   if (!me.in && me.demo) return 'site';
   if (!me.in) return me.passkeys > 0 || me.passwords ? 'in' : 'link';
-  if (me.person?.name) return 'way';
   // The site is there already for whoever was invited to it.
-  return me.named || !me.owner ? 'you' : 'site';
+  if (!me.owner) return 'you';
+  if (me.person?.name) return 'way';
+  return me.named ? 'you' : 'site';
 }
 
 /** What was typed before the page was loaded anew in another language. A password is typed again. */
@@ -170,7 +172,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     if (step === 'you') return void attempt(async () => {
       await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email, avatar });
       setBusy(false);
-      if (me.ways) onIn(); else turn('way');
+      if (me.ways || !me.owner) onIn(); else turn('way');
     });
     if (step === 'way') {
       if (typed && password.length < LEAST_PASSWORD) return setWrong(t('At least {n} characters', { n: LEAST_PASSWORD }));
@@ -188,13 +190,17 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   };
 
   const secret = (label: string, use: string) => <Field label={label} type="password" name="password" autoComplete={use} value={password} onChange={(event) => { setWrong(null); setPassword(event.target.value); }} />;
-  const address = <Field label={t('Email')} readOnly={me.in && !me.owner} type="email" name="email" inputMode="email" autoComplete="username" value={email} onChange={(event) => { setWrong(null); setEmail(event.target.value); }} />;
+  const address = <Field label={t('Email')} type="email" name="email" inputMode="email" autoComplete="username" value={email} onChange={(event) => { setWrong(null); setEmail(event.target.value); }} />;
   const other = (words: string) => able && (step === 'way' || me.passkeys > 0) && (step === 'way' || me.passwords || !typed)
     && less(typed ? t('Use a passkey') : words, () => { setWrong(null); setTyped(!typed); });
   const main = (words: string, key = false) => <Button kind="main" type="submit" icon={key ? 'key' : undefined} disabled={busy}>{words}</Button>;
   const less = (words: string, does: () => void, more?: { 'aria-expanded': boolean }) => <Button className="door-less" disabled={busy} onClick={does} {...more}>{words}</Button>;
   const back = (to: Step) => less(t('Back'), () => turn(to));
   const called = site.trim() || me.name;
+  const host = me.people?.owner;
+  // How far they may go in the one thing they were invited to.
+  const reads = me.invited ? Object.values(me.places ?? {}).every(({ may }) => may !== 'write') : me.may === 'read' || me.may === 'suggest';
+  const what = me.invited?.name || (me.invited?.kind === 'post' ? t('Untitled') : called);
 
   return (
     <main className="door" data-open={open || undefined}>
@@ -221,13 +227,14 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
           <>
             {me.demo ? <header><Title>{t('Who writes {name}?', { name: called })}</Title><p>{t('Your name goes on posts. A demo needs no email and no password')}</p></header> : me.owner
               ? <header><Title>{t('Who writes {name}?', { name: called })}</Title><p>{t('Your name goes on posts, the email is to sign in with')}</p></header>
-              : <header><Title>{me.people?.owner ? t('{name} invites you to write {site}', { name: me.people.owner, site: called }) : t('You are invited to write {site}', { site: called })}</Title><p>{t('What should the others call you?')}</p></header>}
+              : <header><p>{!host ? t('You are invited') : reads ? t('{name} shared this with you', { name: host }) : t('{name} invites you to write', { name: host })}</p><Title>{what}</Title></header>}
             <div className="door-you">
               <FacePicker look={avatar} files={me.in} onChange={setPicked} />
               <Field label={t('Your name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={(event) => setName(event.target.value)} />
             </div>
-            {!me.demo && address}
-            <div>{main(t('Continue'))}{(me.owner || me.demo) && !me.named && back('site')}</div>
+            {!me.demo && me.owner && address}
+            <div>{main(me.owner || me.demo ? t('Continue') : reads ? t('Open') : t('Start writing'))}{(me.owner || me.demo) && !me.named && back('site')}</div>
+            {!me.owner && !me.demo && <p className="door-once">{t('This link works once. To write on another device too, add a way to sign in under Settings')}</p>}
           </>
         )}
         {step === 'way' && (

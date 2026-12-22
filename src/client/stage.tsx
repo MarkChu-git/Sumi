@@ -1,7 +1,7 @@
 // How far along a draft is, and putting one off. One word on the page, one row
 // in the properties and two menus everywhere else say the same thing.
 
-import { dayOf, isBack, isDeferred, STAGES, type Post, type Stage } from '../shared/model.ts';
+import { dayOf, isBack, isDeferred, isLent, STAGES, type Post, type Stage } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { Icon } from './icons.tsx';
 import { useToday, useWorld, type World } from './library.tsx';
@@ -41,9 +41,9 @@ export function deferItems(world: World, post: Post): MenuItem[] {
 export const stageItems = (world: World, post: Post): MenuItem[] =>
   STAGES.map((stage) => ({ id: stage, label: STATE_NAMES[stage], icon: <Dot state={stage} />, checked: !isDeferred(post) && post.stage === stage, run: () => setStage(world, post, stage) }));
 
-/** Both in one menu, for where the word itself is pressed. */
+/** Both in one menu, for where the word itself is pressed. When to go on with it is not for somebody it was shared with alone. */
 const items = (world: World, post: Post): MenuItem[] =>
-  [...stageItems(world, post), { id: 'defer', label: t('Defer'), icon: <Dot state="deferred" />, apart: true, more: deferItems(world, post) }];
+  [...stageItems(world, post), ...(isLent(post.space) ? [] : [{ id: 'defer', label: t('Defer'), icon: <Dot state="deferred" />, apart: true, more: deferItems(world, post) }])];
 
 /** The word for how a draft stands, and behind it the others it could be. */
 export function StageWord({ post, fixed, className, more = false }: { post: Post; /** Only to be read here. */ fixed?: boolean; className?: string; /** Says that it opens. */ more?: boolean }) {

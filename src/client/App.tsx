@@ -1,7 +1,7 @@
 import { Navigate, Outlet } from '@tanstack/react-router';
 import * as React from 'react';
 
-import { MAIN, postOfBody } from '../shared/model.ts';
+import { isLent, MAIN, postOfBody } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { newPost, save } from './actions.ts';
 import { Command } from './Command.tsx';
@@ -19,7 +19,7 @@ import { KEYS, useShortcuts, type Does } from './shortcuts.ts';
 import { Awaited, Guide, turnShortcuts } from './Shortcuts.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { TagPage, Tags } from './Tags.tsx';
-import { useSpaces } from './spaces.tsx';
+import { openTo, useSpaces } from './spaces.tsx';
 import { Tab } from './Tab.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
@@ -91,7 +91,12 @@ export function App() {
   // Not everybody is let into the first site, which is where the app opens.
   const spaces = useSpaces();
   const lost = route.page === 'posts' && spaces.length > 0 && !spaces.some(({ id }) => id === route.space);
-  React.useEffect(() => { if (lost) go(to.shelf('all', spaces[0]!.id), 'replace'); }, [lost, spaces]);
+  React.useEffect(() => {
+    if (!lost) return;
+    // Whoever was invited to one post alone came to write in that.
+    const [only, more] = sync.posts;
+    go(only && !more && isLent(only.space) ? to.post(only.id) : to.shelf('all', spaces[0]!.id), 'replace');
+  }, [lost, spaces]);
   const shut = route.page === 'settings' && !opensTo(world, route.section);
   React.useEffect(() => { if (shut) go(to.settings(), 'replace'); }, [shut]);
 
@@ -103,7 +108,7 @@ export function App() {
     { keys: KEYS.search, run: () => setCommand(true) },
     { keys: KEYS.help, always: true, run: () => setHelp((open) => !open) },
     { keys: KEYS.side, run: () => (narrow ? setDrawer(!drawer) : setSide(!side)) },
-    { keys: KEYS.create, run: () => newPost(world, { space: at ?? spaces[0]?.id ?? MAIN }) },
+    { keys: KEYS.create, run: () => { const rooms = openTo(world); const room = rooms.find(({ id }) => id === at) ?? rooms[0]; if (room) newPost(world, { space: room.id }); } },
     { keys: KEYS.all, run: () => go(to.shelf()) },
     { keys: KEYS.waiting, run: () => go(to.shelf('waiting')) },
     { keys: KEYS.drafts, run: () => go(to.shelf('drafts')) },
