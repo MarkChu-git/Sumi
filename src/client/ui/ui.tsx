@@ -613,7 +613,7 @@ const RELATIVE_FORMAT = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
 const RELATIVE = { format: (n: number, unit: Intl.RelativeTimeFormatUnit) => RELATIVE_FORMAT.format(n, unit).replace(/(\d)(?=\p{Script=Han})/gu, '$1 ') };
 export function ago(date: string, now = Date.now()): string {
   const minutes = Math.trunc((Date.parse(date) - now) / 60_000);
-  if (minutes > -1) return t('Just now');
+  if (minutes > -1) return t('just now');
   if (minutes > -60) return RELATIVE.format(minutes, 'minute');
   if (minutes > -60 * 24) return RELATIVE.format(Math.trunc(minutes / 60), 'hour');
   // By the calendar: what was written last night was written yesterday.
