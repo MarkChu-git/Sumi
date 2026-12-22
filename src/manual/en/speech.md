@@ -14,7 +14,7 @@ Under **Settings, Speech**, pick a service and enter its API token.
 
 Claude does not produce speech, so it is not in the list.
 
-**Model** is set to the latest version of a line, so there is nothing to update. Inkstone asks the service once a day which models it has. When a new version comes out, it reads whatever is generated from then on; if it does not work for you, the version before it does. What was generated earlier stays as it is and is not paid for again. To stay with one version, choose a model by its version number.
+**Model** is set to the latest version of a line, so there is nothing to update. Inkstone looks for a new version when you open this page, or when the present one stops working, and not in between. A new version reads whatever is generated from then on; if it does not work for you, the version before it does. What was generated earlier stays as it is and is not paid for again. To stay with one version, choose a model by its version number.
 
 The token stays on the server. It is never shown again, not sent to other browsers or to agents, and left out of backups. After restoring one, enter it again. Changing the Base URL to another host deletes the custom token.
 
