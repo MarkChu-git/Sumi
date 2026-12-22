@@ -1927,12 +1927,14 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .step-mark i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
 [data-state='now'] .step-mark i { width: 12px; height: 12px; border: 1.5px solid var(--line-2); border-top-color: var(--accent); background: none; animation: turn 800ms linear infinite; }
 
-.agent-bar { position: absolute; z-index: 20; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(640px, calc(100% - 24px)); padding: 10px 10px 10px 12px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise 180ms var(--ease); }
+/* Under the text, not under what is open beside it. */
+.sheet:has(> .desk:not([data-view]):is([data-side='panel'], [data-side='speech'], [data-side='margin'])) { --taken: var(--aside); }
+.agent-bar { position: absolute; z-index: 20; bottom: max(20px, env(safe-area-inset-bottom)); left: calc((100% - var(--taken, 0px)) / 2); display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(640px, calc(100% - var(--taken, 0px) - 24px)); padding: 10px 10px 10px 12px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise 180ms var(--ease); transition: left 220ms var(--ease), max-width 220ms var(--ease); }
 .agent-said { flex: 1; min-width: 0; margin: 0 16px 0 7px; }
 .agent-said p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; font-weight: 550; }
 .agent-said p + p { font-size: 12px; line-height: 18px; font-weight: 450; color: var(--ink-3); }
 /* Open, it is the list of who changed what, with what is done about it below. */
-.agent-open { display: block; width: min(560px, calc(100% - 24px)); padding: 6px; }
+.agent-open { display: block; width: min(560px, calc(100% - var(--taken, 0px) - 24px)); padding: 6px; }
 /* The change that is looked at is never below it. */
 :root:has(.agent-open) .spread { scroll-padding-bottom: calc(min(40vh, 320px) + 80px); }
 :root:has(.agent-open) .column { padding-bottom: calc(min(40vh, 320px) + 80px); }
