@@ -120,7 +120,8 @@ function Found({ shelf, onDone, onLeave }: { shelf: Shelf; onDone: (done: Import
 }
 
 const resultOf = (done: Imported, left: Shelf['left']): string => sentence([
-  t('Imported {n} post|Imported {n} posts', { n: done.posts }),
+  t('Imported {n} post|Imported {n} posts', { n: done.posts - done.pages }),
+  ...(done.pages ? [t('{n} page|{n} pages', { n: done.pages })] : []),
   ...(done.translations ? [t('{n} translation|{n} translations', { n: done.translations })] : []),
   ...(done.skipped.length ? [t('Skipped: {names}', { names: listed(done.skipped) })] : []),
   ...(done.closed ? [t('{n} restricted, now a draft|{n} restricted, now drafts', { n: done.closed })] : []),

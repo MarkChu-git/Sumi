@@ -22,7 +22,7 @@ const url = `http://localhost:${server.port}/ink`;
 
 const kept = new Map<string, any>();
 let drawn = 0;
-const load = (options: Partial<Parameters<typeof inkstone>[0]> = {}, more: { pages?: boolean; watcher?: object } = {}) => inkstone({ url, key: 'k', ...options }).[more.pages ? 'pages' : 'posts']().load({
+const load = (options: Partial<Parameters<typeof inkstone>[0]> = {}, more: { pages?: boolean; watcher?: object } = {}) => inkstone({ url, key: 'k', ...options })[more.pages ? 'pages' : 'posts']().load({
   store: { keys: () => [...kept.keys()], get: (id: string) => kept.get(id), set: (entry: any) => kept.set(entry.id, entry), delete: (id: string) => kept.delete(id) },
   parseData: async ({ data }: any) => data, generateDigest: (value: string) => String(Bun.hash(value)), logger: { warn() {} },
   renderMarkdown: async (html: string) => { drawn += 1; return { html }; }, ...more,

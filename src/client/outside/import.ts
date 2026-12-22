@@ -45,7 +45,7 @@ export function answersIn({ more = {} }: Pick<Incoming, 'more'>, space: Pick<Spa
   }));
 }
 
-export interface Imported { posts: number; translations: number; skipped: string[]; live: string[]; /** Files that are still where they were. */ away: number; /** Not for everybody before, so a draft here. */ closed: number }
+export interface Imported { /** Among them `pages`. */ posts: number; pages: number; translations: number; skipped: string[]; live: string[]; /** Files that are still where they were. */ away: number; /** Not for everybody before, so a draft here. */ closed: number }
 
 export async function bringIn(world: World, shelf: Shelf, home: string, space: Space, { fetchFiles, onStep }: { fetchFiles: boolean; onStep: (done: number) => void }): Promise<Imported> {
   const { sync, schema } = world;
@@ -53,7 +53,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   // is here under the same name is somebody's work, and stays.
   for (const block of shelf.blocks ?? []) if (!sync.blocks.some(({ name }) => name === block.name)) sync.createBlock(block);
   const host = world.hostOf(sync.blocks);
-  const result: Imported = { posts: 0, translations: 0, skipped: [], live: [], away: 0, closed: 0 };
+  const result: Imported = { posts: 0, pages: 0, translations: 0, skipped: [], live: [], away: 0, closed: 0 };
   const taken = new Set(sync.posts.filter((post) => post.space === space.id).map((post) => post.slug).filter(Boolean));
   const cleanSlug = (post: Incoming) => (SLUG.test(post.slug) ? post.slug : slugify(post.slug || post.title));
   const settled = (text: string) => (shelf.home ? text.replaceAll(shelf.home, home) : text);
@@ -265,6 +265,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     if (credits.length) sync.set({ credits: true });
     taken.add(slug);
     result.posts += 1;
+    if (post.page) result.pages += 1;
     if (post.live && post.publishedAt) result.live.push(id);
     if (post.closed) result.closed += 1;
   }
