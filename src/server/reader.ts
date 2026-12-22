@@ -118,10 +118,10 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   return page(lang, look, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>${others}</p><div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
 }
 
-export function renderList(posts: Published[], settings: SettingsFields): string {
+export function renderList(posts: Published[], settings: SettingsFields, feed: string): string {
   const { name, languages } = settings;
   const rows = posts.filter((post) => post.visibility === 'public')
     .sort((a, b) => Number(b.featured) - Number(a.featured) || b.publishedAt.localeCompare(a.publishedAt))
     .map((post) => `<li><a href="${escape(post.texts[post.lang]!.url ?? '')}">${escape(post.texts[post.lang]!.title)}</a><time>${day(post.publishedAt, post.lang)}</time></li>`).join('');
-  return page(languages[0]!, settings, `<title>${escape(name)}</title>`, `<h1>${escape(name)}</h1><ul class="posts">${rows}</ul>`);
+  return page(languages[0]!, settings, `<title>${escape(name)}</title><link rel="alternate" type="application/atom+xml" title="${escape(name)}" href="${escape(feed)}">`, `<h1>${escape(name)}</h1><ul class="posts">${rows}</ul>`);
 }

@@ -69,6 +69,10 @@ Themes ask for different lines at the top of a file. Press **Change** beside the
 
 If the site has more than one language, `defaultContentLanguage` in `hugo.toml` has to be the first language in Inkstone's settings.
 
+## Lead old addresses on
+
+When the address of a post changes, Hugo makes a page at the old one that leads to the new. The line `aliases: {former}` under **Lines on top** does that. A repository connected before this line existed does not have it: add it there.
+
 ## When something is wrong
 
 | You see | What it is |
