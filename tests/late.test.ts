@@ -18,6 +18,7 @@ test('the page names everything it loads later', async () => {
     const code = readdirSync(join(dist, 'assets')).filter((name) => name.endsWith('.js'));
     expect(code.some((name) => name.startsWith('Blocks-'))).toBe(true);
     expect(code.filter((name) => !page.includes(`/assets/${name}`))).toEqual([]);
+    expect(page).not.toContain('prefetch');
   } finally { rmSync(dist, { recursive: true, force: true }); }
 }, 60_000);
 

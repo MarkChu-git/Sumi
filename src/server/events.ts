@@ -154,7 +154,7 @@ export class Events {
 
   private fits(remark: Remark, post: Post, { post: only, space, all }: Wanted, agent: Agent): boolean {
     if (!sees(agent, post.space) || (only && post.id !== only) || (space && post.space !== space)) return false;
-    return all || (remark.asks === agent.name && this.people.asks(remark.by, post));
+    return all || (remark.asks === agent.name && this.people.asks(remark.by, post, agent));
   }
 
   /** What was said after a place in the log, oldest first, and how far that looked. */
@@ -197,7 +197,7 @@ export class Events {
         post: post.id,
         title: post.title,
         lang,
-        ...this.people.voice(remark.by),
+        ...this.people.voice(remark.by, post),
         for: remark.asks,
         on: remark.quote ? short(remark.quote, 300) : null,
         text: short(remark.text, 1000),
@@ -345,7 +345,7 @@ export class Events {
       if (remark.asks !== agent.name) return false;
       const post = this.store.get('post', postOfBody(remark.body));
       const thread = remark.parent ?? remark.id;
-      return post && sees(agent, post.space) && this.people.asks(remark.by, post) && !(all.find(({ id }) => id === thread) ?? remark).closed
+      return post && sees(agent, post.space) && this.people.asks(remark.by, post, agent) && !(all.find(({ id }) => id === thread) ?? remark).closed
         && !all.some(({ parent, by, createdAt }) => parent === thread && by === agent.name && createdAt > remark.createdAt);
     });
   }
