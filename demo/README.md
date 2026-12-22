@@ -13,6 +13,8 @@ away and makes it again; it comes out the same for everybody.
   and one was put off until today.
 - One was deleted by an agent, and a note with the page under it by the owner. They
   are in the trash.
+- The site of **The Gauge** says itself that it wants two numbers of each week, and
+  the draft of week 25 cannot go out without one.
 - The others are long, titled at length, in many scripts, unlisted, put away,
   changed since they went out, or waiting for a yes to an agent.
 
