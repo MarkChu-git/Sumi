@@ -60,6 +60,7 @@ ${music ? '- A song is a line of its own: [!music id=<Apple Music song id>]\n' :
 - Other blocks open with ::: and a name and close with a line of :::. What stands between is their text:
   - :::gallery holds one picture per line, then an empty line and the caption.
   - :::video {src="…"} and :::embed {src="…"} hold a caption. :::audio {src="…"} holds a title.
+  - :::file {src="…" name="report.pdf" size="…"} is a paper to download. It holds its title. add_file gives it whole.
   - :::widget {src="…" title="…"} is something interactive made for this text; it holds a caption. make_widget gives it, read_widget its code. Leave the address as it is.
   - :::bookmark {url="…" title="…" description="…" image="…"} is a link with a face. It holds a caption.
   - :::callout 💡 {color="blue"} is a short note set apart. :::toggle Title hides what it holds until it is opened.

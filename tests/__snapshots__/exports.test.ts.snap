@@ -266,7 +266,8 @@ bookmark url=https://ghost.org/ title=Ghost description=Independent publishing i
 video src=__GHOST_URL__/content/media/2026/12/film.webm poster=__GHOST_URL__/content/images/2026/12/sea-1.jpg w=320 h=180 width=wide: A film
 video src=__GHOST_URL__/content/media/2026/12/film.webm poster=__GHOST_URL__/content/images/2026/12/sea-2.jpg w=320 h=180 loop=true
 audio src=__GHOST_URL__/content/media/2026/12/tone.wav cover=__GHOST_URL__/content/images/2026/12/sea-4.jpg: A tone
-bookmark url=__GHOST_URL__/content/files/2026/12/notes.txt title=Notes description=To fetch site=notes.txt · 24 Bytes
+file src=__GHOST_URL__/content/files/2026/12/notes.txt name=notes.txt size=24: Notes
+paragraph: To fetch
 embed src=https://www.youtube.com/embed/aqz-KE-bpKQ?feature=oembed title=Big Buck Bunny w=16 h=9: A rabbit
 blockquote
   paragraph: just setting up my twttr
@@ -458,7 +459,7 @@ figure src=http://old-press.example/wp-content/uploads/2026/12/sea-4.jpg alt=Alt
 gallery pictures=[{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg","alt":"Alt of 1","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg","alt":"Alt of 2","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg","alt":"Alt of 3","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-4.jpg","alt":"Alt of 4","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-5.jpg","alt":"Alt of 5","w":1200,"h":800}] width=wide: All seas
 video src=http://old-press.example/wp-content/uploads/2026/12/film.webm poster=http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg: A film
 audio src=http://old-press.example/wp-content/uploads/2026/12/tone.wav: A tone
-bookmark url=http://old-press.example/wp-content/uploads/2026/12/notes.txt title=Notes
+file src=http://old-press.example/wp-content/uploads/2026/12/notes.txt name=notes.txt size=0: Notes
 embed src=https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ w=16 h=9: A rabbit
 bookmark url=https://twitter.com/jack/status/20
 bookmark url=https://wordpress.org/news

@@ -79,7 +79,7 @@ function library(space: Partial<Space>) {
   return { world, sync, space: { id: 'somewhere', kind: 'site', address: '', translation: '', ...space } as Space, text: (slug: string) => docs.get(posts.find((post) => post.slug === slug)!.id)!.getXmlFragment('default').toString() };
 }
 
-/** Answers for the server: it takes what is a picture, sound or film. */
+/** Answers for the server: it takes everything but what is gone. */
 async function withServer<T>(run: (asked: string[]) => Promise<T>, gone = false): Promise<T> {
   const asked: string[] = [];
   const real = globalThis.fetch;
@@ -87,7 +87,7 @@ async function withServer<T>(run: (asked: string[]) => Promise<T>, gone = false)
     expect(address).toEndWith('/api/media/from');
     const { url } = JSON.parse(String(init.body)) as { url: string };
     asked.push(url);
-    return gone || url.endsWith('.txt') ? Response.json({ error: 'type' }, { status: 415 }) : Response.json({ url: `https://ink.example/media/${url.split('/').at(-1)}` }, { status: 201 });
+    return gone ? Response.json({ error: 'type' }, { status: 415 }) : Response.json({ url: `https://ink.example/media/${url.split('/').at(-1)}` }, { status: 201 });
   }) as typeof fetch;
   const { keepMedia } = api;
   api.keepMedia = (one) => Promise.resolve(`https://ink.example/media/along.${one.type.split('/')[1]}`);
@@ -101,12 +101,12 @@ test('files of the old site come along, each once, and links lead to where the p
       const done = await bringIn(world, await shelfOf(name), old, space, { fetchFiles: true, onStep: () => undefined });
       expect(new Set(asked).size).toBe(asked.length);
       expect(asked.every((address) => address.startsWith(old))).toBe(true);
-      // One file of text, which this place does not keep.
-      expect(done.away).toBe(1);
+      expect(done.away).toBe(0);
+      expect(asked.some((address) => address.endsWith('/notes.txt'))).toBe(true);
       expect(done.closed).toBe(2);
       for (const post of sync.posts) {
         const own = text(post.slug);
-        expect(own.replaceAll(/\S+\/notes\.txt/gu, '')).not.toContain(`${old}/`);
+        expect(own).not.toContain(`${old}/`);
         expect(own).not.toContain('__GHOST_URL__');
         expect(post.shareImage).not.toContain(old);
       }
@@ -115,6 +115,24 @@ test('files of the old site come along, each once, and links lead to where the p
       expect(done.live.map((id) => sync.posts.find((post) => post.id === id)!.slug)).not.toContain('for-members');
     });
   }
+});
+
+test('a file linked in a line comes along under its own name, and a page does not', async () => {
+  await withServer(async (asked) => {
+    const { world, space, text } = library({});
+    const hash = 'a'.repeat(32);
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (address: string, init: RequestInit) => { await real(address, init); return Response.json({ url: `https://ink.example/media/${hash}.pdf` }, { status: 201 }); }) as typeof fetch;
+    const shelf = await shelfOf('ghost.json');
+    const [first] = shelf.posts;
+    shelf.posts = [{ ...first!, slug: 'papers', html: '<p>Read <a href="__GHOST_URL__/content/files/2026/12/rain%20report.pdf">the report</a>, <a href="__GHOST_URL__/content/files/page/">a page</a> and <a href="https://elsewhere.example/b.pdf">theirs</a></p>' }];
+    await bringIn(world, shelf, 'https://old.example', space, { fetchFiles: true, onStep: () => undefined });
+    globalThis.fetch = real;
+    expect(asked.filter((address) => address.includes('/files/'))).toEqual(['https://old.example/content/files/2026/12/rain%20report.pdf']);
+    expect(text('papers')).toContain(`https://ink.example/media/${hash}.pdf?name=rain%20report.pdf`);
+    expect(text('papers')).toContain('https://old.example/content/files/page/');
+    expect(text('papers')).toContain('https://elsewhere.example/b.pdf');
+  });
 });
 
 test('files stay where they are when nobody asks for them, and so do links without a new address', async () => {

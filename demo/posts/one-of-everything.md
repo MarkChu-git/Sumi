@@ -257,6 +257,15 @@ Birds after the rain
 :::audio {src="../media/rain.mp3"}
 :::
 
+## Files
+
+:::file {src="../media/rain-diary.pdf" name="rain-diary.pdf" size="2082"}
+A rain diary to print
+:::
+
+:::file {src="../media/rain-diary.pdf" name="rain-diary.pdf"}
+:::
+
 [!music id=1481992568]
 
 ## From elsewhere

@@ -1,6 +1,7 @@
 // The rest of what the owner can do, for agents: what holds the posts, and how
 // the whole of it is set up. Who gets in, and how, is not among it.
 
+import { nameAt, titleFrom } from '../shared/attachments.ts';
 import { CARD_SERVICE, CARD_THEMES, readCard } from '../shared/card.ts';
 import { BLOCK_CHECKS, FIELD_TYPES, whyNot } from '../shared/blocks/define.ts';
 import { largest, pixelsOf, shapeOf } from '../shared/crop.ts';
@@ -13,7 +14,7 @@ import type { Agent } from './auth.ts';
 import type { Backups, Plan } from './backup.ts';
 import type { Config } from './config.ts';
 import { faceOf, fetchOut, leadsOut } from './face.ts';
-import type { Files, Refusal } from './files.ts';
+import { asNamed, type Files, type Refusal } from './files.ts';
 import { Mistake } from './mistake.ts';
 import { searchModels } from './outside.ts';
 import type { Notices } from './notices.ts';
@@ -355,23 +356,26 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     } satisfies Tool] : []),
     {
       name: 'add_file',
-      description: 'Keeps a picture, sound or film here and gives its address and the Markdown that puts it in a text.',
+      description: 'Keeps a picture, sound, film or paper (PDF, Office, EPUB, zip and the like) here and gives its address and the Markdown that puts it in a text.',
       needs: 'write',
       outside: true,
-      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.') },
+      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.'), name: string('What a paper is called, such as report.pdf. Taken from the url when left out.') },
       run: async (input) => {
         if ((input.url === undefined) === (input.data === undefined)) throw new Mistake('Give either url or data.');
         let file: Response;
+        let name = String(input.name ?? '');
         if (input.url !== undefined) {
-          const found = await fetchOut(String(input.url), AbortSignal.timeout(FILE_TIMEOUT), { Accept: 'image/*,audio/*,video/*' }).catch(() => null);
+          const found = await fetchOut(String(input.url), AbortSignal.timeout(FILE_TIMEOUT), { Accept: 'image/*,audio/*,video/*,*/*;q=0.5' }).catch(() => null);
           if (!found?.response.ok) throw new Mistake('There is no file to be had at that address.');
-          file = found.response;
+          file = asNamed(found.response, found.at);
+          name ||= nameAt(String(input.url));
         } else file = new Response(Buffer.from(String(input.data), 'base64'), { headers: { 'Content-Type': String(input.type ?? '') } });
         const kept = await files.keep(file, FILE_LIMIT);
-        if ('error' in kept) throw new Mistake(kept.error === 'type' ? 'Only pictures, sound and film can be kept.' : kept.error === 'demo' ? 'This is a demo and takes no files. Name the address of a picture instead.' : 'The file is empty, or larger than 50 MB.');
+        if ('error' in kept) throw new Mistake(kept.error === 'type' ? 'That kind of file cannot be kept.' : kept.error === 'demo' ? 'This is a demo and takes no files. Name the address of a picture instead.' : 'The file is empty, or larger than 50 MB.');
         const src = new URL(kept.url, config.origin).href;
         const kind = kept.type.split('/')[0]!;
-        return { address: src, markdown: texts.blockMarkdown(kind === 'image' ? { type: 'figure', attrs: { src, alt: String(input.shows ?? '') } } : { type: kind, attrs: { src } }) };
+        return { address: src, markdown: texts.blockMarkdown(kind === 'image' ? { type: 'figure', attrs: { src, alt: String(input.shows ?? '') } } : kind === 'audio' || kind === 'video' ? { type: kind, attrs: { src } }
+          : { type: 'file', attrs: { src, name, size: kept.size }, ...(titleFrom(name) ? { content: [{ type: 'text', text: titleFrom(name) }] } : {}) }) };
       },
     },
     ...(files.cuts ? [{
