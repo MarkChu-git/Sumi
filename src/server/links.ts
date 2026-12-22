@@ -3,9 +3,11 @@
 // the language they are reading. One that is not out has none, and only the
 // words of the link are left.
 
-import { postsAt, readPostLink } from '../shared/text/posts.ts';
+import { bodyId, langsOf, postOfBody, type Post } from '../shared/model.ts';
+import { linkedIn, postsAt, readPostLink } from '../shared/text/posts.ts';
 import type { Published } from './release.ts';
 import type { Store } from './store.ts';
+import type { Texts } from './text.ts';
 
 const literally = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
@@ -16,7 +18,7 @@ export class Links {
   private quoted: RegExp;
   private bare: RegExp;
 
-  constructor(private store: Store, private origin: string) {
+  constructor(private store: Store, private texts: Texts, private origin: string) {
     this.at = postsAt(origin);
     const at = literally(this.at);
     this.anchor = new RegExp(`<a\\b([^>]*?\\shref=")(${at}[^"]*)("[^>]*)>([\\s\\S]*?)</a>`, 'gu');
@@ -63,5 +65,20 @@ export class Links {
   /** The posts that are out and lead to this one. */
   to(id: string): { post: string; space: string; slug: string }[] {
     return this.store.db.query<{ post: string; space: string; slug: string }, [string, string]>('SELECT post, space, slug FROM published WHERE post <> ? AND instr(content, ?) > 0').all(id, this.at + id);
+  }
+
+  /** Everything written here that leads to this one, out or not, the last changed first. */
+  from(id: string): Post[] {
+    // The address lies in a text as it is. That finds words that were deleted too, so those few are read.
+    const near = this.store.db.query<{ body: string }, [string]>(`
+      SELECT DISTINCT body FROM (SELECT body, state AS data FROM bodies UNION ALL SELECT body, data FROM body_updates)
+      WHERE instr(data, CAST(? AS BLOB)) > 0`).all(this.at + id);
+    const found = new Map<string, Post>();
+    for (const { body } of near) {
+      const post = this.store.get('post', postOfBody(body));
+      if (!post || post.id === id || found.has(post.id) || !langsOf(post).some((lang) => bodyId(post, lang) === body)) continue;
+      if (linkedIn(this.texts.read(this.store.doc(body)), this.origin).has(id)) found.set(post.id, post);
+    }
+    return [...found.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 }

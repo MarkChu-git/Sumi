@@ -96,7 +96,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   const songs = new Songs(db, config, sites);
   const shelf = new Shelf(store, texts, config, songs);
   const files = new Files(db, ground, config.bucket, config.origin);
-  const links = new Links(store, config.origin);
+  const links = new Links(store, texts, config.origin);
   /** For readers: with the addresses they can use. `lang`: of a part of a post. */
   const outside = <Of>(content: Of, lang?: string): Of => files.outside(links.outside(content, lang));
   const outlets = new Outlets(store, sites, shelf, outside, cards);
@@ -194,7 +194,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
     heard.set(line, said);
   };
   store.onTrash(() => { for (const line of [...lines]) { const end = line.ready ? endOf(line) : null; if (end) tellTrash(line, end.me); } });
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, notices, wants, {
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, notices, wants, links, {
     wear: (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; },
     likes: () => prefs.of(OWNER),
     prefer: (set) => prefer(OWNER, set),
@@ -325,14 +325,14 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   };
 
   return {
-    config, pages, store, texts, sites, cards, songs, shelf, files, outside, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups,
+    config, pages, store, texts, links, sites, cards, songs, shelf, files, outside, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, releases, schedule, outlets, auth, agents, files, exports, events, speech, notices, oauth, backups, lines, leave, hear, whoIs } = house;
+  const { store, texts, links, releases, schedule, outlets, auth, agents, files, exports, events, speech, notices, oauth, backups, lines, leave, hear, whoIs } = house;
   const { fetch: open, routes } = doors(house);
 
   async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
@@ -343,7 +343,7 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, releases, auth, agents, files, exports, speech, notices, outlets, oauth, backups, lines, leave, hear, fetch, routes,
+    config, store, texts, links, releases, auth, agents, files, exports, speech, notices, outlets, oauth, backups, lines, leave, hear, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); store.sweep(); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */

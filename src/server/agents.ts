@@ -25,6 +25,7 @@ import type { Exports } from './export.ts';
 import type { Guests } from './guests.ts';
 import { libraryTools, linkTo, nameOf, sees, spaceOf, type Own } from './library-tools.ts';
 import { Mistake, missing } from './mistake.ts';
+import type { Links } from './links.ts';
 import type { Notices } from './notices.ts';
 import type { Outlets } from './outlets.ts';
 import type { Photos } from './photos.ts';
@@ -165,6 +166,7 @@ export class Agents {
     private speech: Speech,
     private notices: Notices,
     private wants: Wants,
+    private links: Links,
     private own: Own,
   ) {
     this.seen = new Seen(store.db);
@@ -558,7 +560,7 @@ export class Agents {
       },
       {
         name: 'read_post',
-        description: 'One post or note: its fields, its text in Markdown, and what still stands in the way of publishing it.',
+        description: 'One post or note: its fields, its text in Markdown, what leads to it, and what still stands in the way of publishing it.',
         needs: 'read',
         properties: { post: POST, lang: LANG },
         required: ['post'],
@@ -581,6 +583,7 @@ export class Agents {
             version: this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node)),
             markdown: this.texts.toMarkdown(node),
             issues: this.issues(post),
+            linked_from: this.links.from(post.id).filter(({ space }) => sees(agent, space)).map((other) => ({ id: other.id, title: other.title })),
             ...(post.live ? { release: this.lastRelease(post) } : {}),
           };
         },

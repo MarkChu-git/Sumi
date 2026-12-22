@@ -869,6 +869,7 @@ export const zh = {
   'Switch': '开关',
   'List@type': '列表',
   'Fields': '字段',
+  'Linked from': '链接到这里',
   'Add field': '添加字段',
   'New field': '新字段',
   'Name for the site': '标识',

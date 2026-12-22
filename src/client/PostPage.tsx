@@ -220,7 +220,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const info = reading.texts[lang];
-  const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
+  const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
   return (
     <>
       <Head sideOpen={sideOpen}>
