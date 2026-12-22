@@ -2,9 +2,10 @@
 // may do, and what of the library reaches them. Levels, abilities and spaces
 // are the ones agents have, so that both are given the same way.
 
-import { ID, isPerson, MAIN, OWNER, newPerson, postOfBody, type Post, type Remark, type Writable } from '../shared/model.ts';
+import { ID, isPerson, MAIN, OWNER, SETTINGS, newPerson, postOfBody, type Post, type Remark, type Writable } from '../shared/model.ts';
 import type { AgentState, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
-import { newFaces } from '../shared/face.ts';
+import { drawnAt, newLook } from '../shared/face/address.ts';
+import { isFace } from '../shared/face/number.ts';
 import { ABILITIES } from '../shared/may.ts';
 import { cleanEmail, isLeave, may, type Ability, type Auth, type Leave, type Permission } from './auth.ts';
 import { sees } from './library-tools.ts';
@@ -36,8 +37,26 @@ const COLUMNS = `id, name, email, may, without, spaces, let_in, created_at,
 /** How an agent is told who said something. An agent and a guest go by what the log has for them. */
 export type Voice = { by: string } | { by: 'person'; name: string; /** What they may do here themselves, which is as far as their word goes. */ may: Ability[] };
 
+/** What each looks like, those who left too: they may still be who a post is by. */
+export const looksIn = (db: Store['db']): Record<string, string> =>
+  Object.fromEntries(db.query<{ id: string; avatar: string }, []>('SELECT id, avatar FROM people WHERE avatar IS NOT NULL').all().map(({ id, avatar }) => [id, avatar]));
+
 export class People {
-  constructor(private store: Store, private auth: Auth) {}
+  constructor(private store: Store, private auth: Auth) { this.settle(); }
+
+  /** Once, for whoever was here before a face was one address: what was shown for them, and which of the authors they are. */
+  private settle(): void {
+    const { db } = this.store;
+    const rows = db.query<{ id: string; name: string; face?: number | null }, []>('SELECT * FROM people WHERE avatar IS NULL ORDER BY created_at').all();
+    if (!rows.length) return;
+    let { authors } = this.store.settings;
+    for (const { id, name, face } of rows) {
+      const same = name ? authors.find((author) => author.name === name && !author.person) : undefined;
+      this.auth.setLook(id, same?.avatar || (isFace(face) ? drawnAt(face) : newLook(this.auth.looks())));
+      if (same) authors = authors.map((author) => (author === same ? { ...same, person: id } : author));
+    }
+    if (authors !== this.store.settings.authors) this.store.set('settings', SETTINGS, { authors }, OWNER);
+  }
 
   private row(id: string): Row | null {
     return this.store.db.query<Row, [number, string]>(`SELECT ${COLUMNS} FROM people WHERE id = ? AND left_at IS NULL`).get(Date.now(), id);
@@ -62,10 +81,7 @@ export class People {
     return Object.fromEntries(this.store.db.query<{ id: string; name: string }, []>("SELECT id, name FROM people WHERE name <> ''").all().map(({ id, name }) => [id, name]));
   }
 
-  /** What each looks like. */
-  faces(): Record<string, number> {
-    return Object.fromEntries(this.store.db.query<{ id: string; face: number }, []>('SELECT id, face FROM people').all().map(({ id, face }) => [id, face]));
-  }
+  looks = (): Record<string, string> => looksIn(this.store.db);
 
   voice(by: string): Voice {
     if (by === OWNER || !isPerson(by)) return { by };
@@ -91,8 +107,8 @@ export class People {
     if (this.store.db.query('SELECT 1 FROM people WHERE email = ?').get(address)) return { wrong: 'taken' };
     if (!this.fits({ may: level, without, spaces })) return { wrong: 'leave' };
     const id = newPerson();
-    this.store.db.query('INSERT INTO people (id, name, email, created_at, may, without, spaces, let_in, face) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, '', address, new Date().toISOString(), level, without.length ? JSON.stringify(without) : null, spaces && JSON.stringify(spaces), this.store.last(), newFaces(1, this.auth.faces())[0]!);
+    this.store.db.query('INSERT INTO people (id, name, email, created_at, may, without, spaces, let_in, avatar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, '', address, new Date().toISOString(), level, without.length ? JSON.stringify(without) : null, spaces && JSON.stringify(spaces), this.store.last(), newLook(this.auth.looks()));
     return { id };
   }
 

@@ -1,10 +1,11 @@
 import { startAuthentication } from '@simplewebauthn/browser';
 import * as React from 'react';
 
-import { newFaces } from '../shared/face.ts';
+import { newLook } from '../shared/face/address.ts';
 import { chooseTongue, t, tongue, TONGUES } from '../shared/words.ts';
 import { api, Refused, type Me } from './api.ts';
 import { FacePicker } from './face/FacePicker.tsx';
+import { Maker } from './Maker.tsx';
 import { Logo } from './Marks.tsx';
 import { addPasskey, hasPasskeys } from './passkey.ts';
 import { go, to } from './route.ts';
@@ -19,6 +20,9 @@ type Step = 'link' | 'in' | 'site' | 'you' | 'way' | 'making';
 const INK: Record<Step, number> = { link: 0.3, in: 0.95, site: 0.16, you: 0.5, way: 0.86, making: 0.95 };
 const LEAST_PASSWORD = 8;
 const LANDED_IN_DOCS = window.location.pathname.startsWith('/docs');
+/** For a title in its own letters. After that the machine's own will do. */
+const TITLE_WAIT_MS = 600;
+const TITLE_FACE = '500 34px "Source Serif 4 Variable", "Noto Serif SC Variable"';
 const LEAVES_MS = 1500;
 /** A copy is made in no time. This is for the ink to spread, and to read what is going on. */
 const MAKING_MS = 2200;
@@ -40,7 +44,7 @@ function firstStep(me: Me): Step {
 
 /** What was typed before the page was loaded anew in another language. A password is typed again. */
 const KEPT = 'door';
-interface Typed { went: Step | null; site: string; name: string; email: string; face: number }
+interface Typed { went: Step | null; site: string; name: string; email: string; avatar: string }
 function typedBefore(): Partial<Typed> {
   try {
     return JSON.parse(sessionStorage.getItem(KEPT) ?? '{}') as Partial<Typed>;
@@ -51,6 +55,18 @@ function typedBefore(): Partial<Typed> {
 
 function Field({ label, ...rest }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return <label>{label}<input required spellCheck={false} autoCapitalize="off" {...rest} /></label>;
+}
+
+/** Comes once its letters are there, so that they are not seen to change. */
+function Title({ children }: { children: string }) {
+  const [here, setHere] = React.useState(false);
+  React.useEffect(() => {
+    const show = () => setHere(true);
+    const timer = window.setTimeout(show, TITLE_WAIT_MS);
+    void import('./fonts/font-serif.css').then(() => document.fonts.load(TITLE_FACE, children)).then(show, show);
+    return () => window.clearTimeout(timer);
+  }, [children]);
+  return <h1 data-here={here || undefined}>{children}</h1>;
 }
 
 /**
@@ -67,9 +83,9 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   const [site, setSite] = React.useState(before.site ?? (me.demo ? me.name : ''));
   const [name, setName] = React.useState(before.name || (me.person?.name ?? ''));
   const [email, setEmail] = React.useState(me.person?.email || (before.email ?? ''));
-  const [picked, setFace] = React.useState(before.face);
-  const [first] = React.useState(() => newFaces(1)[0]!);
-  const face = picked ?? me.person?.face ?? first;
+  const [picked, setPicked] = React.useState(before.avatar);
+  const [first] = React.useState(() => newLook());
+  const avatar = picked ?? me.person?.avatar ?? first;
   const [password, setPassword] = React.useState('');
   const able = hasPasskeys();
   const [typed, setTyped] = React.useState(!able || (!me.in && me.passkeys === 0));
@@ -144,7 +160,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     if (step === 'you' && me.demo) return void attempt(async () => {
       setWent('making');
       try {
-        await Promise.all([api.makeDemo({ site, name, face }), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
+        await Promise.all([api.makeDemo({ site, name, avatar }), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
       } catch (error) {
         setWent('you');
         throw error;
@@ -152,7 +168,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       onIn();
     });
     if (step === 'you') return void attempt(async () => {
-      await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email, face });
+      await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email, avatar });
       setBusy(false);
       if (me.ways) onIn(); else turn('way');
     });
@@ -174,9 +190,10 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   const secret = (label: string, use: string) => <Field label={label} type="password" name="password" autoComplete={use} value={password} onChange={(event) => { setWrong(null); setPassword(event.target.value); }} />;
   const address = <Field label={t('Email')} readOnly={me.in && !me.owner} type="email" name="email" inputMode="email" autoComplete="username" value={email} onChange={(event) => { setWrong(null); setEmail(event.target.value); }} />;
   const other = (words: string) => able && (step === 'way' || me.passkeys > 0) && (step === 'way' || me.passwords || !typed)
-    && <Button kind="plain" disabled={busy} onClick={() => { setWrong(null); setTyped(!typed); }}>{typed ? t('Use a passkey') : words}</Button>;
+    && less(typed ? t('Use a passkey') : words, () => { setWrong(null); setTyped(!typed); });
   const main = (words: string, key = false) => <Button kind="main" type="submit" icon={key ? 'key' : undefined} disabled={busy}>{words}</Button>;
-  const back = (to: Step) => <Button className="door-less" disabled={busy} onClick={() => turn(to)}>{t('Back')}</Button>;
+  const less = (words: string, does: () => void, more?: { 'aria-expanded': boolean }) => <Button className="door-less" disabled={busy} onClick={does} {...more}>{words}</Button>;
+  const back = (to: Step) => less(t('Back'), () => turn(to));
   const called = site.trim() || me.name;
 
   return (
@@ -186,7 +203,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         {TONGUES.map(([id, own]) => (
           <button key={id} type="button" lang={id} aria-pressed={id === tongue} disabled={busy} onClick={() => {
             if (id === tongue) return;
-            sessionStorage.setItem(KEPT, JSON.stringify({ went, site, name, email, face } satisfies Typed));
+            sessionStorage.setItem(KEPT, JSON.stringify({ went, site, name, email, avatar } satisfies Typed));
             chooseTongue(id);
           }}>{own}</button>
         ))}
@@ -195,51 +212,49 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       <form className="door-ask" ref={form} onSubmit={submit} noValidate key={step}>
         {step === 'site' && (
           <>
-            <header><h1>{t('What is your site called?')}</h1><p>{me.demo ? t('This is a demo, so put in anything. Only you will see it') : t('Readers see this. You can change it later')}</p></header>
+            <header><Title>{t('What is your site called?')}</Title><p>{me.demo ? t('This is a demo, so put in anything. Only you will see it') : t('Readers see this. You can change it later')}</p></header>
             <Field label={t('Site name')} maxLength={80} autoComplete="off" autoCapitalize="on" value={site} onChange={(event) => setSite(event.target.value)} />
             <div>{main(t('Continue'))}</div>
           </>
         )}
         {step === 'you' && (
           <>
-            {me.demo ? <header><h1>{t('Who writes {name}?', { name: called })}</h1><p>{t('Your name goes on posts. A demo needs no email and no password')}</p></header> : me.owner
-              ? <header><h1>{t('Who writes {name}?', { name: called })}</h1><p>{t('Your name goes on posts, the email is to sign in with')}</p></header>
-              : <header><h1>{me.people?.owner ? t('{name} invites you to write {site}', { name: me.people.owner, site: called }) : t('You are invited to write {site}', { site: called })}</h1><p>{t('What should the others call you?')}</p></header>}
+            {me.demo ? <header><Title>{t('Who writes {name}?', { name: called })}</Title><p>{t('Your name goes on posts. A demo needs no email and no password')}</p></header> : me.owner
+              ? <header><Title>{t('Who writes {name}?', { name: called })}</Title><p>{t('Your name goes on posts, the email is to sign in with')}</p></header>
+              : <header><Title>{me.people?.owner ? t('{name} invites you to write {site}', { name: me.people.owner, site: called }) : t('You are invited to write {site}', { site: called })}</Title><p>{t('What should the others call you?')}</p></header>}
             <div className="door-you">
-              <FacePicker face={face} onChange={setFace} />
+              <FacePicker look={avatar} files={me.in} onChange={setPicked} />
               <Field label={t('Your name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={(event) => setName(event.target.value)} />
             </div>
             {!me.demo && address}
-            <div>{main(t('Continue'))}</div>
-            {(me.owner || me.demo) && !me.named && back('site')}
+            <div>{main(t('Continue'))}{(me.owner || me.demo) && !me.named && back('site')}</div>
           </>
         )}
         {step === 'way' && (
           <>
-            <header><h1>{t('How will you sign in, {name}?', { name })}</h1>{!typed && <p>{t('A passkey is your fingerprint or face, nothing to remember')}</p>}</header>
+            <header><Title>{t('How will you sign in, {name}?', { name })}</Title>{!typed && <p>{t('A passkey is your fingerprint or face, nothing to remember')}</p>}</header>
             {/* For the browser, so that it keeps the password under the address. */}
             {typed && <><input hidden type="email" autoComplete="username" value={email} readOnly />{secret(t('Choose a password'), 'new-password')}</>}
-            <div>{typed ? main(t('Done')) : main(t('Add a passkey'), true)}{other(t('Use a password'))}</div>
-            {back('you')}
+            <div>{typed ? main(t('Done')) : main(t('Add a passkey'), true)}{other(t('Use a password'))}{back('you')}</div>
           </>
         )}
         {step === 'making' && me.demo && (
-          <header role="status"><h1>{t('Making an Inkstone of your own')}</h1><p>{t('It is deleted once you are away for {n} hour|It is deleted once you are away for {n} hours', { n: me.demo.hours })}</p></header>
+          <header role="status"><Title>{t('Making an Inkstone of your own')}</Title><p>{t('It is deleted once you are away for {n} hour|It is deleted once you are away for {n} hours', { n: me.demo.hours })}</p></header>
         )}
         {step === 'in' && (
           <>
-            <header>{me.logo && <Logo of={me} size={40} />}<h1>{me.name}</h1></header>
+            <header>{me.logo && <Logo of={me} size={40} />}<Title>{me.name}</Title></header>
             {typed && <>{address}{secret(t('Password'), 'current-password')}</>}
-            <div>{typed ? main(t('Sign in')) : main(t('Sign in with a passkey'), true)}{me.passwords && other(t('Use email and password'))}</div>
-            <Button className="door-less" aria-expanded={lost} onClick={() => setLost(!lost)}>{t('Cannot get in?')}</Button>
-            {lost && <p><Rich of="Ask whoever invited you for a link, or run {command} on the server" with={{ command: COMMAND }} /></p>}
+            <div>{typed ? main(t('Sign in')) : main(t('Sign in with a passkey'), true)}{me.passwords && other(t('Use email and password'))}{less(t('Trouble signing in?'), () => setLost(!lost), { 'aria-expanded': lost })}</div>
+            {lost && <p className="door-lost"><Rich of="Ask whoever invited you for a link, or run {command} on the server" with={{ command: COMMAND }} /></p>}
           </>
         )}
         {step === 'link' && (
-          <header>{me.logo && <Logo of={me} size={40} />}<h1>{me.name}</h1><p>{busy ? t('Signing in') : t('Open the sign-in link from the server')}</p></header>
+          <header>{me.logo && <Logo of={me} size={40} />}<Title>{me.name}</Title><p>{busy ? t('Signing in') : t('Open the sign-in link from the server')}</p></header>
         )}
         {wrong && <p role="alert">{wrong}</p>}
       </form>
+      <Maker />
     </main>
   );
 }

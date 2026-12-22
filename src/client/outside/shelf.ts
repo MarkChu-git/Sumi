@@ -2,7 +2,7 @@
 // all look alike, whoever they came from.
 
 import type { BlockFields } from '../../shared/blocks/define.ts';
-import type { Author, PictureBy } from '../../shared/model.ts';
+import type { Author, PictureBy, Stage } from '../../shared/model.ts';
 
 export interface Incoming {
   /** The one it had, when that can go on being its id here. */
@@ -26,6 +26,9 @@ export interface Incoming {
   /** Where readers found it, for links to it in other texts. */
   address?: string;
   archived?: boolean;
+  /** How far along a draft was, and whether it was put off. */
+  stage?: Stage;
+  deferred?: string;
   cover: { src: string; alt: string; caption: string; by: PictureBy | null };
   publishedAt: string | null;
   /** Readers have it already. */

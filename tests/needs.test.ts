@@ -1,0 +1,74 @@
+// What waits, and how far along a draft is.
+
+import { describe, expect, test } from 'bun:test';
+
+import { byNeed, countOf, gather, type Among } from '../src/client/needs.ts';
+import { dayOf, hasNews, isBack, isDeferred, NEW, NEW_POST, outward, readFields, type Post, type Remark } from '../src/shared/model.ts';
+
+const post = (id: string, set: Partial<Post> = {}) => ({ ...NEW.post, id, createdAt: '2026-05-01T00:00:00Z', updatedAt: '2026-05-01T00:00:00Z', ...set }) as Post;
+const remark = (id: string, of: string, by: string, minute: number, set: Partial<Remark> = {}) =>
+  ({ ...NEW.remark, id, post: of, body: of, by, text: id, createdAt: `2026-05-01T00:${String(minute).padStart(2, '0')}:00Z`, ...set }) as Remark;
+const among = (posts: Post[], remarks: Remark[] = [], more: Partial<Among> = {}) =>
+  gather({ posts, remarks, notes: new Set(['notes']), today: '2026-05-10', isMe: (by) => by === 'owner', nameOf: (by) => by, ...more });
+
+describe('putting a draft off', () => {
+  const today = '2026-05-10';
+  test('it is out of the way until its day, and back on it', () => {
+    expect(isDeferred(post('a', { deferred: '2026-05-11' }), today)).toBe(true);
+    expect(isDeferred(post('a', { deferred: '2026-05-10' }), today)).toBe(false);
+    expect(isBack(post('a', { deferred: '2026-05-10' }), today)).toBe(true);
+    expect(isBack(post('a'), today)).toBe(false);
+  });
+  test('some day never comes by itself', () => {
+    expect(isDeferred(post('a', { deferred: 'someday' }), '9999-12-31')).toBe(true);
+    expect(isBack(post('a', { deferred: 'someday' }), '9999-12-31')).toBe(false);
+  });
+  test('what is out, or put away, is neither', () => {
+    const away = post('a', { deferred: '2026-05-01', archivedAt: '2026-05-02T00:00:00Z' });
+    expect([isDeferred(away, today), isBack(away, today)]).toEqual([false, false]);
+  });
+  test('a day is the one on the wall', () => expect(dayOf(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05'));
+  test('only a day or someday will do', () => {
+    for (const deferred of ['', 'someday', '2026-05-10']) expect(readFields('post', { deferred })).toEqual({ fields: { deferred } });
+    for (const deferred of ['soon', '2026-13-40', '2026-05-10T00:00', null]) expect(readFields('post', { deferred })).toEqual({ bad: 'deferred' });
+    expect(readFields('post', { stage: 'done' })).toEqual({ bad: 'stage' });
+  });
+  test('readers never hear of it', () => {
+    expect(Object.keys(outward(post('a')))).not.toContain('stage');
+    const live = { release: 'r', at: '', url: null, fields: outward(post('a')), bodies: {} };
+    expect(hasNews(post('a', { live, stage: 'ready', deferred: 'someday' }), {})).toBe(false);
+    expect(NEW_POST).toMatchObject({ stage: 'writing', deferred: '' });
+  });
+});
+
+describe('what waits', () => {
+  test('several things on one post, the most pressing first', () => {
+    const unread = { by: ['Quill', 'Nib'], at: '2026-05-01T00:09:00Z', bodies: ['a'], fields: ['title'] };
+    const needs = among(
+      [post('a', { asked: { by: 'Quill', at: '2026-05-01T00:08:00Z', note: '' }, unread, deferred: '2026-05-09' })],
+      [remark('late', 'a', 'Nib', 5), remark('early', 'a', 'Quill', 2), remark('done', 'a', 'Quill', 1, { closed: 'done' })],
+    ).get('a')!;
+    expect(needs.map(({ kind }) => kind)).toEqual(['publish', 'answer', 'changes', 'back']);
+    expect(needs[1]).toMatchObject({ by: [{ name: 'Quill' }, { name: 'Nib' }], threads: [{ remark: 'early' }, { remark: 'late' }] });
+    expect(needs[2]!.by.map(({ name }) => name)).toEqual(['Quill', 'Nib']);
+    // Two threads are two rows.
+    expect(countOf(needs)).toBe(5);
+  });
+  test('a thread waits only while the last word is somebody else\'s', () => {
+    const thread = [remark('one', 'a', 'Quill', 1), remark('mine', 'a', 'owner', 2, { parent: 'one' })];
+    expect(among([post('a')], thread).size).toBe(0);
+    expect(among([post('a')], [...thread, remark('again', 'a', 'Quill', 3, { parent: 'one' })]).get('a')![0]).toMatchObject({ kind: 'answer', threads: [{ remark: 'one', text: 'again' }] });
+  });
+  test('two guests by one name are not taken for one agent', () => {
+    const needs = among([post('a')], [remark('one', 'a', 'guest', 1, { guest: { id: 'g1', name: 'Quill' } }), remark('two', 'a', 'Quill', 2)]).get('a')!;
+    expect(needs[0]!.by).toEqual([{ by: 'guest', name: 'Quill', guest: true }, { by: 'Quill', name: 'Quill', guest: false }]);
+  });
+  test('nothing waits on what was put away, and no note comes back', () => {
+    expect(among([post('a', { archivedAt: '2026-05-02T00:00:00Z', asked: { by: 'Quill', at: '', note: '' } }), post('b', { space: 'notes', deferred: '2026-05-01' })]).size).toBe(0);
+  });
+  test('a list of them goes by what presses, then by what came last', () => {
+    const unread = (at: string) => ({ by: ['Quill'], at, bodies: [], fields: ['title'] });
+    const posts = [post('back', { deferred: '2026-05-01' }), post('old', { unread: unread('2026-05-01') }), post('new', { unread: unread('2026-05-02') }), post('asked', { asked: { by: 'Quill', at: '2026-04-01', note: '' } })];
+    expect(posts.toSorted(byNeed(among(posts))).map(({ id }) => id)).toEqual(['asked', 'new', 'old', 'back']);
+  });
+});

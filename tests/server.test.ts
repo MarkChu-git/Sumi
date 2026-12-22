@@ -271,6 +271,21 @@ test('readers learn who a post is by, and the first author stands in for nobody'
   app.store.set('settings', app.store.list('settings')[0]!.id, { authors: [] });
 });
 
+test('the built-in pages wear what the owner chose', async () => {
+  const settings = app.store.list('settings')[0]!.id;
+  app.store.set('settings', settings, { font: 'kai', accent: '#3366cc' });
+  const answer = await fetch(`${origin}/read/yantai`);
+  const page = await answer.text();
+  expect(page).toContain('data-font="kai" data-own style="--own:#3366cc"');
+  expect(page).toContain('href="/faces/face-kai.css"');
+  expect(answer.headers.get('content-security-policy')).toContain(`font-src ${origin}/assets/`);
+  app.store.set('settings', settings, { font: 'mono', accent: '' });
+  const plain = await (await fetch(`${origin}/read/yantai`)).text();
+  expect(plain).not.toContain('data-own style');
+  expect(plain).not.toContain('face-mono');
+  app.store.set('settings', settings, { font: 'sans' });
+});
+
 test('a draft is seen with its key and in no other way', async () => {
   const id = 'post-one-1';
   const title = app.store.get('post', id)!.title;
@@ -613,7 +628,7 @@ test('an account is a name, an address and a way in that needs no mail', async (
   expect(await (await post('/api/account', { name: ' ', email: 'lin@example.com' })).json()).toEqual({ error: 'name' });
   for (const email of ['', 'lin', 'lin@localhost', 'a b@example.com', 'lin@@example.com']) expect(await (await post('/api/account', { name: '林一', email })).json()).toEqual({ error: 'email' });
   const authors = app.store.settings.authors.length;
-  expect(await (await post('/api/account', { site: '海边', name: '林一', email: ' Lin@Example.com ' })).json()).toEqual({ person: { id: 'owner', name: '林一', email: 'lin@example.com', password: false, face: expect.any(Number) } });
+  expect(await (await post('/api/account', { site: '海边', name: '林一', email: ' Lin@Example.com ' })).json()).toEqual({ person: { id: 'owner', name: '林一', email: 'lin@example.com', password: false, avatar: expect.stringMatching(/^\/face\//u) } });
   expect(app.store.settings.name).toBe('海边');
   expect(app.store.settings.authors.length).toBe(Math.max(1, authors));
   // Later changes leave the site and its authors alone.
@@ -734,6 +749,18 @@ test('an agent can do whatever the owner does here, except to let others in', as
   expect((await tool('export_post', { post: note.id })).data.markdown).toContain('每天三点备份。');
   expect(app.store.get('post', inner.id)).toMatchObject({ space: opened.space, under: '' });
 
+  // How far along it is, and out of the way for a while.
+  const inShelf = async (status: string, more = {}) => ((await tool('list_posts', { status, ...more })).data.posts as { id: string }[]).some(({ id }) => id === note.id);
+  expect((await tool('set_post', { post: inner.id, stage: 'ready' })).error).toContain('Only a draft');
+  expect((await tool('set_post', { post: note.id, stage: 'done' })).error).toContain('stage');
+  expect((await tool('set_post', { post: note.id, stage: 'revising', deferred: '2999-01-01' })).data).toMatchObject({ status: 'deferred', stage: 'revising', deferred: '2999-01-01' });
+  expect([await inShelf('deferred'), await inShelf('draft'), await inShelf('draft', { stage: 'revising' })]).toEqual([true, false, false]);
+  expect((await tool('export_post', { post: note.id })).data.markdown).toContain('stage: "revising"\ndeferred: "2999-01-01"');
+  const { data: back } = await tool('set_post', { post: note.id, deferred: '' });
+  expect(back).toMatchObject({ status: 'draft', stage: 'revising' });
+  expect(back).not.toHaveProperty('deferred');
+  expect([await inShelf('draft', { stage: 'revising' }), await inShelf('draft', { stage: 'ready' })]).toEqual([true, false]);
+
   // Gone for good only from the archive.
   expect((await tool('delete', { post: inner.id })).error).toContain('Archive it first');
   await tool('set_post', { post: inner.id, archived: true });
@@ -750,6 +777,11 @@ test('an agent can do whatever the owner does here, except to let others in', as
   expect((await tool('set_settings', { accent: '#b4532a', authors: [{ name: '阿砚' }] })).data).toMatchObject({ accent: '#b4532a', authors: [{ name: '阿砚' }], languages: before.languages });
   expect((await tool('set_post', { post: note.id, authors: ['阿砚'] })).data.authors).toEqual(['阿砚']);
   expect((await tool('set_post', { post: note.id, authors: ['谁'] })).error).toContain('no author');
+  // An agent changes the owner's face everywhere, and an author's own.
+  const [first] = (await tool('set_settings', { authors: [{ name: '阿砚', person: 'owner' }] })).data.authors;
+  expect((await tool('set_settings', { authors: [{ ...first, avatar: '/face/42.svg', bio: '写字的' }] })).data.authors).toMatchObject([{ id: first.id, person: 'owner', avatar: '/face/42.svg', bio: '写字的' }]);
+  expect(app.auth.person('owner')?.avatar ?? '/face/42.svg').toBe('/face/42.svg');
+  expect((await tool('set_settings', { authors: [{ ...first, avatar: 'nowhere' }] })).error).toContain('avatar');
   await tool('set_settings', { accent: before.accent, authors: before.authors });
 
   // What readers have can be taken back from them, and an old text read and restored.
@@ -760,8 +792,10 @@ test('an agent can do whatever the owner does here, except to let others in', as
   const out = (await tool('publish_post', { post: note.id })).data;
   expect(out.release).toBeTruthy();
   expect((await tool('set_post', { post: note.id, archived: true })).error).toContain('Unpublish it first');
+  expect((await tool('set_post', { post: note.id, stage: 'ready' })).error).toContain('Readers have it');
   expect((await tool('unpublish_post', { post: note.id })).data.unpublished).toBe(true);
-  expect(app.store.get('post', note.id)).toMatchObject({ status: 'draft', live: null });
+  // Going out ended its stage.
+  expect(app.store.get('post', note.id)).toMatchObject({ status: 'draft', live: null, stage: 'writing', deferred: '' });
   await tool('edit_post', { post: note.id, markdown: '改成四点。' });
   const { versions } = (await tool('list_versions', { post: note.id })).data;
   expect((await tool('read_version', { version: versions.at(-1).version })).data.markdown).toBeString();

@@ -354,3 +354,41 @@ test('a text first written after the backup is given back too, by a page that wa
   await until(() => at.text(id) === 'its first words', 'the text');
   await settled(again);
 }, 15_000);
+
+test('while a word is being composed what others write waits, and the word is not sent by halves', async () => {
+  const at = await place();
+  const [mine, other] = [browser(at), browser(at)];
+  const [here, there] = [await mine.open(), await other.open()];
+  const id = await begin(here);
+  await until(() => there.sync.posts.length === 1);
+  const [text, theirs] = [await here.text(id), await there.text(id)];
+  await until(() => words(theirs) === 'first', 'the text there');
+
+  const end = here.sync.compose(id);
+  line(text, 0).insert(5, ' ni');
+  line(theirs, 0).insert(0, 'Their ');
+  await settled(there);
+  await Bun.sleep(200);
+  expect(words(text)).toBe('first ni');
+  expect(at.text(id)).toBe('Their first');
+  line(text, 0).delete(6, 2);
+  line(text, 0).insert(6, '你');
+  end();
+  expect(words(text)).toBe('Their first 你');
+  await settled(here);
+  await until(() => words(theirs) === 'Their first 你', 'the word there');
+
+  // The line goes while one is composed: the comparison afterwards brings what was missed.
+  const again = here.sync.compose(id);
+  line(text, 0).insert(line(text, 0).length, '好');
+  line(theirs, 0).insert(0, 'Well: ');
+  await settled(there);
+  await Bun.sleep(50);
+  mine.goOffline();
+  await Bun.sleep(20);
+  mine.goOnline();
+  await Bun.sleep(100);
+  expect(words(text)).toBe('Their first 你好');
+  again();
+  await until(() => words(text) === 'Well: Their first 你好' && at.text(id) === words(text), 'both');
+});

@@ -5,8 +5,8 @@ import * as React from 'react';
 import type { Issue } from '../shared/checks.ts';
 import { authorsOf, bodyId, inLang, langField, langsOf, type Post } from '../shared/model.ts';
 import type { Caret } from '../shared/protocol.ts';
-import { listed, t } from '../shared/words.ts';
-import { postMenu, takePublishing, takeTitling } from './actions.ts';
+import { t } from '../shared/words.ts';
+import { openAt, postMenu, takePublishing, takeThread, takeTitling } from './actions.ts';
 import { api } from './api.ts';
 import { Cover, CoverPicker } from './Cover.tsx';
 import { placesOf } from './editor/remarks.ts';
@@ -16,10 +16,12 @@ import {
   isMe, languageName, nameOf, ownName, titleOf, useAllows, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useKnows, useOthers, useText, useTrouble, useWorld, type Reading,
 } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
+import { countOf } from './needs.ts';
+import { Faces, named, needItems, touched, useNeeds } from './Waiting.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
-import { Area, Face, Head, lengthOf, FIELD_NAMES } from './parts.tsx';
+import { Area, Face, Head, lengthOf } from './parts.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
@@ -27,6 +29,7 @@ import { go, Link, to } from './route.ts';
 import { Share } from './Share.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
+import { BackBar, StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
@@ -182,6 +185,11 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     const { top } = editor.view.coordsAtPos(at.from);
     if (top < frame.top + 48 || top > frame.top + frame.height * (narrow ? 0.45 : 0.85)) scroller.scrollBy({ top: top - frame.top - frame.height * (narrow ? 0.2 : 0.3), behavior: 'smooth' });
   };
+  // Somebody came here for one of them. It is there once the text is.
+  const [wanted, setWanted] = React.useState<string | null>(null);
+  React.useEffect(() => { const remark = takeThread(post.id); if (remark) setWanted(remark); }, [post.id, body]);
+  const come = useLatest((remark: string) => { setWanted(null); if (!narrow) setSide('margin'); goTo(remark); });
+  React.useEffect(() => { if (wanted && editor && threads.some(({ first }) => first.id === wanted)) come(wanted); }, [wanted, editor, threads, come]);
   const margin = { post, body, editor, threads, active, onActive: goTo, draft, onDraft: setDraft };
   const docked = narrow && (draft !== null || active !== null);
   const undock = () => { setActive(null); setDraft(null); };
@@ -233,6 +241,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             />
             <p className="meta">
               {!note && <Byline post={post} fixed={!writes} />}
+              {!note && !post.live && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} />}
               <span>{lengthOf(info?.words ?? 0, lang)}</span>
               <Saved post={post} onHistory={() => setHistory(true)} />
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
@@ -270,7 +279,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       </div>
       {history && <History post={post} lang={lang} onClose={() => setHistory(false)} />}
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
-      {writes && <Agents post={post} lang={lang} looking={before !== null} onLook={setBefore} onPublish={() => setPublishing(true)} />}
+      {writes && <Agents post={post} lang={lang} looking={before !== null} onLook={setBefore} onPublish={() => setPublishing(true)} onThread={(remark, at) => (at === body ? goTo(remark) : openAt(post, at, remark))} />}
       {docked && <Dock {...margin} onClose={undock} />}
       {narrow && sheet && (
         <div className="under" onPointerDown={(event) => { if (event.target === event.currentTarget) setSheet(false); }}>
@@ -420,11 +429,14 @@ function Translate({ post, lang, editor }: { post: Post; lang: string; editor: E
   );
 }
 
-/** Waits at the foot of the page until the owner has looked at what an agent did. */
-function Agents({ post, lang, looking, onLook, onPublish }: { post: Post; lang: string; looking: boolean; onLook: (before: object | null) => void; onPublish: () => void }) {
+/** Waits at the foot of the page until the owner has looked at what an agent did. One thing at a time, in the order it is done in: look, then publish. */
+function Agents({ post, lang, looking, onLook, onPublish, onThread }: { post: Post; lang: string; looking: boolean; onLook: (before: object | null) => void; onPublish: () => void; onThread: (remark: string, body: string) => void }) {
   const { unread, asked } = post;
   const [busy, setBusy] = React.useState(false);
-  if (!unread && !asked) return null;
+  const needs = useNeeds().get(post.id) ?? [];
+  const now = needs.find(({ kind }) => kind === (unread ? 'changes' : 'publish'));
+  if (!now) return needs.some(({ kind }) => kind === 'back') ? <BackBar post={post} /> : null;
+  const rest = needs.filter((need) => need !== now && need.kind !== 'back');
   const run = (work: Promise<unknown>, done?: string) => {
     setBusy(true);
     work.then(() => { if (done) say(done); }, () => say(t('That did not work, try again'), { bad: true })).finally(() => setBusy(false));
@@ -432,13 +444,12 @@ function Agents({ post, lang, looking, onLook, onPublish }: { post: Post; lang: 
   const body = bodyId(post, lang);
   const here = unread?.bodies.includes(body);
   const elsewhere = unread?.bodies.find((other) => other !== body);
-  const parts = [...(unread?.bodies.length ? [t('Text')] : []), ...new Set((unread?.fields ?? []).map((field) => FIELD_NAMES[field.split(':')[0]!] ?? field))];
   return (
     <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
-      <AgentMark name={unread?.by[0] ?? asked!.by} />
+      <Faces of={now.by} size={24} />
       {unread ? (
         <>
-          <p>{t('{by} changed {what}', { by: listed(unread.by), what: `${listed(parts.slice(0, 3))}${parts.length > 3 ? '…' : ''}` })}<span>{ago(unread.at)}</span></p>
+          <p>{t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}<span>{ago(unread.at)}</span></p>
           {here && (
             <Button disabled={busy} aria-pressed={looking} onClick={() => (looking ? onLook(null) : run(api.without(post.id, body).then(({ doc }) => onLook(doc))))}>
               {looking ? t('Collapse') : t('Show changes')}
@@ -454,6 +465,11 @@ function Agents({ post, lang, looking, onLook, onPublish }: { post: Post; lang: 
           <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>
           <Button kind="plain" disabled={busy} onClick={onPublish}>{t('View')}</Button>
         </>
+      )}
+      {rest.length > 0 && (
+        <Pop label={t('For you')} placement="top-end" button={(props) => <button type="button" className="button button-quiet entry-rest" aria-label={t('{n} more', { n: countOf(rest) })} {...props}>+{countOf(rest)}</button>}>
+          {(close) => <Menu items={needItems(post, rest, { publish: onPublish, answer: onThread })} onDone={close} />}
+        </Pop>
       )}
     </div>
   );

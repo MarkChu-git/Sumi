@@ -45,7 +45,7 @@ async function store<T>(mode: IDBTransactionMode, work: (files: IDBObjectStore) 
 }
 
 /** What the browser can show, no larger than a page needs. */
-async function shrink(file: File): Promise<{ blob: Blob; w: number; h: number }> {
+async function shrink(file: File, edge = LONG_EDGE): Promise<{ blob: Blob; w: number; h: number }> {
   const bitmap = await createImageBitmap(file).catch(async () => {
     // An SVG has no pixels until it is drawn.
     const image = new Image();
@@ -54,7 +54,7 @@ async function shrink(file: File): Promise<{ blob: Blob; w: number; h: number }>
     return image;
   });
   const [width, height] = bitmap instanceof HTMLImageElement ? [bitmap.naturalWidth, bitmap.naturalHeight] : [bitmap.width, bitmap.height];
-  const scale = Math.min(1, LONG_EDGE / Math.max(width, height));
+  const scale = Math.min(1, edge / Math.max(width, height));
   const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
   if (file.type === 'image/gif' || file.type === 'image/svg+xml') return { blob: file, w: width, h: height };
   const canvas = document.createElement('canvas');
@@ -125,6 +125,11 @@ async function lookAt(file: File): Promise<{ w: number | null; h: number | null;
 
 export async function keepPicture(file: File): Promise<string> {
   return api.keepMedia((await shrink(file)).blob);
+}
+
+/** The same for what somebody looks like, which is never shown large. */
+export async function keepFace(file: File): Promise<string> {
+  return api.keepFace((await shrink(file, 800)).blob);
 }
 
 const NOT_HERE = t('A demo takes no files');

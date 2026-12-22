@@ -2,7 +2,8 @@
 // the whole of it is set up. Who gets in, and how, is not among it.
 
 import { CARD_SERVICE, CARD_THEMES, readCard } from '../shared/card.ts';
-import { below, MAIN, slugify, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
+import { authorLook } from '../shared/face/address.ts';
+import { below, MAIN, OWNER, slugify, type Author, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { Agent } from './auth.ts';
 import type { Config } from './config.ts';
@@ -11,6 +12,7 @@ import type { Files } from './files.ts';
 import { Mistake } from './mistake.ts';
 import { searchModels } from './outside.ts';
 import type { Outlets } from './outlets.ts';
+import { looksIn } from './people.ts';
 import { BLANKS, GENERATORS } from './pages.ts';
 import type { Sites } from './sites.ts';
 import type { Songs } from './songs.ts';
@@ -34,6 +36,8 @@ export interface Desk {
   posts: (agent: Agent) => Post[];
   /** Opens a note to whoever has its link, or shuts it. */
   share: (id: string, open: boolean, remarks: boolean | undefined, by: string) => Shared | null | undefined;
+  /** Gives the owner another face, everywhere. False when it cannot be one. */
+  wear: (avatar: string) => boolean;
   change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => Outcome;
 }
 
@@ -57,19 +61,22 @@ const SETTINGS: Record<string, [keyof SettingsFields, object]> = {
   languages: ['languages', list('Codes such as zh and en, the usual one first.')],
   translate: ['translate', flag('Whether a new post starts out in every language.')],
   authors: ['authors', list('Whoever posts can be by, the usual one first. Replaces the list: read it before and keep the ids.', {
-    type: 'object', properties: { id: string('Left out for somebody new.'), name: string('As readers see it.'), url: string('Their page.'), avatar: string('Address of a picture.'), bio: string('A line about them.') }, required: ['name'],
+    type: 'object', properties: { id: string('Left out for somebody new.'), name: string('As readers see it.'), url: string('Their page.'), avatar: string('What they look like, everywhere: the address of a picture (add_file gives one), or /face/<number>.svg for a drawn face, any number up to 4294967295.'), bio: string('A line about them.'), person: string('`owner` when it is the owner, whose face it has then. Kept when left out.', { enum: ['owner'] }) }, required: ['name'],
   })],
   font: ['font', string('What texts are written in here.', { enum: ['sans', 'serif', 'kai', 'mono'] })],
   music: ['music', flag('Songs in texts.')],
   credits: ['credits', flag('Naming the AI that helped.')],
   comments: ['comments', flag('Whether the site has comments by readers.')],
 };
-const readSettings = (settings: SettingsFields) => Object.fromEntries(Object.entries(SETTINGS).map(([name, [field]]) => [name, settings[field]]));
+const readSettings = ({ settings, db }: Store) => {
+  const looks = looksIn(db);
+  return { ...Object.fromEntries(Object.entries(SETTINGS).map(([name, [field]]) => [name, settings[field]])), authors: settings.authors.map(({ person, ...author }) => ({ ...author, ...(person === OWNER ? { person } : {}), avatar: authorLook({ ...author, person }, looks) })) };
+};
 
 /** Where a note that is handed out can be read. */
 export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
 
-export function libraryTools({ store, sites, outlets, files, texts, config, songs: shop, post, posts, share, change }: Desk, agent: Agent): Tool[] {
+export function libraryTools({ store, sites, outlets, files, texts, config, songs: shop, post, posts, share, wear, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
@@ -232,7 +239,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
       description: 'How all of this is set up: its name and mark, colours, languages, authors, and which extras are on.',
       needs: 'read',
       properties: {},
-      run: () => readSettings(store.settings),
+      run: () => readSettings(store),
     },
     {
       name: 'set_settings',
@@ -242,11 +249,21 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
       run: (input) => {
         const set = Object.fromEntries(Object.entries(input).map(([name, value]) => [SETTINGS[name]![0], value]));
         if (Array.isArray(set.authors)) {
-          const blank = { id: '', name: '', url: '', avatar: '', bio: '' };
-          set.authors = (set.authors as object[]).map((author) => { const whole = { ...blank, ...author }; return { ...whole, id: whole.id || crypto.randomUUID() }; });
+          const looks = looksIn(store.db);
+          set.authors = (set.authors as Partial<Author>[]).map(({ avatar, person, ...author }) => {
+            const known = store.settings.authors.find(({ id }) => id === author.id);
+            const whole: Author = { name: '', url: '', bio: '', ...author, ...(person === OWNER || known?.person ? { person: person === OWNER ? person : known!.person } : {}), id: author.id || crypto.randomUUID(), avatar: known?.avatar ?? '' };
+            // As it was read, or not said: they stay as they are.
+            if (avatar === undefined || avatar === authorLook(whole, looks)) return whole;
+            if (!whole.person || !looks[whole.person]) return { ...whole, avatar };
+            // Everybody chooses their own face, and an agent stands in for the owner alone.
+            if (whole.person !== OWNER) throw new Mistake(`${whole.name} signs in here and chooses their own face.`);
+            if (!wear(avatar)) throw new Mistake('avatar has to be the address of a picture, or /face/<number>.svg.');
+            return whole;
+          });
         }
         const said = change({ model: 'settings', record: 'settings', op: 'update', set }, agent);
-        return { ...readSettings(store.settings), ...said };
+        return { ...readSettings(store), ...said };
       },
     },
     {
