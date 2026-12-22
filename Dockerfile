@@ -10,7 +10,7 @@ FROM oven/bun:1.5.0-alpine AS demo
 WORKDIR /app
 COPY --from=build /app/dist dist
 COPY --from=build /app/demo demo
-COPY --from=build /app/docs docs
+COPY --from=build /app/src/manual src/manual
 RUN mkdir /data && chown bun:bun /data
 ENV NODE_ENV=production DATA_DIR=/data
 VOLUME /data

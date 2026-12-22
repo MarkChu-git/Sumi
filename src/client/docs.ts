@@ -1,5 +1,5 @@
-// The manual: a page of Markdown each in docs/, once per language, which GitHub
-// shows as well. Put a file there and add its name to SHELF, and it is in the
+// The manual: a page of Markdown each in src/manual, once per
+// language. Put a file there and add its name to SHELF, and it is in the
 // list, can be searched, and gives the settings page of the same name its
 // question mark.
 
@@ -11,7 +11,7 @@ import type { IconName } from './icons.tsx';
 /** What there may be, in the order it is read. Those without a file are left out. */
 export const SHELF: { name: Words; docs: [id: string, name: Words | 'Next.js' | 'Astro' | 'Hugo' | 'Hexo' | 'MCP', icon: IconName][] }[] = [
   { name: 'Writing', docs: [['start', 'Getting started', 'home'], ['write', 'Writing', 'pencil'], ['publish', 'Publishing', 'upload'], ['notes', 'Notes and spaces', 'book']] },
-  { name: 'Your site', docs: [['nextjs', 'Next.js', 'globe'], ['astro', 'Astro', 'globe'], ['hugo', 'Hugo', 'globe'], ['hexo', 'Hexo', 'globe']] },
+  { name: 'Your site', docs: [['nextjs', 'Next.js', 'globe'], ['astro', 'Astro', 'globe'], ['hugo', 'Hugo', 'globe'], ['hexo', 'Hexo', 'globe'], ['api', 'Any other site', 'code']] },
   { name: 'Settings', docs: [['account', 'Sign-in', 'key'], ['people', 'People', 'people'], ['blocks', 'Blocks', 'block'], ['sites', 'Connection', 'link'], ['agents', 'MCP', 'bot'], ['storage', 'Storage', 'disk'], ['transfer', 'Import and export', 'swap']] },
   { name: 'Server', docs: [['install', 'Installing it', 'lower'], ['server', 'Running it', 'device']] },
 ];
