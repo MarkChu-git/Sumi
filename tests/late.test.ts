@@ -17,6 +17,11 @@ test('the page names everything it loads later', async () => {
     const page = readFileSync(join(dist, 'index.html'), 'utf8');
     const code = readdirSync(join(dist, 'assets')).filter((name) => name.endsWith('.js'));
     expect(code.some((name) => name.startsWith('Blocks-'))).toBe(true);
+    // Whoever reads the manual gets that and not the editor.
+    const reader = readFileSync(join(dist, 'assets', code.find((name) => name.startsWith('reader-'))!), 'utf8');
+    const asks = [...reader.matchAll(/from\s*"\.\/([\w-]+\.js)"/gu)].map(([, name]) => name!);
+    expect(asks.some((name) => name.startsWith('Docs-'))).toBe(true);
+    expect(asks.filter((name) => /^(?:main|library|Writing|embeds|Desk)-/u.test(name))).toEqual([]);
     expect(code.filter((name) => !page.includes(`/assets/${name}`))).toEqual([]);
     expect(page).not.toContain('prefetch');
   } finally { rmSync(dist, { recursive: true, force: true }); }
