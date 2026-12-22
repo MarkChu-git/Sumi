@@ -282,6 +282,9 @@ test('a new model is taken by itself, and what was made stays', async () => {
   offered = ['gemini-3.8-flash-tts', 'gemini-3.9-flash-tts', 'gemini-3.8-flash-lite-tts'];
   later();
   lookups = 0;
+  // Reading alone asks for nothing new.
+  await ask('POST', 'speech/tries', { text: 'Before anybody looked' });
+  expect([lookups, asked.at(-1)!.body.model]).toEqual([0, 'gemini-3.8-flash-tts']);
   const { models, choice } = (await ask<SpeechSettings>('GET', 'speech')).data;
   expect(choice.models.gemini).toBe('flash');
   expect(models).toEqual({ lines: [{ id: 'flash', now: 'gemini-3.9-flash-tts' }, { id: 'flash-lite', now: 'gemini-3.8-flash-lite-tts' }], fixed: ['gemini-3.9-flash-tts', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] });
@@ -290,7 +293,7 @@ test('a new model is taken by itself, and what was made stays', async () => {
   await post(id, 'Made before the new one.\n\nAnd after it.');
   await made(id);
   expect(asked.map(({ body }) => [body.text, body.model])).toEqual([['And after it.', 'gemini-3.9-flash-tts']]);
-  // Once a day is enough.
+  // Nor does it afterwards.
   expect(lookups).toBe(1);
 
   // One that does not work leaves it to the one before, and is not asked again and again.
@@ -303,10 +306,18 @@ test('a new model is taken by itself, and what was made stays', async () => {
   expect((await ask('POST', 'speech/tries', { text: 'Only this one' })).data.trouble).toEqual({ kind: 'other', said: 'This model does not do that' });
   await ask('PATCH', 'speech', { models: { gemini: 'flash' } });
 
+  // One that is gone is found out, though nobody opened the settings.
+  offered = ['gemini-4-flash-tts'];
+  broken = 'gemini-3.8-flash-tts';
+  later();
+  lookups = 0;
+  expect((await ask('POST', 'speech/tries', { text: 'The old one is gone' })).status).toBe(201);
+  expect([lookups, asked.at(-1)!.body.model]).toEqual([1, 'gemini-4-flash-tts']);
+
   // A maker that does not answer changes nothing.
   offered = null;
   later();
-  expect((await ask<SpeechSettings>('GET', 'speech')).data.models.fixed).toHaveLength(3);
+  expect((await ask<SpeechSettings>('GET', 'speech')).data.models.lines[0]!.now).toBe('gemini-4-flash-tts');
 });
 
 test('what is said by hand goes along with the text', async () => {
