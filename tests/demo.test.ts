@@ -63,7 +63,7 @@ test('what is out may be out, and what is broken says so', () => {
   const stops = (id: string) => releases.check(store.get('post', id)!).filter(({ level }) => level === 'stop').map(({ message }) => message);
   for (const post of posts.filter(({ live }) => live)) expect([post.slug, stops(post.id)]).toEqual([post.slug, []]);
   expect(new Set(stops('demo-broken')).size).toBeGreaterThanOrEqual(10);
-  expect(posts.filter((post) => hasNews(post, store.revisions())).map(({ id }) => id)).toEqual(['demo-changed']);
+  expect(posts.filter((post) => hasNews(post, store.revisions())).map(({ id }) => id)).toEqual(['demo-changed', 'demo-forty']);
   expect(store.get('post', 'demo-asked')!.asked?.by).toBeTruthy();
 });
 

@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { authorsOf, isBack, MAIN, type Post, type Space } from '../shared/model.ts';
+import { authorsOf, MAIN, type Post, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { api } from './api.ts';
@@ -8,9 +8,10 @@ import { useShell } from './App.tsx';
 import { DocsList } from './Docs.tsx';
 import { Drawn } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { allows, homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useToday, useTrouble, useWorld } from './library.tsx';
+import { allows, homeUrl, titleOf, usePosts, useSettings, useStatus, useToday, useTrouble, useWorld } from './library.tsx';
 import { TROUBLE } from './trouble.ts';
 import { Logo } from './Marks.tsx';
+import { inShort, useNeeds } from './Waiting.tsx';
 import { Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
@@ -68,7 +69,7 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
     <Link to={to.post(post.id)} className="side-row" aria-current={current ? 'page' : undefined} onDragStart={(event) => drag(event, post)}>
       {children}
       <span className="row-label">{titleOf(post)}</span>
-      {needs.has(post.id) && <span className="side-dot" title={t('{by} waits for an answer', { by: needs.get(post.id)!.name })} />}
+      {needs.has(post.id) && <span className="side-dot" title={needs.get(post.id)!.map(inShort).join('\n')} />}
       {post.shared && <Icon name="link" size={12} />}
     </Link>
   );
@@ -147,7 +148,7 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
   const notes = space.kind === 'notes';
   const today = useToday();
   const at = route.page === 'posts' && route.space === space.id ? route.shelf : null;
-  const within = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) || (!notes && isBack(post, today)) : inShelf(shelf, post, today)));
+  const within = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) : inShelf(shelf, post, today)));
   // The rare ones only where there is something in them.
   const shelves = shelvesOf(space.kind).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length);
   const label = notes ? t('New note') : t('New post');

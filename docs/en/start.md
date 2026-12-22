@@ -14,8 +14,9 @@ Without a site of your own the post appears at `/read`, on Inkstone itself. You 
 
 | In the sidebar | What is there |
 | --- | --- |
-| For you | Posts an agent or a guest needs an answer on |
+| For you | Posts an agent or a guest needs an answer on, and drafts whose day has come |
 | Drafts | On their way out, not published yet |
+| Deferred | Drafts you [put off](publish.md#how-far-along-it-is) |
 | Published | What readers can open |
 | A space of notes | [Notes](notes.md), which never go out |
 

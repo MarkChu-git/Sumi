@@ -370,7 +370,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .hang:not([data-placed]), .ed-floating:not([data-placed]) { opacity: 0; }
 @keyframes appear { from { opacity: 0; } }
 
-.menu { min-width: 180px; max-height: min(440px, var(--room, 100vh)); padding: 4px; overflow-y: auto; overscroll-behavior: none; }
+.menu { min-width: 180px; max-width: min(460px, calc(100vw - 16px)); max-height: min(440px, var(--room, 100vh)); padding: 4px; overflow-y: auto; overscroll-behavior: none; }
 .row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 4px 10px; border-radius: 7px; cursor: pointer; }
 .row > .icon, .row .mark { color: var(--ink-2); }
 .row:is([aria-selected='true'], :focus-visible, :focus) { background: var(--hover); outline: 0; }
@@ -534,10 +534,23 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-mark { display: flex; flex: none; color: var(--ink-3); }
 .entry-date { color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .entry-opening { overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
-.entry-tags { display: flex; gap: 6px; min-width: 0; overflow: hidden; }
+.entry-foot { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.entry-foot:empty { display: none; }
+/* When there is too much of everything the tags go first, each as a whole: one that does not fit goes to a line that is not seen. */
+.entry-tags { display: flex; flex: 0 99999 auto; flex-wrap: wrap; gap: 6px; min-width: 0; height: 22px; margin-left: -6px; overflow: hidden; }
+.entry-tags::before { content: ''; height: 22px; }
 .entry-tags a { position: relative; z-index: 1; flex: none; height: 22px; padding: 0 8px; border-radius: 6px; background: var(--hover); font-size: 12px; line-height: 22px; color: var(--ink-2); }
 .entry-tags a:hover { color: var(--ink); background: var(--hover); }
-.entry-state { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: 4px; font-size: 12px; font-weight: 450; color: var(--ink-2); }
+.entry-state, .entry-need { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 22px; font-size: 12px; font-weight: 450; color: var(--ink-2); white-space: nowrap; }
+.entry-need { flex: 0 1 auto; min-width: 0; }
+.entry-state + .entry-need { margin-left: -4px; }
+button.entry-need { position: relative; z-index: 1; margin-inline: -6px; padding-inline: 6px; border-radius: 6px; }
+.entry-state + button.entry-need { margin-left: -10px; }
+button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
+.entry-words { overflow: hidden; text-overflow: ellipsis; }
+.entry-rest { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.whose { display: inline-flex; flex: none; align-items: center; gap: 3px; }
+.whose > span:not(.mark, .face) { margin-left: 2px; color: var(--ink-3); }
 .entry-state[data-state='trouble'] { color: var(--danger); }
 .entry-cover { background: var(--hover); object-fit: cover; outline: 1px solid var(--line); outline-offset: -1px; }
 .entry-more { position: absolute; z-index: 1; opacity: 0; transition: opacity 40ms; }
@@ -555,7 +568,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-text { grid-area: text; }
 .entry-title { font-size: 17px; line-height: 28px; }
 .entry-opening { margin-top: 1px; font-size: 13.5px; line-height: 21px; }
-.entry-tags { grid-area: tags; }
+.entry-foot { grid-area: tags; }
 .entry-cover { grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
 .entry:hover .entry-cover { scale: 1.03; }
 .entry-more { top: 14px; right: -8px; }
@@ -1520,6 +1533,9 @@ textarea.title::placeholder { opacity: 0.45; }
   .ed-link-image { width: 108px; }
   .tag-slug { visibility: hidden; }
   .entry-more { display: none; }
+  .entry-foot { gap: 10px; }
+  /* What waits is said, and where it stands is a mark. */
+  .entry-state:has(+ .entry-need > .entry-words) > span { display: none; }
   .dialog-history .dialog-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 34%; }
   .history-top { grid-template-columns: minmax(0, 1fr) auto; height: auto; padding: 8px 8px 8px 16px; row-gap: 0; }
   .history-top > .tabs { grid-row: 2; grid-column: 1 / -1; margin-left: -10px; }
@@ -1534,8 +1550,10 @@ textarea.title::placeholder { opacity: 0.45; }
   .set-sites .set-row:has(.line) { display: grid; gap: 2px; padding: 10px 0 6px; }
   .set-sites .line { width: 100%; }
   .set-sites .line input { margin: 0 -8px; width: calc(100% + 16px); text-align: start; }
-  .agent-bar { flex-wrap: wrap; width: calc(100% - 24px); }
-  .agent-bar p { flex: 1; white-space: normal; }
+  .agent-bar { flex-wrap: wrap; justify-content: flex-end; width: calc(100% - 24px); }
+  /* Beside the faces, and as wide as that leaves it: what there is to press goes below when it does not fit. */
+  .agent-bar p { flex: 1 1 auto; max-width: calc(100% - 84px); white-space: normal; }
+  .agent-bar p span { white-space: nowrap; }
 }
 
 @media (pointer: coarse) {

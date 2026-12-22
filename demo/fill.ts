@@ -12,7 +12,7 @@ import { takeBlock } from '../src/shared/blocks/file.ts';
 import { bodyId, dayOf, MAIN, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
-import { AGENT, AGENT_DOES, ANSWERS, fortyDays, GUEST, OWNER_HERE, SETTINGS_HERE, SONGS, SPACES, TAGS } from './library.ts';
+import { AGENT, AGENT_DOES, ANSWERS, fortyDays, GUEST, MORE_AGENTS, OWNER_HERE, SETTINGS_HERE, SONGS, SPACES, TAGS } from './library.ts';
 import { CREDITS } from './media/credits.ts';
 
 const HERE = import.meta.dir;
@@ -62,9 +62,9 @@ export async function fill(app: App): Promise<void> {
     if ('refused' in done) throw new Error(`${model} ${record}: ${done.refused}`);
   };
   /** As an agent does it, with what it answers. */
-  const helper = auth.addAgent(AGENT, 'write')!.agent;
-  const ask = async (name: string, given: Record<string, unknown>): Promise<string> => {
-    const answer = await agents.answer({ method: 'tools/call', params: { name, arguments: given } }, helper) as { result?: { isError?: boolean; content: { text: string }[] }; error?: { message: string } };
+  const helpers = new Map([AGENT, ...MORE_AGENTS].map((name) => [name, auth.addAgent(name, 'write')!.agent]));
+  const ask = async (name: string, given: Record<string, unknown>, by = AGENT): Promise<string> => {
+    const answer = await agents.answer({ method: 'tools/call', params: { name, arguments: given } }, helpers.get(by)!) as { result?: { isError?: boolean; content: { text: string }[] }; error?: { message: string } };
     const said = answer.result?.content[0]?.text ?? '';
     if (!answer.result || answer.result.isError) throw new Error(`${name}: ${answer.error?.message ?? said}`);
     return said;
@@ -154,7 +154,7 @@ export async function fill(app: App): Promise<void> {
 
   // --- What others did ----------------------------------------------------------------
 
-  for (const { name, arguments: given } of AGENT_DOES) await ask(name, given);
+  for (const { by, name, arguments: given } of AGENT_DOES) await ask(name, given, by);
   for (const { post, quote, text } of ANSWERS) {
     const first = store.list('remark').find((remark) => remark.post === post && remark.quote === quote)!;
     put('remark', `${first.id}-answer`, { post, body: first.body, parent: first.id, text });

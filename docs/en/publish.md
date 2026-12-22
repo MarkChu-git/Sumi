@@ -2,6 +2,14 @@
 
 Press **Publish** at the top right, or `⌘⇧P`. Until then nobody else can read the post.
 
+## How far along it is
+
+Under the title a draft says **Idea**, **Writing**, **Revising** or **Ready**. Press the word to change it, or press `S` on a post in a list. **Drafts** is sorted by it, with what is ready on top.
+
+**Defer**, or `D`, takes a draft out of the way until a day you choose, or with no date. On its day it is back among the drafts and in **For you**. Its status stays as it was.
+
+Once a post is out, the word tells how it stands with your site, and nobody has to set it.
+
 ## Before it goes out
 
 Inkstone looks the post over and lists what it finds. Press an entry to go to the place.

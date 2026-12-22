@@ -131,36 +131,6 @@ export const useAllows = (need: Permission | Ability, whole = false): boolean =>
 export const isMe = ({ library }: World, by: string): boolean => by === (library.person?.id ?? OWNER);
 export const nameOf = ({ library, sync }: World, by: string): string => (isPerson(by) ? library.people?.[by] || (by === OWNER ? sync.settings.name : t('Somebody')) : by);
 
-/** An agent, a guest who goes by any name they like, or somebody else who writes here. `by`: as the log has them. */
-export interface Caller { by: string; name: string; guest: boolean }
-
-/** Whose word is waiting on each post: anybody else's, until it is answered or closed. */
-export function useWaiting(): ReadonlyMap<string, Caller> {
-  const world = useWorld();
-  const { sync } = world;
-  const remarks = React.useSyncExternalStore(sync.subscribe, () => sync.remarks);
-  return React.useMemo(() => {
-    const waiting = new Map<string, Caller>();
-    for (const first of remarks) {
-      if (first.parent || first.closed) continue;
-      const last = remarks.reduce((late, remark) => (remark.parent === first.id && remark.createdAt > late.createdAt ? remark : late), first);
-      if (!isMe(world, last.by)) waiting.set(first.post, { by: last.by, name: last.guest?.name ?? nameOf(world, last.by), guest: last.guest !== null });
-    }
-    return waiting;
-  }, [remarks, world]);
-}
-
-/** Posts somebody wants something for, and who: a yes to publish, an answer, or a look at what was changed. */
-export function useNeeds(): ReadonlyMap<string, Caller> {
-  const waiting = useWaiting();
-  const posts = usePosts();
-  return React.useMemo(() => new Map(posts.filter((post) => !post.archivedAt).flatMap((post) => {
-    const agent = post.asked?.by ?? (waiting.has(post.id) ? undefined : post.unread?.by[0]);
-    const by = agent ? { by: agent, name: agent, guest: false } : waiting.get(post.id);
-    return by ? [[post.id, by] as const] : [];
-  })), [posts, waiting]);
-}
-
 const tick = (listener: () => void) => {
   const timer = window.setInterval(listener, 60_000);
   document.addEventListener('visibilitychange', listener);

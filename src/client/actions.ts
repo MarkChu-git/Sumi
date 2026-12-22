@@ -91,6 +91,20 @@ export const takePublishing = (post: string): boolean => {
   return mine;
 };
 
+export const openPublishing = (post: Post): void => { publishing = post.id; go(to.post(post.id)); };
+
+/** A thread in the margin to begin at. */
+let beginAt: { post: string; remark: string } | null = null;
+export const takeThread = (post: string): string | null => {
+  const mine = beginAt?.post === post ? beginAt.remark : null;
+  if (mine) beginAt = null;
+  return mine;
+};
+export const openAt = (post: Post, body: string, remark: string): void => {
+  beginAt = { post: post.id, remark };
+  go(to.text(post, body.split(':')[1] ?? post.lang));
+};
+
 /** And one whose title is to be picked out. */
 let naming: string | null = null;
 export const takeTitling = (post: string): boolean => {
@@ -159,7 +173,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     ...(post.live
       ? [{ id: 'down', label: t('Unpublish'), icon: 'lower', keys: KEYS.unpublish, apart: true, disabled: offline, run: () => void takeDown(post) }] satisfies MenuItem[]
       : [
-        ...(post.archivedAt ? [] : [{ id: 'publish', label: t('Publish…'), icon: 'upload', keys: KEYS.publish, apart: true, run: here?.onPublish ?? (() => { publishing = post.id; go(place); }) }] satisfies MenuItem[]),
+        ...(post.archivedAt ? [] : [{ id: 'publish', label: t('Publish…'), icon: 'upload', keys: KEYS.publish, apart: true, run: here?.onPublish ?? (() => openPublishing(post)) }] satisfies MenuItem[]),
         post.archivedAt
           ? { id: 'back', label: t('Unarchive'), icon: 'archive', keys: KEYS.archive, apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
           : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, run: () => { archive(world, post); if (here) go(to.shelf()); } },

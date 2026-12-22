@@ -734,6 +734,18 @@ test('an agent can do whatever the owner does here, except to let others in', as
   expect((await tool('export_post', { post: note.id })).data.markdown).toContain('每天三点备份。');
   expect(app.store.get('post', inner.id)).toMatchObject({ space: opened.space, under: '' });
 
+  // How far along it is, and out of the way for a while.
+  const inShelf = async (status: string, more = {}) => ((await tool('list_posts', { status, ...more })).data.posts as { id: string }[]).some(({ id }) => id === note.id);
+  expect((await tool('set_post', { post: inner.id, stage: 'ready' })).error).toContain('Only a draft');
+  expect((await tool('set_post', { post: note.id, stage: 'done' })).error).toContain('stage');
+  expect((await tool('set_post', { post: note.id, stage: 'revising', deferred: '2999-01-01' })).data).toMatchObject({ status: 'deferred', stage: 'revising', deferred: '2999-01-01' });
+  expect([await inShelf('deferred'), await inShelf('draft'), await inShelf('draft', { stage: 'revising' })]).toEqual([true, false, false]);
+  expect((await tool('export_post', { post: note.id })).data.markdown).toContain('stage: "revising"\ndeferred: "2999-01-01"');
+  const { data: back } = await tool('set_post', { post: note.id, deferred: '' });
+  expect(back).toMatchObject({ status: 'draft', stage: 'revising' });
+  expect(back).not.toHaveProperty('deferred');
+  expect([await inShelf('draft', { stage: 'revising' }), await inShelf('draft', { stage: 'ready' })]).toEqual([true, false]);
+
   // Gone for good only from the archive.
   expect((await tool('delete', { post: inner.id })).error).toContain('Archive it first');
   await tool('set_post', { post: inner.id, archived: true });
@@ -760,8 +772,10 @@ test('an agent can do whatever the owner does here, except to let others in', as
   const out = (await tool('publish_post', { post: note.id })).data;
   expect(out.release).toBeTruthy();
   expect((await tool('set_post', { post: note.id, archived: true })).error).toContain('Unpublish it first');
+  expect((await tool('set_post', { post: note.id, stage: 'ready' })).error).toContain('Readers have it');
   expect((await tool('unpublish_post', { post: note.id })).data.unpublished).toBe(true);
-  expect(app.store.get('post', note.id)).toMatchObject({ status: 'draft', live: null });
+  // Going out ended its stage.
+  expect(app.store.get('post', note.id)).toMatchObject({ status: 'draft', live: null, stage: 'writing', deferred: '' });
   await tool('edit_post', { post: note.id, markdown: '改成四点。' });
   const { versions } = (await tool('list_versions', { post: note.id })).data;
   expect((await tool('read_version', { version: versions.at(-1).version })).data.markdown).toBeString();
