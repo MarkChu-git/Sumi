@@ -7,13 +7,13 @@ import { bodyId, type Post } from '../../shared/model.ts';
 import type { Prefs } from '../../shared/prefs.ts';
 import { chosenTongue, chooseTongue, t, TONGUES, type Tongue } from '../../shared/words.ts';
 import { useGlimpses, usePosts, useSettings, useTags } from '../library.tsx';
-import { Group, SetRow as Row, Tabs } from '../parts.tsx';
+import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { Entry, howListed } from '../Posts.tsx';
 import { prefer, usePrefs } from '../prefs.ts';
 import { setScale, setTheme, useScale, useTheme, type Scale, type Theme } from '../theme.ts';
 import { Colour } from '../ui/Colour.tsx';
 import { Pop } from '../ui/ui.tsx';
-import { Choose, Pic, Pics, SwitchRow } from './parts.tsx';
+import { Pic, Pics, SwitchRow } from './parts.tsx';
 
 const ACCENTS: [string, string][] = [['', t('Ink')], ['#4c62b8', t('Indigo')], ['#3f7d5e', t('Pine')], ['#a65a2e', t('Ochre')], ['#a3456b', t('Plum')]];
 

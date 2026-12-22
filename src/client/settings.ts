@@ -8,12 +8,14 @@ import { go, to, type Section } from './route.ts';
 /** Whose each setting is: this person's, or everybody's who writes here. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
   { name: t('Personal'), sections: [['account', t('Account'), 'user'], ['look', t('Appearance'), 'brush'], ['write', t('Writing'), 'pencil']] },
-  { name: t('Workspace'), sections: [['site', t('Sites'), 'globe'], ['blocks', t('Blocks'), 'block'], ['team', t('Members and agents'), 'people'], ['data', t('Data'), 'disk']] },
+  { name: t('Workspace'), sections: [['site', t('Sites'), 'globe'], ['blocks', t('Blocks'), 'block'], ['speech', t('Speech'), 'wave'], ['team', t('Members and agents'), 'people'], ['data', t('Data'), 'disk']] },
 ];
 /** The pages somebody may use: their own always, the library's with what it takes, and who gets in only as its owner. */
 export function opensTo(world: World, section: Section): boolean {
   if (section === 'account' || section === 'look' || section === 'write') return true;
   if (section === 'team') return world.library.owner;
+  // The demo spends nobody's money.
+  if (section === 'speech' && world.library.demo) return false;
   return section === 'data' ? allows(world, 'write') : allows(world, 'manage', true);
 }
 export const scopesFor = (world: World) => SCOPES.map((scope) => ({ ...scope, sections: scope.sections.filter(([id]) => opensTo(world, id)) })).filter(({ sections }) => sections.length);
@@ -65,6 +67,14 @@ const ROWS: [Section, string, string][] = [
   ['site', t('Access key@site'), 'token key secret api miyao 密钥'],
   ['site', t('Drawn by the site'), 'blocks look own style kuai yangshi huafa 模块 样式'],
   ['blocks', t('Blocks'), 'block component shortcode syntax template css kuai zidingyi yufa mokuai 语法 组件 模板 自定义'],
+  ['speech', t('Speech service'), 'speech tts voice gemini openai key token api base url langdu yuyin miyao 语音 朗读 密钥 接口'],
+  ['speech', t('Voice'), 'voice speaker shengyin yinse 音色'],
+  ['speech', t('Reading style'), 'prompt style tone pace langdu fengge yuqi tishici 提示词 语气 语速'],
+  ['speech', t('Pronunciation'), 'pronunciation words fayin duyin 读音'],
+  ['speech', t('What is read'), 'title captions footnotes tables code fanwei'],
+  ['speech', t('Generate on publishing'), 'automatic publish zidong shengcheng'],
+  ['speech', t('Player'), 'player audio bofangqi 音频'],
+  ['speech', t('Monthly limit'), 'cost price money usage limit feiyong yongliang 费用 花费'],
   ['team', t('Members'), 'invite people member team share collaborate yaoqing chengyuan xiezuo 邀请 成员 协作 多人 加人'],
   ['team', 'Agent', 'agent mcp claude chatgpt permission quanxian 权限'],
   ['team', t('MCP address'), 'mcp connect api lianjie 连接'],

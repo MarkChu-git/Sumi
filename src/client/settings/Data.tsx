@@ -12,12 +12,12 @@ import { Ask } from '../Docs.tsx';
 import { Icon } from '../icons.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
 import type { Imported, Shelf } from '../outside/import.ts';
-import { Group, SetRow as Row, Tabs } from '../parts.tsx';
+import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { late } from '../sync/renew.ts';
 import { Button, Menu, moment, Pop, say } from '../ui/ui.tsx';
 import { bring } from './bring.ts';
-import { Choose, failed, Pic, Pics, SwitchRow } from './parts.tsx';
+import { failed, Pic, Pics, SwitchRow } from './parts.tsx';
 import { Storage } from './Storage.tsx';
 
 // --- Copies ------------------------------------------------------------------------------

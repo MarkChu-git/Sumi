@@ -96,7 +96,7 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
             type="search"
             enterKeyHint="search"
             spellCheck={false}
-            autoComplete="off"
+            autoComplete="off" data-1p-ignore=""
             onCompositionStart={() => { typing.current = true; window.clearTimeout(timer.current); }}
             onCompositionEnd={(event) => { typing.current = false; search(event.currentTarget.value); }}
             onChange={(event) => { setQuery(event.target.value); if (!typing.current) search(event.target.value); }}

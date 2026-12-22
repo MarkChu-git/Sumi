@@ -15,7 +15,7 @@ import { useKind, useLastRelease, useNews, useToday, useWorld } from './library.
 import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
 import { Segments } from './ui/Segments.tsx';
-import { Button, day, say } from './ui/ui.tsx';
+import { Button, day, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
 
 export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
   const { openSide } = useShell();
@@ -144,7 +144,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
         placeholder={placeholder}
         lang={lang}
         spellCheck={false}
-        autoComplete="off"
+        autoComplete="off" data-1p-ignore=""
         autoFocus={autoFocus}
         onChange={(event) => { setBad(null); setDraft(event.target.value); }}
         onBlur={save}
@@ -274,7 +274,7 @@ export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; 
 // --- Rows of settings ------------------------------------------------------------
 
 /** A card of rows under its name. `tail`: what can be done with all of them. `bare`: what is in it has an edge of its own. */
-export const Group = ({ name, tail, bare, children }: { name?: string; tail?: React.ReactNode; bare?: boolean; children: React.ReactNode }) => (
+export const Group = ({ name, tail, bare, children }: { name?: string; tail?: React.ReactNode; bare?: boolean; children?: React.ReactNode }) => (
   <section className="set" data-name={name}>
     {(name || tail) && <div className="set-over"><h2>{name}</h2>{tail}</div>}
     {bare ? children : <div className="set-box">{children}</div>}
@@ -283,6 +283,22 @@ export const Group = ({ name, tail, bare, children }: { name?: string; tail?: Re
 export const SetRow = ({ name, icon, children }: { name: string; icon?: IconName; children?: React.ReactNode }) => (
   <div className="set-row" data-name={name}>{icon && <Icon name={icon} />}<span>{name}</span>{children && <div>{children}</div>}</div>
 );
+
+/** One of several, behind a button that says which. */
+export function Choose<Id extends string>({ label, value, options, onChange, more = [] }: {
+  label: string;
+  value: Id;
+  options: readonly (readonly [Id, string, React.ReactElement?])[];
+  onChange: (id: Id) => void;
+  /** What can be done instead of choosing. */
+  more?: MenuItem[];
+}) {
+  return (
+    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{options.find(([id]) => id === value)?.[1] ?? value}</span><Icon name="down" size={12} /></Button>}>
+      {(close) => <Menu onDone={close} items={[...options.map(([id, name, icon]) => ({ id: `is-${id}`, label: name, icon, checked: id === value, run: () => onChange(id) })), ...more]} />}
+    </Pop>
+  );
+}
 
 /** In place of what the server was asked and did not say. Without a network it comes by itself later. */
 export function NoAnswer({ to: asked }: { to: Pick<UseQueryResult, 'data' | 'isError' | 'isPaused' | 'refetch'> }) {

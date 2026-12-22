@@ -1,6 +1,7 @@
 // A whole copy of the database every so often, beside it. Copy the data folder
 // somewhere else and the copies go along.
 
+import * as sqlite from 'bun:sqlite';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -59,6 +60,9 @@ export class Backups {
     const path = join(this.folder, `${today}.db`);
     mkdirSync(this.folder, { recursive: true });
     this.db.query('VACUUM INTO ?').run(path);
+    // Copies go to other places, and a key that costs money does not go along. What was there is written over.
+    const copy = new sqlite.Database(path);
+    try { copy.exec('PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON; DELETE FROM speech_keys;'); } finally { copy.close(); }
     if (keep !== null) for (const old of this.names().slice(0, -keep)) rmSync(join(this.folder, old));
     return path;
   }

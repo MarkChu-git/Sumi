@@ -2,8 +2,10 @@
 // the whole of it is set up. Who gets in, and how, is not among it.
 
 import { CARD_SERVICE, CARD_THEMES, readCard } from '../shared/card.ts';
+import { largest, pixelsOf, shapeOf } from '../shared/crop.ts';
 import { authorLook } from '../shared/face/address.ts';
 import { below, MAIN, OWNER, slugify, type Author, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
+import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
 import type { Agent } from './auth.ts';
@@ -20,7 +22,7 @@ import type { Sites } from './sites.ts';
 import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
-import { flag, list, string, type Input, type Outcome, type Tool } from './tool.ts';
+import { flag, list, number, string, type Input, type Outcome, type Tool } from './tool.ts';
 
 const FILE_LIMIT = 50 * 1024 * 1024;
 const FILE_TIMEOUT = 60_000;
@@ -351,6 +353,51 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         return { address: src, markdown: texts.blockMarkdown(kind === 'image' ? { type: 'figure', attrs: { src, alt: String(input.shows ?? '') } } : { type: kind, attrs: { src } }) };
       },
     },
+    ...(files.cuts ? [{
+      name: 'crop_picture',
+      description: 'Cuts a picture down to a part of it. The whole one stays as it is, so put the new address in the text in place of the old one. Say what is wanted with `shape`, or name the part itself with `left`, `top`, `width` and `height`. All of these are shares of the picture from 0 to 1, counted from its top left.',
+      needs: 'write',
+      outside: true,
+      properties: {
+        picture: string('Its address.'),
+        shape: string('Width by height, such as 1:1 or 16:9. Takes the largest part of that shape.'),
+        focus_x: number('With shape: what should stay in sight, from the left. The middle, 0.5, when left out.'),
+        focus_y: number('The same from the top.'),
+        left: number('Where the part begins.'), top: number('Where the part begins.'), width: number('How wide it is.'), height: number('How high it is.'),
+        shows: string('What it shows now, for whoever cannot see it.'),
+      },
+      required: ['picture'],
+      run: async (input) => {
+        const src = new URL(String(input.picture), config.origin).href;
+        const named = ['left', 'top', 'width', 'height'].filter((name) => input[name] !== undefined);
+        const shape = input.shape === undefined ? null : shapeOf(String(input.shape));
+        if ((input.shape === undefined) === (named.length === 0) || (named.length && named.length < 4)) throw new Mistake('Give either shape, or all of left, top, width and height.');
+        if (input.shape !== undefined && !shape) throw new Mistake('A shape is two numbers, such as 16:9.');
+        const share = (name: string, usual = 0.5) => { const n = Number(input[name] ?? usual); if (!(n >= 0 && n <= 1)) throw new Mistake(`${name} is a share of the picture, from 0 to 1.`); return n; };
+        const part = shape ? null : { x: share('left'), y: share('top'), w: share('width'), h: share('height') };
+        if (part && (!part.w || !part.h || part.x + part.w > 1.0001 || part.y + part.h > 1.0001)) throw new Mistake('That part does not lie within the picture.');
+        const near = { x: share('focus_x'), y: share('focus_y') };
+        const choose = (w: number, h: number) => pixelsOf(part ?? largest(shape!, w / h, near), w, h);
+        const said = (address: string, w: number, h: number) => ({ address, width: w, height: h, markdown: texts.blockMarkdown({ type: 'figure', attrs: { src: address, alt: String(input.shows ?? '') } }) });
+        const get = (address: string, accept: string) => fetchOut(address, AbortSignal.timeout(FILE_TIMEOUT), { Accept: accept }).then((found) => (found?.response.ok ? found.response : null), () => null);
+
+        if (cutThere(src, null)) {
+          const size = measuresIn(await get(measuresAt(src), 'application/json').then((answer) => answer?.json() ?? {}).catch(() => ({})) as object);
+          if (!size) throw new Mistake('That picture cannot be had.');
+          // A part of what the address shows now, not of what was cut away before.
+          const now = cutOf(src) ?? { x: 0, y: 0, ...size };
+          const { x, y, w, h } = choose(now.w, now.h);
+          return said(cutThere(src, { x: now.x + x, y: now.y + y, w, h })!, w, h);
+        }
+        const own = src.startsWith(`${config.origin}/media/`) ? new URL(src).pathname.slice(7) : null;
+        const whole = own ? await files.serve(own, new Request(src)) : await get(src, 'image/*');
+        if (!whole?.ok) throw new Mistake('That picture cannot be had.');
+        const cut = await files.cut(whole, choose, FILE_LIMIT);
+        if (!cut) throw new Mistake('Only JPEG, PNG and WebP pictures can be cut, up to 50 MB.');
+        if ('error' in cut) throw new Mistake(cut.error === 'demo' ? 'This is a demo and takes no files.' : 'The picture could not be kept.');
+        return said(new URL(cut.url, config.origin).href, cut.w, cut.h);
+      },
+    } satisfies Tool] : []),
     {
       name: 'make_link_card',
       description: 'Looks at a page and gives the Markdown of a card that links to it, with its title, a line about it and its picture.',

@@ -34,6 +34,8 @@ Asking to publish a post is said at that post, where you can read it first.
 
 An agent works in Markdown, with `:::gallery`, `:::callout`, `:::widget` and the like for what Markdown has no signs for. Its edits go into the open document live, and the parts it did not touch stay exactly as they were. What you wrote while it worked stays too, even when it sends the whole text back. Where you both changed the same paragraph yours stands, and what the agent wanted waits beside it as a suggestion. One without permission to publish can ask you to.
 
+One that may do everything can also have posts [read out](speech.md), which costs you money at the speech service. One that may edit can prepare how a post is read. None of them sees the API token or can change the service.
+
 ## Ask it something
 
 A comment in the margin is put to one agent, or to none. Under it you see whether the agent has it, is looking, or is not listening. To have one listen, tell it to in your own words, such as "listen for my comments in Inkstone and answer each as it comes". It then does one of these:

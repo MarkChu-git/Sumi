@@ -1,9 +1,10 @@
 import type { Issue } from '../shared/checks.ts';
 import type { Ability, Permission } from '../shared/may.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
-import type { Block, Shared } from '../shared/model.ts';
+import type { Block, Part, Shared } from '../shared/model.ts';
 import type { Prefs } from '../shared/prefs.ts';
 import type { GuestNote } from '../shared/protocol.ts';
+import type { Maker, Reading as Spoken, SpeechSettings } from '../shared/speech.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { WidgetWish } from '../shared/text/widget-guide.ts';
@@ -184,6 +185,16 @@ export const api = {
   widgetSizes: (name: string, sizes: number[]) => ask<{ ok: true }>('PUT', `widgets/${name}`, { sizes }),
   widgetsWaiting: () => get<{ waiting: string[] }>('widgets').then(({ waiting }) => waiting),
 
+  speech: () => get<SpeechSettings>('speech'),
+  chooseSpeech: (set: object) => ask<SpeechSettings>('PATCH', 'speech', set),
+  setSpeechKey: (maker: Maker, key: string) => ask<SpeechSettings>('PUT', `speech/key/${maker}`, { key }),
+  trySpeech: (said: { text: string; voice: string; style: string }) => post<{ id: number }>('speech/tries', said),
+  dropTry: (id: number) => ask('DELETE', `speech/tries/${id}`),
+  reading: (body: string) => get<Spoken>(`speech/of/${encodeURIComponent(body)}`),
+  changeReading: (body: string, change: { voice?: string; style?: string; part?: { at: number; source: string; own?: string | null; style?: string; skip?: boolean } }) => ask<Spoken>('PATCH', `speech/of/${encodeURIComponent(body)}`, change),
+  read: (body: string, how: { only?: number[]; again?: boolean }) => post<Spoken>(`speech/of/${encodeURIComponent(body)}`, how),
+  readOut: (body: string) => post<{ ok: boolean }>(`speech/out/${encodeURIComponent(body)}`),
+
   storage: () => get<Storage>('storage'),
   connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),
   leaveBucket: () => ask<Storage>('DELETE', 'storage'),
@@ -210,9 +221,11 @@ export const api = {
   draft: (id: string, lang: string) => post<{ url: string }>(`posts/${id}/draft`, { lang }).then(({ url }) => url),
   adopt: (id: string) => post<{ ok: boolean }>(`posts/${id}/adopt`),
   dismiss: (id: string) => post(`posts/${id}/dismiss`),
-  keep: (id: string) => post(`posts/${id}/keep`),
-  takeBack: (id: string) => post(`posts/${id}/take-back`),
-  without: (id: string, body: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body }),
+  /** What each agent did that nobody has looked at yet. `by`: only what this one did. */
+  parts: (id: string) => get<{ parts: Part[] }>(`posts/${id}/parts`).then(({ parts }) => parts),
+  keep: (id: string, by?: string) => post(`posts/${id}/keep`, { by }),
+  takeBack: (id: string, by?: string) => post(`posts/${id}/take-back`, { by }),
+  without: (id: string, body: string, by?: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body, by }),
   retry: (release: string) => post(`releases/${release}/retry`),
 
   versions: (body: string) => get<{ versions: VersionInfo[] }>(`versions/${encodeURIComponent(body)}`).then(({ versions }) => versions),

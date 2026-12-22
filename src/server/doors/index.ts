@@ -19,6 +19,7 @@ import { people } from './people.ts';
 import { places } from './places.ts';
 import { posts } from './posts.ts';
 import { site } from './site.ts';
+import { speech } from './speech.ts';
 import { views } from './views.ts';
 import { writing } from './writing.ts';
 
@@ -48,7 +49,7 @@ export function doors(house: House): Hono<Env> {
     c.set('sight', new Sight(store, me.spaces));
     return next();
   });
-  for (const door of [account, people, places, copies, posts, writing]) app.route('/api', door(house));
+  for (const door of [account, people, places, copies, posts, speech, writing]) app.route('/api', door(house));
   app.all('/api/*', () => no(404));
 
   // --- Agents, and the programs they come from ---

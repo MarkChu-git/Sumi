@@ -3,9 +3,9 @@
 import * as React from 'react';
 
 import { t } from '../../shared/words.ts';
-import { Icon, type IconName } from '../icons.tsx';
+import type { IconName } from '../icons.tsx';
 import { SetRow } from '../parts.tsx';
-import { Button, Menu, Pop, say, Switch, type MenuItem } from '../ui/ui.tsx';
+import { say, Switch } from '../ui/ui.tsx';
 
 export const failed = (): void => void say(t('That did not work, try again'), { bad: true });
 /** For what comes up at the foot of a page, and is only there once. */
@@ -13,22 +13,6 @@ export const showWhole = (element: HTMLElement | null): void => element?.scrollI
 
 export function SwitchRow({ name, icon, on, onChange }: { name: string; icon?: IconName; on: boolean; onChange: (on: boolean) => void }) {
   return <SetRow name={name} icon={icon}><Switch label={name} on={on} onChange={onChange} /></SetRow>;
-}
-
-/** One of several, behind a button that says which. */
-export function Choose<Id extends string>({ label, value, options, onChange, more = [] }: {
-  label: string;
-  value: Id;
-  options: readonly (readonly [Id, string, React.ReactElement?])[];
-  onChange: (id: Id) => void;
-  /** What can be done instead of choosing. */
-  more?: MenuItem[];
-}) {
-  return (
-    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{options.find(([id]) => id === value)?.[1] ?? value}</span><Icon name="down" size={12} /></Button>}>
-      {(close) => <Menu onDone={close} items={[...options.map(([id, name, icon]) => ({ id: `is-${id}`, label: name, icon, checked: id === value, run: () => onChange(id) })), ...more]} />}
-    </Pop>
-  );
 }
 
 /** A number, by how far along the line it is. */

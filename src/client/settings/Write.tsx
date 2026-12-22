@@ -9,10 +9,10 @@ import { t } from '../../shared/words.ts';
 import { Icon } from '../icons.tsx';
 import { allows, languageName, ownName, useSettings, useWorld } from '../library.tsx';
 import { FONT_NAMES, loadFace } from '../look.ts';
-import { Group, SetRow as Row, Tabs } from '../parts.tsx';
+import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { prefer, usePrefs } from '../prefs.ts';
 import { Button, Picker, Pop } from '../ui/ui.tsx';
-import { Choose, Pic, Pics, Slide, SwitchRow } from './parts.tsx';
+import { Pic, Pics, Slide, SwitchRow } from './parts.tsx';
 
 // --- The text above --------------------------------------------------------------------
 

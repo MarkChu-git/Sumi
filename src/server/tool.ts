@@ -25,4 +25,5 @@ export interface Tool {
 
 export const string = (description: string, more: object = {}) => ({ type: 'string', description, ...more });
 export const flag = (description: string) => ({ type: 'boolean', description });
+export const number = (description: string) => ({ type: 'number', description });
 export const list = (description: string, items: object = { type: 'string' }) => ({ type: 'array', items, description });

@@ -67,6 +67,27 @@ A widget is a frame that names its page here and has its height at any width, so
 
 In feeds and mail, where nothing runs, it is a link with its title.
 
+## Speech
+
+A post that can be listened to has `audio` in each text that is read out:
+
+```json
+{ "url": "https://write.example.com/media/….mp3", "seconds": 252.4,
+  "parts": [{ "from": 0, "to": 1.6, "begins": "Therainscomeback" }] }
+```
+
+`parts` are the paragraphs in order. `begins` is how the text of each starts, without its spaces and at most 24 letters long, to find it on the page.
+
+Unless Settings, Speech leaves the player to your site, the HTML also begins with `<figure class="ink-speech">`, which holds an `<audio controls>`. `?draws=speech` leaves it out. One line more, and it becomes a player that stays in sight and marks the paragraph being read with `data-being-read`:
+
+```html
+<script src="https://write.example.com/speech.js" defer></script>
+```
+
+It takes its colours from the text around it, `--ink-paper` for what is behind, and `--ink-font`. A site that draws its own player has to say that the voice is AI: the services ask for it.
+
+A reading can be ready after its post went out. The hook is then called with `"event": "speech"`.
+
 ## Blocks in the colours of your theme
 
 Blocks take the type and colour of the text around them, so they fit without doing anything. To make them match, tell them more, in the site's own styles:

@@ -8,9 +8,9 @@ import { t } from '../../shared/words.ts';
 import { ask, heard } from '../answers.ts';
 import { api, Refused, type BucketForm, type Storage as Kept } from '../api.ts';
 import { Ask } from '../Docs.tsx';
-import { Group, NoAnswer, SetRow as Row } from '../parts.tsx';
+import { Choose, Group, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { Button, say } from '../ui/ui.tsx';
-import { Choose, failed } from './parts.tsx';
+import { failed } from './parts.tsx';
 
 const EMPTY: BucketForm = { endpoint: '', bucket: '', key: '', secret: '', public: '', prefix: '', region: '' };
 
@@ -58,7 +58,7 @@ function Connect({ bucket, onDone, onLeave }: { bucket: Kept['bucket']; onDone: 
           placeholder={placeholder}
           aria-invalid={bad ? true : undefined}
           aria-describedby={bad ? `${id}-${name}` : undefined}
-          autoComplete="off"
+          autoComplete="off" data-1p-ignore=""
           autoCapitalize="off"
           spellCheck={false}
           onChange={(event) => { setForm({ ...form, [name]: event.target.value }); if (bad) setTrouble(null); }}

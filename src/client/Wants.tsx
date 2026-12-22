@@ -66,6 +66,8 @@ function tell(world: World, { what, given }: Want): Told {
       return { icon: 'block', said: known ? t('Change the block {name}', { name: lineIn(file, 'label') ?? name }) : t('Add the block {name}', { name: lineIn(file, 'label') ?? name }), told: ['file', 'was'] };
     }
     case 'redraw_blocks': return { icon: 'block', said: given.block === undefined ? t('Update the blocks in published posts') : t('Update {name} in published posts', { name: text(given.block) }), told: ['block'] };
+    case 'make_speech': return { icon: 'wave', said: t('Generate the speech of {title}', { title: post() }), told: ['post'] };
+    case 'set_speech': return { icon: 'wave', said: given.try === undefined ? t('Change the speech settings') : t('Read a line out'), told: [] };
     default: return { icon: 'bot', said: what, told: [] };
   }
 }
@@ -77,6 +79,7 @@ const NAMES: Record<string, string> = {
   hook: t('Deploy hook'), repository: t('Repository'), branch: t('Branch'), generator: t('Generator'), new_key: t('Access key@site'), endpoint: t('Endpoint'), bucket: t('Bucket'), region: t('Region'), folder: t('Folder'), public: t('Public address'),
   every: t('Back up'), keep: t('Keep@copies'), with_notes_under: t('With the notes under it'), opens: t('Open at start'), list_is_dense: t('Compact'), list_covers: t('Cover'), list_excerpts: t('Excerpt'), list_tags: t('Tags'), text_size: t('Font size'), line_height: t('Line height'), line_width: t('Line width'),
   indent: t('First-line indent'), space_between_scripts: t('Space between Chinese and Latin'), focus: t('Focus mode'), typewriter: t('Typewriter scrolling'), length: t('Word count'), spelling: t('Spell check'), author: t('Author'),
+  lang: t('Language'), out: t('Publish'), model: t('Model'), voice: t('Voice'), style: t('Reading style'), pronunciation: t('Pronunciation'), reads: t('What is read'), make_on_publish: t('Generate on publishing'), player: t('Player'), try: t('Preview text'),
 };
 function shown(value: unknown): string {
   if (typeof value === 'boolean') return value ? t('On') : t('Off');

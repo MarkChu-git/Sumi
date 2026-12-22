@@ -26,7 +26,7 @@ function Connect({ space, outlet, onDone, onLeave }: { space: string; outlet: Ou
         <span>{label}{bad && <span className="set-bad" id={`${id}-${name}`}>{bad}</span>}</span>
         {name === 'front'
           ? <textarea className="field set-code" rows={form.front.split('\n').length} {...about} onChange={(event) => set({ front: event.target.value })} />
-          : <input className="field" autoComplete="off" {...about} onChange={(event) => set({ [name]: event.target.value })} {...rest} />}
+          : <input className="field" autoComplete="off" data-1p-ignore="" {...about} onChange={(event) => set({ [name]: event.target.value })} {...rest} />}
       </label>
     );
   };

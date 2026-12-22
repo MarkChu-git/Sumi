@@ -57,6 +57,9 @@ export const ask = {
   sites: queryOptions({ queryKey: ['sites'], queryFn: api.sites }),
   /** One that is not here yet, by its address. */
   site: (address: string) => queryOptions({ queryKey: ['site', address], queryFn: ({ signal }) => api.lookAt(address, signal), ...ONCE }),
+  speech: queryOptions({ queryKey: ['speech'], queryFn: api.speech }),
+  /** Again and again while something is made. */
+  reading: (body: string) => queryOptions({ queryKey: ['reading', body], queryFn: () => api.reading(body), refetchInterval: ({ state }) => (state.data?.making ? 1000 : false) }),
   /** Again and again while files move, to say how far along they are. */
   storage: queryOptions({ queryKey: ['storage'], queryFn: api.storage, refetchInterval: ({ state }) => (state.data?.moving ? 1000 : false) }),
   backups: queryOptions({ queryKey: ['backups'], queryFn: api.backups }),

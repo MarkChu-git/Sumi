@@ -442,7 +442,7 @@ export function Picker({ choices, query, onQuery, onPick, placeholder, note, onB
         aria-controls={listId}
         aria-activedescendant={choices.length ? `${listId}-${at}` : undefined}
         spellCheck={false}
-        autoComplete="off"
+        autoComplete="off" data-1p-ignore=""
         onChange={(event) => onQuery(event.target.value)}
         onKeyDown={(event) => {
           if (composing(event)) return;

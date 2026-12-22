@@ -67,6 +67,27 @@ parent.postMessage('inkstone:ready', editor);
 
 订阅源和邮件里不能运行程序，那里显示的是一个带标题的链接。
 
+## 朗读
+
+能听的文章，每种有朗读的语言都带着 `audio`：
+
+```json
+{ "url": "https://write.example.com/media/….mp3", "seconds": 252.4,
+  "parts": [{ "from": 0, "to": 1.6, "begins": "雨季总会再来" }] }
+```
+
+`parts` 按顺序列出各段。`begins` 是这一段开头的文字，去掉空格，最多 24 个字，用来在网页上找到它。
+
+除非在设置的**朗读**里选了由主题决定，HTML 开头还会有 `<figure class="ink-speech">`，里面是一个 `<audio controls>`。`?draws=speech` 可以去掉它。再加一行，它就变成一直看得见的播放器，并给正在读的段落加上 `data-being-read`：
+
+```html
+<script src="https://write.example.com/speech.js" defer></script>
+```
+
+颜色取自周围的文字，背景用 `--ink-paper`，字体用 `--ink-font`。自己绘制播放器的网站，必须注明声音由 AI 合成，这是语音服务的要求。
+
+朗读可能在文章发布以后才做好。这时部署钩子会被调用，带着 `"event": "speech"`。
+
 ## 用上主题的颜色
 
 模块会沿用周围文字的字体和颜色，什么都不做也合适。想更贴近你的网站，就在网站自己的样式里多告诉它一些：

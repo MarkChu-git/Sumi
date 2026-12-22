@@ -23,6 +23,8 @@ export class Place {
   readonly port = Place.next++;
   readonly origin = `http://localhost:${this.port}`;
   readonly folder = mkdtempSync(join(tmpdir(), 'inkstone-off-'));
+  /** More of what it is told from outside. */
+  env: Record<string, string> = {};
   file = join(this.folder, 'one.db');
   up: { app: Any; server: { stop(now: boolean): unknown }; db: { close(): void }; backups?: Backups } | null = null;
   cookie = '';
@@ -32,7 +34,7 @@ export class Place {
     const { Folder, openDatabase, readConfig, start } = await import('../src/server/machine.ts');
     const db = openDatabase(this.file);
     const backups = copies ? new (await import('../src/server/backup.ts')).Backups(db, join(this.folder, 'copies')) : undefined;
-    const { app, server } = start(readConfig({ PORT: String(this.port), ORIGIN: this.origin }, this.folder), { db, dist: this.folder, ground: new Folder(join(this.folder, 'media')), backups });
+    const { app, server } = start(readConfig({ PORT: String(this.port), ORIGIN: this.origin, ...this.env }, this.folder), { db, dist: this.folder, ground: new Folder(join(this.folder, 'media')), backups });
     this.up = { app, server, db, backups };
     const code = app.auth.makeLink().split('#')[1]!;
     const answer = await RealFetch(`${this.origin}/api/login/link`, { method: 'POST', body: JSON.stringify({ code }), headers: { origin: this.origin } });

@@ -33,4 +33,6 @@ function take(name: string, from: string): void {
 for (const name of Object.keys({ ...dependencies, ...devDependencies })) if (!TOOLS.test(name)) take(name, root);
 
 const all = [...seen].sort(([a], [b]) => a.localeCompare(b)).map(([, text]) => text);
-writeFileSync(join(root, 'dist/licences.txt'), [read(join(root, 'LICENSE')), read(join(root, 'THIRD_PARTY.md')), ...all].join(line) + '\n');
+// The one library that only names its licence and does not bring it.
+const gnu = ['LGPL-3.0', 'GPL-3.0'].map((name) => read(join(import.meta.dir, `licences/${name}.txt`)));
+writeFileSync(join(root, 'dist/licences.txt'), [read(join(root, 'LICENSE')), read(join(root, 'THIRD_PARTY.md')), ...all, ...gnu].join(line) + '\n');
