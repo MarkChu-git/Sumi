@@ -219,7 +219,8 @@ export class Releases {
     const bodies = Object.fromEntries(Object.entries(revisions).filter(([body]) => body === id || body.startsWith(`${id}:`)));
     for (const { lang, rev } of texts) if (bodies[bodyId(post, lang)]) bodies[bodyId(post, lang)] = rev;
     this.store.set('post', id, {
-      status: 'published', ...(this.store.get('post', id)!.publishedAt ? {} : { publishedAt }), asked: null, live: { release, at: now, url, fields: outward(out), bodies },
+      // Should it ever be a draft again, it is one like any other.
+      status: 'published', stage: 'writing', deferred: '', ...(this.store.get('post', id)!.publishedAt ? {} : { publishedAt }), asked: null, live: { release, at: now, url, fields: outward(out), bodies },
     }, by);
     return { release, url };
   }

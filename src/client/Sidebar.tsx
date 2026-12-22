@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { authorsOf, MAIN, type Post, type Space } from '../shared/model.ts';
+import { authorsOf, isBack, MAIN, type Post, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { api } from './api.ts';
@@ -8,7 +8,7 @@ import { useShell } from './App.tsx';
 import { DocsList } from './Docs.tsx';
 import { Drawn } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { allows, homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useTrouble, useWorld } from './library.tsx';
+import { allows, homeUrl, titleOf, useNeeds, usePosts, useSettings, useStatus, useToday, useTrouble, useWorld } from './library.tsx';
 import { TROUBLE } from './trouble.ts';
 import { Logo } from './Marks.tsx';
 import { Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx';
@@ -144,11 +144,12 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
   const spaces = useSpaces();
   const folded = useFolds().has(space.id);
   const mine = posts.filter((post) => post.space === space.id);
+  const notes = space.kind === 'notes';
+  const today = useToday();
   const at = route.page === 'posts' && route.space === space.id ? route.shelf : null;
-  const within = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) : inShelf(shelf, post)));
+  const within = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) || (!notes && isBack(post, today)) : inShelf(shelf, post, today)));
   // The rare ones only where there is something in them.
   const shelves = shelvesOf(space.kind).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length);
-  const notes = space.kind === 'notes';
   const label = notes ? t('New note') : t('New post');
   const begin = () => newPost(world, { space: space.id });
   const others = spaces.filter(({ id }) => id !== MAIN);

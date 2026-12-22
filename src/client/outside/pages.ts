@@ -1,7 +1,7 @@
 // Posts that are files: Markdown with a few lines about itself on top (Hugo,
 // Hexo, Jekyll, Obsidian, Notion), or pages of HTML (Medium).
 
-import { ID, slugify } from '../../shared/model.ts';
+import { ID, isDeferral, slugify, STAGES } from '../../shared/model.ts';
 import { BLANK, dateOf, type Incoming } from './shelf.ts';
 
 type Value = string | boolean | string[];
@@ -50,6 +50,8 @@ export function readMarkdown(path: string, text: string): Incoming {
   const plain = (dated?.[2] ?? named).replace(/\s+[0-9a-f]{32}$/u, '');
   const publishedAt = dateOf(say('date', 'published', 'publishdate', 'created', 'pubdate')) ?? dateOf(dated?.[1]);
   const draft = about.draft === true || about.published === false || /^(?:draft|private)$/iu.test(say('status'));
+  const stage = STAGES.find((known) => known === say('stage'));
+  const deferred = say('deferred');
   const [lang] = say('lang', 'language', 'locale').toLowerCase().split('-');
   return {
     ...BLANK,
@@ -75,6 +77,8 @@ export function readMarkdown(path: string, text: string): Incoming {
     ...(ID.test(say('id')) ? { id: say('id') } : {}),
     authors: several('authors', 'author'),
     archived: /^archived$/iu.test(say('status')),
+    ...(stage ? { stage } : {}),
+    ...(isDeferral(deferred) ? { deferred } : {}),
     ...(lang ? { lang } : {}),
     ...(translates && lang ? { translates: { lang, slug: translates } } : {}),
   };

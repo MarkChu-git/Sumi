@@ -3,7 +3,7 @@ import { Selection } from '@tiptap/pm/state';
 import * as React from 'react';
 
 import type { Issue } from '../shared/checks.ts';
-import { authorsOf, bodyId, inLang, langField, langsOf, type Post } from '../shared/model.ts';
+import { authorsOf, bodyId, inLang, isBack, langField, langsOf, type Post } from '../shared/model.ts';
 import type { Caret } from '../shared/protocol.ts';
 import { listed, t } from '../shared/words.ts';
 import { postMenu, takePublishing, takeTitling } from './actions.ts';
@@ -13,7 +13,7 @@ import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from './icons.tsx';
 import {
-  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useKnows, useOthers, useText, useTrouble, useWorld, type Reading,
+  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useKnows, useOthers, useText, useToday, useTrouble, useWorld, type Reading,
 } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
@@ -27,6 +27,7 @@ import { go, Link, to } from './route.ts';
 import { Share } from './Share.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
+import { BackBar, StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
@@ -59,6 +60,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const writes = useAllows('write');
   const speaks = useAllows('suggest');
   const publishes = useAllows('publish');
+  const today = useToday();
   const narrow = useMedia(NARROW);
   const wide = useMedia('(min-width: 1180px)');
   const reading = useReading(post);
@@ -233,6 +235,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             />
             <p className="meta">
               {!note && <Byline post={post} fixed={!writes} />}
+              {!note && !post.live && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} />}
               <span>{lengthOf(info?.words ?? 0, lang)}</span>
               <Saved post={post} onHistory={() => setHistory(true)} />
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
@@ -271,6 +274,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       {history && <History post={post} lang={lang} onClose={() => setHistory(false)} />}
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
       {writes && <Agents post={post} lang={lang} looking={before !== null} onLook={setBefore} onPublish={() => setPublishing(true)} />}
+      {writes && !note && isBack(post, today) && !post.unread && !post.asked && <BackBar post={post} />}
       {docked && <Dock {...margin} onClose={undock} />}
       {narrow && sheet && (
         <div className="under" onPointerDown={(event) => { if (event.target === event.currentTarget) setSheet(false); }}>

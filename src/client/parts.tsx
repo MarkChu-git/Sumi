@@ -4,15 +4,15 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { mixWords } from '../shared/merge.ts';
-import type { Author, Post } from '../shared/model.ts';
+import { isBack, isDeferred, STAGES, type Author, type Post, type Stage } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import type { Permission } from './api.ts';
 import { useShell } from './App.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { useLastRelease, useNews } from './library.tsx';
+import { useKind, useLastRelease, useNews, useToday } from './library.tsx';
 import type { Shelf } from './route.ts';
 import { pictureUrl } from './sync/files.ts';
-import { Button, say } from './ui/ui.tsx';
+import { Button, day, say } from './ui/ui.tsx';
 
 export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
   const { openSide } = useShell();
@@ -24,18 +24,19 @@ export function Head({ sideOpen, children }: { sideOpen: boolean; children: Reac
   );
 }
 
-export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), published: t('Published'), unlisted: t('Unlisted'), archived: t('Archived') };
+export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), unlisted: t('Unlisted'), archived: t('Archived') };
 /** What stands in a part of the list. What was put away is only among its own. */
-export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post): boolean => {
+export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post, today: string): boolean => {
   if (shelf === 'archived' || post.archivedAt) return shelf === 'archived' && Boolean(post.archivedAt);
+  if (shelf === 'deferred' || isDeferred(post, today)) return (shelf === 'deferred' || shelf === 'all') && isDeferred(post, today);
   return shelf === 'all' || (shelf === 'drafts' ? !post.live : shelf === 'published' ? Boolean(post.live) : post.visibility === 'unlisted');
 };
 
 /** When it came out, or was last touched. */
 export const dateOf = (post: Post): string => (post.live ? post.publishedAt! : post.updatedAt);
-const rank = (post: Post) => (post.archivedAt ? 2 : post.live ? 1 : 0);
-/** What is still being written first, then what is out, and in each the latest. */
-export const inOrder = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => rank(a) - rank(b) || dateOf(b).localeCompare(dateOf(a)));
+const rank = (post: Post) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : 3 - STAGES.indexOf(post.stage));
+/** What is still being written first, the furthest along on top, then what is out, and in each the latest. What was put off goes by when it is back. */
+export const inOrder = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => rank(a) - rank(b) || (rank(a) === 5 && a.deferred.localeCompare(b.deferred)) || dateOf(b).localeCompare(dateOf(a)));
 
 /** Han text is counted by the character, the rest by the word. */
 export const lengthOf = (n: number, lang: string) => (/^(?:zh|ja)/u.test(lang) ? t('{n} character|{n} characters', { n }) : t('{n} word|{n} words', { n }));
@@ -53,13 +54,17 @@ export function Row({ icon, name, field, children }: { icon?: IconName; name: st
   return <div className="prop" data-field={field}><span className="prop-name">{icon && <Icon name={icon} />}<span>{name}</span></span><div className="prop-value">{children}</div></div>;
 }
 
-export type Standing = 'draft' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
+export type Standing = Stage | 'deferred' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
 export const STATE_NAMES: Record<Standing, string> = {
-  draft: t('Draft'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archived'),
+  idea: t('Idea'), writing: t('Writing@stage'), revising: t('Revising'), ready: t('Ready'), deferred: t('Deferred'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archived'),
 };
 
-/** How a post stands with its readers, in one word. */
+/** Until when something is out of the way, or was. */
+export const untilWords = (deferred: string): string => (deferred === 'someday' ? t('Deferred') : t('Deferred until {day}', { day: day(`${deferred}T00:00`) }));
+
+/** How far along a post is, or once it is out how it stands with its readers, in one word. */
 export function useStanding(post: Post): Standing {
+  const today = useToday();
   const news = useNews(post);
   const release = useLastRelease(post.id);
   if (post.archivedAt) return 'archived';
@@ -67,21 +72,37 @@ export function useStanding(post: Post): Standing {
     if (release.state === 'sent') return 'going';
     if (release.state === 'failed' || release.state === 'late') return 'trouble';
   }
-  if (!post.live) return 'draft';
+  if (!post.live) return isDeferred(post, today) ? 'deferred' : post.stage;
   return news ? 'news' : 'live';
 }
+
+/** How much of its ring is filled, in quarters. */
+const FULL: Partial<Record<Standing, number>> = { writing: 2, revising: 3, ready: 4 };
 
 export function Dot({ state }: { state: Standing }) {
   return (
     <svg className="dot" data-state={state} viewBox="0 0 14 14" width="14" height="14" role="img" aria-label={STATE_NAMES[state]}>
       <circle cx="7" cy="7" r="5.25" />
+      {FULL[state] && <circle cx="7" cy="7" r="1.5" pathLength="4" strokeDasharray={`${FULL[state]} 4`} className="dot-pie" />}
+      {state === 'deferred' && <path d="M7 4.2V7l1.900 1.300" />}
+      {state === 'archived' && <path d="M4.800 7h4.400" />}
       {state === 'live' && <path d="m4.6 7.2 1.7 1.7 3.2-3.6" />}
       {(state === 'news' || state === 'trouble') && <circle cx="7" cy="7" r="2" className="dot-in" />}
     </svg>
   );
 }
 
-export const PostDot = ({ post }: { post: Post }) => <Dot state={useStanding(post)} />;
+export function PostDot({ post }: { post: Post }) {
+  const standing = useStanding(post);
+  // A note is on its way nowhere.
+  return useKind(post) === 'notes' ? <Icon name="posts" /> : <Dot state={standing} />;
+}
+
+/** The same in a word. Only a draft whose day has come says so. */
+export function useStandingWords(post: Post): string {
+  const standing = useStanding(post);
+  return isBack(post, useToday()) || standing === 'deferred' ? untilWords(post.deferred) : STATE_NAMES[standing];
+}
 
 /** A one-line field that keeps what is typed to itself until it is done. */
 export function Line({ value, onSave, label, placeholder, prefix, lang, check, autoFocus, onLeave, ref }: {
@@ -145,7 +166,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
 export const FIELD_NAMES: Record<string, string> = {
   authors: t('Author'),
   title: t('Title'), excerpt: t('Excerpt'), seoTitle: t('Search title'), seoDescription: t('Search description'), slug: t('Address'), tags: t('Tags'), featured: t('Pin'), visibility: t('Visibility'),
-  credits: t('AI credits'), space: t('Space'), under: t('Space'), order: t('Space'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), lang: t('Language'),
+  stage: t('Status'), deferred: t('Status'), credits: t('AI credits'), space: t('Space'), under: t('Space'), order: t('Space'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), lang: t('Language'),
 };
 
 /** Where a place in a line is after others wrote in it. */

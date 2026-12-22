@@ -9,7 +9,7 @@ import { parse } from 'yaml';
 import type { App } from '../src/server/app.ts';
 import { OWNER } from '../src/server/auth.ts';
 import { takeBlock } from '../src/shared/blocks/file.ts';
-import { bodyId, MAIN, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
+import { bodyId, dayOf, MAIN, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
 import { AGENT, AGENT_DOES, ANSWERS, fortyDays, GUEST, OWNER_HERE, SETTINGS_HERE, SONGS, SPACES, TAGS } from './library.ts';
@@ -29,6 +29,8 @@ interface Front extends Partial<Omit<Post, 'tags' | 'authors'>> {
   unfilled?: string[];
   /** Whether a link to the note is out. */
   open?: boolean;
+  /** For how many days from now it is put off. */
+  deferFor?: number;
 }
 export interface DemoPost { slug: string; folder: string; front: Front; text: string; /** The same in other languages. */ others: Record<string, { front: Front; text: string }> }
 
@@ -126,13 +128,13 @@ export async function fill(app: App): Promise<void> {
   // Notes from the top down: one lies under another only once that is there.
   const depth = ({ front }: DemoPost): number => { const above = front.under && posts.find((post) => post.front.id === front.under); return above ? 1 + depth(above) : 0; };
   for (const { slug, folder, front, text, others } of posts.sort((a, b) => depth(a) - depth(b))) {
-    const { id, cover, coverAlt, coverCaption, tags = [], authors = [], open, unfilled = [], ...fields } = front;
+    const { id, cover, coverAlt, coverCaption, tags = [], authors = [], open, unfilled = [], deferFor, ...fields } = front;
     const by = cover ? CREDITS[cover] : undefined;
     const site = SPACES[folder]?.set.kind !== 'notes';
     const at = fields.publishedAt ?? '2026-06-20T09:00:00+08:00';
     const langs = Object.keys(others);
     put('post', id!, {
-      ...fields, ...(site ? { slug } : {}), space: SPACES[folder]?.id ?? MAIN, langs,
+      ...fields, ...(deferFor === undefined ? {} : { deferred: dayOf(new Date(Date.now() + deferFor * 24 * 60 * 60_000)) }), ...(site ? { slug } : {}), space: SPACES[folder]?.id ?? MAIN, langs,
       tags: tags.map((tag) => `demo-tag-${tag}`), authors: authors.map((name) => `demo-${name}`),
       ...(cover ? { shareImage: find(cover), shareImageAlt: coverAlt ?? '', shareImageCaption: coverCaption ?? '', shareImageBy: { name: by!.by, url: by!.url } } : {}),
       ...Object.fromEntries(Object.entries(others).flatMap(([lang, other]) => Object.entries(other.front).map(([field, value]) => [`${field}:${lang}`, value]))),

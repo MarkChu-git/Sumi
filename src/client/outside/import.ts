@@ -231,6 +231,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       publishedAt: post.publishedAt,
       authors: authorIds([...new Set(post.authors ?? [])].filter(Boolean).slice(0, 20)),
       ...(post.archived ? { archivedAt: new Date().toISOString() } : {}),
+      ...(post.stage ? { stage: post.stage } : {}), ...(post.deferred ? { deferred: post.deferred } : {}),
     }, post.id);
     if (!sync.settings.languages.includes(lang)) sync.set({ languages: [...sync.settings.languages, lang] });
     const { fields, credits } = await put(id, post);

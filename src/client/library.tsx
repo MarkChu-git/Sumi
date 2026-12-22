@@ -10,7 +10,7 @@ import * as Y from 'yjs';
 import type { BlockFields } from '../shared/blocks/define.ts';
 import { blocksOf } from '../shared/blocks/draw.ts';
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
-import { addressOf, bodyId, hasNews, inLang, isPerson, langsOf, MAIN, OWNER, type Block, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
+import { addressOf, bodyId, dayOf, hasNews, inLang, isPerson, langsOf, MAIN, OWNER, type Block, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
 import { may, type Ability, type Permission } from '../shared/may.ts';
 import type { AgentState } from '../shared/protocol.ts';
 import { markupOf } from '../shared/text/html.ts';
@@ -160,6 +160,14 @@ export function useNeeds(): ReadonlyMap<string, Caller> {
     return by ? [[post.id, by] as const] : [];
   })), [posts, waiting]);
 }
+
+const tick = (listener: () => void) => {
+  const timer = window.setInterval(listener, 60_000);
+  document.addEventListener('visibilitychange', listener);
+  return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', listener); };
+};
+/** The day it is, also on a page left open over midnight. */
+export const useToday = (): string => React.useSyncExternalStore(tick, () => dayOf());
 
 export function useLastRelease(post: string): Release | undefined {
   return useReleases().filter((release) => release.post === post).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
