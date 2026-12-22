@@ -182,6 +182,16 @@ export class Sync {
     return this.disk.trouble || shut.length > 0 || pending.length > 0 || asides.length > 0 || bodies.some(isDirty);
   }
 
+  /** What was written here and never sent, for somebody who is not let in any more. It all stays where it is. */
+  async unsentTexts(): Promise<{ title: string; doc: Y.Doc }[]> {
+    const owed = (await this.disk.bodies()).filter(isDirty);
+    return Promise.all(owed.map(async ({ body }) => {
+      const doc = new Y.Doc();
+      await this.glance(body, (text) => Y.applyUpdate(doc, Y.encodeStateAsUpdate(text)));
+      return { title: this.posts.find(({ id }) => id === postOfBody(body))?.title ?? '', doc };
+    }));
+  }
+
   /** Whether there is anything to show before the server answers. */
   get hasCopy(): boolean { return this.lastSync > 0 || this.pending.length > 0; }
 

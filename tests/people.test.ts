@@ -415,7 +415,7 @@ test('somebody is invited to one post by name, and sees that post and nothing ar
   store.apply(tx('tag', 'create', 'tag-known', { name: '雨' }));
   store.apply(tx('tag', 'create', 'tag-secret', { name: '体检' }));
   store.apply(tx('post', 'create', 'post-above', { space: 'space-secret', title: '上面那篇' }));
-  store.apply(tx('post', 'create', 'post-lent', { space: 'space-secret', title: '屋顶', under: 'post-above', tags: ['tag-known'] }));
+  store.apply(tx('post', 'create', 'post-lent', { space: 'space-secret', title: '屋顶', under: 'post-above', deferred: '2027-03-09', tags: ['tag-known'] }));
   store.apply(tx('post', 'create', 'post-below', { space: 'space-secret', title: '下面那篇', under: 'post-lent', tags: ['tag-secret'] }));
   store.write('post-lent', letters('雨停了'));
   await invite('bystander@example.com', { spaces: ['space-shared'] });
@@ -440,7 +440,7 @@ test('somebody is invited to one post by name, and sees that post and nothing ar
   const theirs = await line(cookie);
   const told = JSON.stringify(theirs.heard);
   for (const word of ['屋顶', 'tag-known', 'shared-notes']) expect(told).toContain(word);
-  for (const word of ['space-secret', '日记', 'post-above', 'post-below', '上面', '下面', '体检', 'post-secret', 'post-shared', '一起写']) expect(told).not.toContain(word);
+  for (const word of ['space-secret', '日记', 'post-above', 'post-below', '上面', '下面', '体检', 'post-secret', 'post-shared', '一起写', '2027-03-09']) expect(told).not.toContain(word);
 
   // What goes on beside it is not heard, what happens to it is, and still not where it is.
   store.apply(tx('post', 'update', 'post-below', { title: '还是下面' }));
@@ -454,8 +454,8 @@ test('somebody is invited to one post by name, and sees that post and nothing ar
   expect(await until(() => theirs.frames.shift())).toMatchObject({ kind: BODY.ack, body: 'post-lent' });
   const now = people.member(id)!;
   const ask = (...what: Parameters<typeof tx>) => people.trouble(now, tx(...what));
-  expect(ask('post', 'update', 'post-lent', { title: 'x' })).toBeNull();
-  for (const set of [{ archivedAt: 'x' }, { order: 2 }, { under: 'post-below' }, { visibility: 'draft' }]) expect(ask('post', 'update', 'post-lent', set)).toBe('may');
+  expect(ask('post', 'update', 'post-lent', { title: 'x', stage: 'ready' })).toBeNull();
+  for (const set of [{ archivedAt: 'x' }, { deferred: 'someday' }, { order: 2 }, { under: 'post-below' }, { visibility: 'draft' }]) expect(ask('post', 'update', 'post-lent', set)).toBe('may');
   expect(ask('post', 'delete', 'post-lent')).toBe('may');
   expect(ask('post', 'update', 'post-below', { title: 'x' })).toBe('gone');
   for (const space of ['shared-notes', 'space-secret', MAIN]) expect(ask('post', 'create', 'post-made', { space })).toBe('space');

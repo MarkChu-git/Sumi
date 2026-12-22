@@ -496,7 +496,7 @@ function Account() {
         <>
           <Row name={t('Face')}><FacePicker look={person.avatar} size={36} onChange={(avatar) => { setPerson({ ...person, avatar }); rename({ avatar }); }} /></Row>
           <Row name={t('Your name')}><Line label={t('Your name')} value={person.name} check={(name) => (name ? { good: name } : { bad: t('Required') })} onSave={(name) => rename({ name })} /></Row>
-          <Row name={t('Email')}><Line label={t('Email')} value={person.email} check={(email) => (email || !(person.password || library.owner) ? { good: email } : { bad: t('Required') })} onSave={(email) => rename({ email })} /></Row>
+          <Row name={t('Email')}><Line label={t('Email')} value={person.email} placeholder={t('Add')} check={(email) => (email || !(person.password || library.owner) ? { good: email } : { bad: t('Required') })} onSave={(email) => rename({ email })} /></Row>
           <Row name={t('Password')}>
             {person.password && Boolean(seen?.passkeys.length) && <Button onClick={() => void api.dropPassword().then(() => { askAgain(ask.me); say(t('Removed')); }, failed)}>{t('Remove')}</Button>}
             <Button kind="plain" onClick={() => (person.email ? setChanging(true) : say(t('Fill in your email first'), { bad: true }))}>{person.password ? t('Change@password') : t('Set@password')}</Button>

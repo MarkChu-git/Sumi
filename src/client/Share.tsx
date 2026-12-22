@@ -6,8 +6,8 @@ import * as React from 'react';
 
 import { LENDS, seesPost, seesSpace, type Permission } from '../shared/may.ts';
 import { below, isLent, OWNER, type Post, type Space } from '../shared/model.ts';
-import { t, titled } from '../shared/words.ts';
-import { ask, askAgain } from './answers.ts';
+import { t } from '../shared/words.ts';
+import { ask, askAgain, useAskAgain } from './answers.ts';
 import { api, Refused, type Member } from './api.ts';
 import { Ask } from './Docs.tsx';
 import { Icon } from './icons.tsx';
@@ -53,6 +53,8 @@ export async function takeBack(person: Member, place: string): Promise<void> {
 function WithPeople({ place, isIn, sees }: { place: string; /** Whether they see the whole space it is in. */ isIn: (person: Member) => boolean; sees: (person: Member) => boolean }) {
   const { library } = useWorld();
   const people = useQuery(ask.people);
+  // Heard of as soon as somebody comes in, or calls themselves something else.
+  useAskAgain(ask.people, library.people);
   const [who, setWho] = React.useState('');
   const [level, setLevel] = React.useState<Permission>('write');
   const [wrong, setWrong] = React.useState('');
@@ -114,7 +116,7 @@ function WithPeople({ place, isIn, sees }: { place: string; /** Whether they see
                 <span className="lend-name">{calledOf(person)}{note && <span>{note}</span>}</span>
                 {lent ? <LentLevel value={lent.may} label={calledOf(person)} more={more} onChange={(may) => change(person, may)} /> : <span className="lend-fixed">{person.without.length ? t('Custom@may') : PERSON_MAY[person.may]}</span>}
               </div>
-              {made?.id === person.id && <div className="lend-made"><b>{t('Send this link to {name}', { name: calledOf(person) })}</b><Handed link={made.link} /></div>}
+              {made?.id === person.id && !person.seenAt && <div className="lend-made"><b>{t('Send this link to {name}', { name: calledOf(person) })}</b><Handed link={made.link} /></div>}
             </li>
           );
         })}
@@ -180,7 +182,7 @@ export function Share({ post }: { post: Post }) {
 export function ShareSpace({ space, onClose }: { space: Space; onClose: () => void }) {
   return (
     <Dialog onClose={onClose} className="dialog-sure dialog-lend" label={t('Share')}>
-      <h2>{t('Share {name}', { name: titled(spaceName(space)) })}</h2>
+      <h2>{t('Share {name}', { name: spaceName(space) })}</h2>
       <div className="lend-all">
         <WithPeople place={space.id} isIn={() => false} sees={(person) => seesSpace(person, space.id)} />
       </div>

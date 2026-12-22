@@ -77,7 +77,7 @@ async function isMeant(world: World, post: Post, space: string): Promise<boolean
   const names = people.filter((person) => seesSpace(person, space) && moved.some((one) => !seesPost(person, one))).map(({ name, email }) => name || email);
   if (!names.length) return true;
   const to = world.sync.spaces.find(({ id }) => id === space);
-  return sure(t('Move to {name}?', { name: titled(to ? roomName(to) : '') }), t('Move'), t('{names} can see {title} there', { names: listed(names), title: titled(titleOf(post)) }), t('Cancel'), 'main');
+  return sure(t('Move to {name}?', { name: to ? roomName(to) : '' }), t('Move'), t('{names} can see {title} there', { names: listed(names), title: titled(titleOf(post)) }), t('Cancel'), 'main');
 }
 
 function mayGo(world: World, post: Post, space: string, target?: Post): boolean {

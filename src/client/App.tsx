@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from '@tanstack/react-router';
 import * as React from 'react';
+import type * as Y from 'yjs';
 
 import { isLent, MAIN, postOfBody } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
@@ -216,9 +217,20 @@ async function handBack({ sync, asMarkdown }: World): Promise<void> {
   if (!texts.length) return;
   const yes = await sure(t('You can no longer write there'), t('Save as a file'), t('{n} text was not sent in time and is only in this browser|{n} texts were not sent in time and are only in this browser', { n: texts.length }), t('Later'), 'main');
   if (!yes) return;
+  saveTexts(texts, asMarkdown);
+  await sync.dropShut();
+}
+
+/** The same for somebody who is out altogether. With a way in they can also come back, and then it is sent. */
+export async function keepUnsent({ sync, library, asMarkdown }: World): Promise<void> {
+  if (library.owner) return;
+  const texts = await sync.unsentTexts().catch(() => []);
+  if (texts.length && await sure(t('Signed out'), t('Save as a file'), t('{n} text was not sent in time and is only in this browser|{n} texts were not sent in time and are only in this browser', { n: texts.length }), t('Later'), 'main')) saveTexts(texts, asMarkdown);
+}
+
+function saveTexts(texts: { title: string; doc: Y.Doc }[], asMarkdown: World['asMarkdown']): void {
   const whole = texts.map(({ title, doc }) => `# ${title.trim() || t('Untitled')}\n\n${asMarkdown(doc)}\n`).join('\n---\n\n');
   save(new Blob([whole], { type: 'text/markdown' }), `${((texts.length === 1 && texts[0]!.title.trim()) || 'inkstone').replace(/[\\/:*?"<>|]/gu, '-')}.md`);
-  await sync.dropShut();
 }
 
 /** The strip at the edge that brings the sidebar out for a look. */
