@@ -27,6 +27,7 @@ import { go, Link, to } from './route.ts';
 import { Share } from './Share.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
+import { callTab } from './tab.ts';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { TROUBLE } from './trouble.ts';
@@ -86,7 +87,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const marginOpen = !narrow && side === 'margin';
   const besideOpen = beside && !main && wide;
 
-  React.useEffect(() => { document.title = `${titleOf(post, lang)} · ${name}`; }, [post, lang, name]);
+  React.useEffect(() => { callTab(titleOf(post, lang), name); }, [post, lang, name]);
   // A post just begun starts at its title.
   React.useEffect(() => {
     if (takeTitling(post.id)) { title.current?.focus({ preventScroll: true }); title.current?.select(); }

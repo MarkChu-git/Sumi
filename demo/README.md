@@ -32,6 +32,8 @@ ORIGIN=https://demo.example.com docker compose -f demo/compose.yaml up -d --buil
   or all visitors count as one.
 - A visitor can write 8 MB and upload nothing. An address gets 20 copies an hour,
   and there are 300 at most.
+- Search engines get the first page and the manual, a page for each language. What
+  they are told is in `demo/share.ts`; everything else asks to be left out.
 - The server asks no address that a visitor names, so buckets, repositories and
   hooks do not connect.
 

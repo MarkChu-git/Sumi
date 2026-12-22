@@ -42,7 +42,7 @@ Requests come in through [Hono](https://hono.dev), a file per subject in `src/se
 ## Things to keep to
 
 - Server code outside `machine.ts` runs in both places, so it uses neither `Bun` nor `node:fs`, and starts nothing when a module loads.
-- A change to what somebody sees or does comes with the change to its page in the manual, in both languages. A new page is named in `SHELF` in `src/client/Docs.tsx`; one called like a page of settings gives that page its question mark.
+- A change to what somebody sees or does comes with the change to its page in the manual, in both languages. A new page is named in `SHELF` in `src/client/docs.ts`; one called like a page of settings gives that page its question mark.
 - A new kind of content goes into `demo/posts/one-of-everything.md`. A test asks for it.
 - A new setting gets a type, a default and a check in `src/shared/model.ts`. Storing and syncing come with that.
 - Colours, faces and spacing are custom properties at the top of `src/client/styles.css`.

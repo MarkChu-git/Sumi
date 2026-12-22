@@ -1,4 +1,4 @@
-# 接到 Next.js
+# 发布到 Next.js
 
 从零开始，到文章出现在你自己的 Next.js 网站上。网站从 Inkstone 读文章，文章有变化时，Inkstone 会通知网站。
 

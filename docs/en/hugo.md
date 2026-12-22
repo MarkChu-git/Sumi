@@ -1,4 +1,4 @@
-# With Hugo
+# Publish to Hugo
 
 From nothing to a post on your own Hugo site. Inkstone writes each post into the site's repository as Markdown, and whatever builds the site on a push does the rest.
 

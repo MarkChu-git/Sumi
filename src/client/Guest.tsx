@@ -14,6 +14,7 @@ import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.
 import { Logo } from './Marks.tsx';
 import { lengthOf } from './parts.tsx';
 import type { Post } from '../shared/model.ts';
+import { callTab } from './tab.ts';
 import { ago, Button, NARROW, useLatest, useMedia } from './ui/ui.tsx';
 
 export function GuestDoor({ of: key }: { of: string }) {
@@ -50,7 +51,7 @@ function Note() {
   const shown = useShown(threads, draft);
   const beside = !narrow && speaks && (wanted ?? threads.length > 0);
   const title = note.title.trim() || t('Untitled');
-  React.useEffect(() => { document.title = `${title} · ${settings.name}`; }, [title, settings.name]);
+  React.useEffect(() => { callTab(title, settings.name); }, [title, settings.name]);
 
   const look = useLatest((id: string | null) => { setActive(id); if (id) setWanted(true); });
   const begin = useLatest((place: Draft) => { setActive(null); setDraft(place); setWanted(true); });

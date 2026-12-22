@@ -1,4 +1,4 @@
-# With Hexo
+# Publish to Hexo
 
 From nothing to a post on your own Hexo site. Inkstone writes each post into the site's repository as Markdown, and whatever builds the site on a push does the rest.
 

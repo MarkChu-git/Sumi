@@ -20,6 +20,7 @@ import { Awaited, Guide, turnShortcuts } from './Shortcuts.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { TagPage, Tags } from './Tags.tsx';
 import { useSpaces } from './spaces.tsx';
+import { Tab } from './Tab.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
@@ -118,7 +119,6 @@ export function App() {
 
   React.useEffect(() => setDrawer(false), [route]);
   React.useEffect(() => { if (side || narrow) setPeek(false); }, [side, narrow]);
-  React.useEffect(() => { if (route.page !== 'post') document.title = settings.name; }, [route, settings.name]);
   // An agent may have made a widget while nobody was here to see how tall it is.
   React.useEffect(() => {
     const look = () => { if (!document.hidden && navigator.onLine) void lookAtNew().catch(() => undefined); };
@@ -137,6 +137,7 @@ export function App() {
 
   return (
     <ShellContext.Provider value={shell}>
+      <Tab />
       <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
         {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true" />}
         {!narrow && !side && !peek && <Peek onPeek={() => setPeek(true)} />}
@@ -181,6 +182,7 @@ pages.tag.update({
   },
 });
 pages.docs.update({ component: () => <DocsPage {...pages.docs.useParams()} sideOpen={useSide()} /> });
+pages.told.update({ component: () => <DocsPage doc={pages.told.useParams().doc} sideOpen={useSide()} /> });
 pages.settings.update({ component: () => <Settings {...pages.settings.useParams()} sideOpen={useSide()} /> });
 /** The rest of the app is still there, and what was written is kept. */
 const Failed = () => (
