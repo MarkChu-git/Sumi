@@ -544,6 +544,44 @@ svg.logo { border-radius: 0; color: var(--ink); }
 
 .dialog-pictures { width: min(940px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 48px)); background: var(--page); }
 .dialog-pictures .dialog-in { height: 100%; }
+.dialog-crop { width: min(860px, calc(100vw - 24px)); background: var(--page); }
+.crop-stage { container-type: size; display: grid; place-items: center; height: min(560px, calc(100dvh - 180px)); margin: 24px; }
+.crop-stage p { color: var(--ink-2); }
+.crop-picture { position: relative; width: min(100cqw, 100cqh * var(--whole, 1)); opacity: 0; touch-action: none; user-select: none; }
+.crop-picture[data-ready] { opacity: 1; transition: opacity 160ms; }
+.crop-picture img { display: block; width: 100%; aspect-ratio: var(--whole); border-radius: 3px; }
+/* What goes is still there, in the dark. */
+.crop-dim { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; }
+.crop-dim span { position: absolute; box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.55); }
+.crop-frame { position: absolute; outline: none; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.9); cursor: move; }
+.crop-frame, .crop-dim span { transition: left 200ms var(--ease), top 200ms var(--ease), width 200ms var(--ease), height 200ms var(--ease); }
+.crop-stage[data-held] :is(.crop-frame, .crop-dim span) { transition: none; }
+/* Thirds, for as long as it moves. */
+.crop-frame::before, .crop-frame::after { content: ''; position: absolute; opacity: 0; transition: opacity 160ms; pointer-events: none; }
+.crop-frame::before { inset: 0 33.333%; border-inline: 1px solid rgb(255 255 255 / 0.4); }
+.crop-frame::after { inset: 33.333% 0; border-block: 1px solid rgb(255 255 255 / 0.4); }
+.crop-stage[data-held] .crop-frame::before, .crop-stage[data-held] .crop-frame::after { opacity: 1; }
+.crop-frame i { position: absolute; z-index: 1; filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.45)); }
+.crop-frame i:is([data-hold='n'], [data-hold='s']) { inset-inline: 12px; height: 20px; cursor: ns-resize; }
+.crop-frame i:is([data-hold='e'], [data-hold='w']) { inset-block: 12px; width: 20px; cursor: ew-resize; }
+.crop-frame i[data-hold='n'] { top: -10px; }
+.crop-frame i[data-hold='s'] { bottom: -10px; }
+.crop-frame i[data-hold='w'] { left: -10px; }
+.crop-frame i[data-hold='e'] { right: -10px; }
+.crop-frame i[data-hold='nw'], .crop-frame i[data-hold='ne'], .crop-frame i[data-hold='sw'], .crop-frame i[data-hold='se'] { z-index: 2; width: 28px; height: 28px; }
+.crop-frame i[data-hold='nw'] { top: -10px; left: -10px; cursor: nwse-resize; }
+.crop-frame i[data-hold='ne'] { top: -10px; right: -10px; rotate: 90deg; cursor: nesw-resize; }
+.crop-frame i[data-hold='se'] { right: -10px; bottom: -10px; rotate: 180deg; cursor: nwse-resize; }
+.crop-frame i[data-hold='sw'] { bottom: -10px; left: -10px; rotate: 270deg; cursor: nesw-resize; }
+.crop-frame i[data-hold='nw']::before, .crop-frame i[data-hold='ne']::before, .crop-frame i[data-hold='sw']::before, .crop-frame i[data-hold='se']::before { content: ''; position: absolute; inset: 7px 5px 5px 7px; border: solid #fff; border-width: 3px 0 0 3px; border-top-left-radius: 2px; }
+.crop-frame:focus-visible { box-shadow: 0 0 0 1.5px #fff; }
+.crop-foot { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); }
+.crop-size { flex: 1; padding-inline: 6px; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 640px) {
+  .crop-stage { height: min(400px, 100dvh - 200px, 100vw); margin: 16px; }
+  .crop-foot { flex-wrap: wrap; }
+  .crop-foot .segments { flex: 1 0 calc(100% - 48px); }
+}
 .pictures { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .pictures-top { display: flex; flex: none; align-items: center; gap: 6px; padding: 10px 10px 10px 18px; border-bottom: 1px solid var(--line); }
 .pictures-top > .icon { flex: none; color: var(--ink-3); }
@@ -1079,7 +1117,17 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .prose img, .prose video { max-width: 100%; height: auto; }
 .prose .is-empty::before { content: attr(data-placeholder); float: left; height: 0; color: var(--ink-3); opacity: 0.7; pointer-events: none; }
 .prose .ProseMirror-selectednode { outline: 0; }
-.prose hr.ProseMirror-selectednode, .ed-block[data-selected] { border-radius: 4px; outline: 2px solid color-mix(in oklab, var(--accent) 65%, transparent); outline-offset: 5px; }
+/* What is picked has one line around it, on the edge of what is seen and as round as that. A field that asks has its own. */
+.prose hr.ProseMirror-selectednode,
+.ed-block[data-selected]:is(.ed-toggle, .ed-callout, .ed-audio:not(:has(.song-field))),
+.ed-block[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)),
+.ed-block[data-selected] :is(.song, .song-empty, .ed-link-card, .ed-press-text),
+.ed-html[data-selected] { outline: 2px solid color-mix(in oklab, var(--accent) 65%, transparent); }
+.prose hr.ProseMirror-selectednode { border-radius: 4px; outline-offset: 5px; }
+:is(.ed-toggle, .ed-html)[data-selected] { border-radius: 8px; outline-offset: 6px; }
+.ed-block[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)) { border-radius: 8px; outline-offset: 2px; }
+.ed-block[data-selected] .ed-press-text { outline-offset: 2px; }
+.ed-block[data-selected]:is(.ed-callout, .ed-audio), .ed-block[data-selected] :is(.song, .song-empty, .ed-link-card) { outline-offset: -1px; }
 .ed-dropcursor { border-radius: 2px; background: var(--accent); }
 .ed-rest { min-height: max(160px, 30vh); cursor: text; }
 
@@ -1128,7 +1176,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-broken[data-quiet] { background: var(--hover); }
 .ed-broken[data-quiet] strong { color: inherit; }
 
-.ed-music { position: relative; margin-block: 1.3em; font-family: var(--sans); }
+.ed-music { position: relative; width: min(400px, 100%); margin-block: 1.3em; font-family: var(--sans); }
 .song { display: flex; align-items: center; gap: 14px; height: 72px; padding: 10px 18px 10px 10px; }
 .song-art { position: relative; flex: none; width: 52px; height: 52px; border-radius: 7px; background: var(--press); overflow: hidden; }
 .song-art:disabled { opacity: 1; }
@@ -1146,11 +1194,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .song-ghost { gap: 8px; }
 .song-ghost i { width: 148px; height: 11px; border-radius: 3px; background: var(--press); }
 .song-ghost i + i { width: 92px; }
-.song-change { position: absolute; top: 20px; right: 12px; font-size: 13px; line-height: 20px; opacity: 0; }
-.prose[contenteditable='true'] .ed-music:is(:hover, [data-selected]) .song { padding-right: 76px; }
-.ed-music:is(:hover, [data-selected]) .song-change, .song-change:focus-visible { opacity: 1; }
 .song-field { position: relative; }
-.song-ask { display: flex; align-items: center; gap: 12px; height: 68px; padding: 0 12px 0 18px; border-radius: 12px; background: var(--hover); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent); }
+.song-ask { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 10px 0 16px; border-radius: 12px; background: var(--hover); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent); }
 .song-ask[data-bad] { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--danger) 55%, transparent); }
 .song-ask > .icon { color: var(--ink-3); }
 .song-ask input { flex: 1; font-size: 15px; }
@@ -1158,7 +1203,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .song-ask[data-bad] + .song-note { color: var(--danger); }
 .prose .song-results.ed-floating { width: 100%; padding: 4px; }
 .song-results img { display: block; flex: none; border-radius: 4px; background: var(--press); }
-.song-empty { width: 100%; height: 68px; padding: 0 18px; border-radius: 12px; background: var(--danger-soft); font-size: 15px; color: var(--danger); }
+.song-empty { width: 100%; height: 52px; padding: 0 18px; border-radius: 12px; background: var(--danger-soft); font-size: 15px; color: var(--danger); }
 
 /* --- Cards: whatever is more than a line of text ------------------------------------------ */
 
@@ -1173,16 +1218,20 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* One line under a cover, a picture, a gallery, a film: the same everywhere. */
 .ed-caption { min-height: 21px; margin: 10px 0 0; font: 420 13.5px/21px var(--sans); color: var(--ink-3); text-align: center; }
 /* One that is not there leaves no more room than a gap between blocks. */
-.ed-card:not(.ed-here .ed-card):has(> .ed-caption[data-empty]) { margin-bottom: 4px; }
+.ed-card:not(.ed-inside .ed-card):has(> .ed-caption[data-empty]) { margin-bottom: 4px; }
 .ed-caption a { text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .ed-caption a:hover { color: var(--ink-2); text-decoration-color: currentColor; }
 .ed-caption[data-empty] { position: relative; }
 .ed-caption[data-empty]::before { content: attr(data-placeholder); position: absolute; inset-inline: 0; opacity: 0; pointer-events: none; transition: opacity var(--quick); }
-.ed-card:is(:hover, [data-selected]) .ed-caption[data-empty]::before, .ed-here .ed-caption[data-empty]::before { opacity: 0.75; }
+.ed-card:is(:hover, [data-selected]) .ed-caption[data-empty]::before, .ed-inside .ed-caption[data-empty]::before { opacity: 0.75; }
 
 /* What can be done with a card. Waits a moment, so that passing over is not asking. */
 .ed-tools { position: absolute; z-index: 3; top: 10px; right: 10px; display: flex; gap: 1px; padding: 3px; border-radius: 9px; background: var(--raise); box-shadow: var(--shadow); font-family: var(--sans); opacity: 0; visibility: hidden; transition: opacity 40ms, visibility 0s 40ms; }
-:is(.ed-card, .cover):is(:hover, :focus-within, [data-selected]) .ed-tools, .ed-tools:has([aria-expanded='true']) { opacity: 1; visibility: visible; transition: opacity 60ms 100ms, visibility 0s 100ms; }
+:is(.ed-card, .ed-music, .cover):is(:hover, :focus-within, [data-selected]) .ed-tools, .ed-tools:has([aria-expanded='true']) { opacity: 1; visibility: visible; transition: opacity 60ms 100ms, visibility 0s 100ms; }
+/* Over a picture there is room for them. A sheet of one line they would cover, so they stand on top of it. */
+:is(.ed-audio, .ed-music, .ed-media:has(> .ed-link-card[data-small])) > .ed-tools { top: auto; right: 0; bottom: calc(100% + 5px); }
+:is(.ed-audio, .ed-music, .ed-media:has(> .ed-link-card[data-small])) > .ed-tools::after { content: ''; position: absolute; inset: 100% 0 auto; height: 7px; }
+.ed-media:has(> .ed-link-card[data-small]) { width: fit-content; max-width: 100%; }
 .ed-tools .button { height: 26px; min-width: 26px; padding: 0 5px; border-radius: 6px; }
 .ed-tools .button-icon { width: 26px; padding: 0; }
 .ed-widths { display: flex; gap: 1px; margin-right: 4px; padding-right: 5px; border-right: 1px solid var(--line); }
@@ -1222,8 +1271,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-video .ed-media:has([data-tall]) { width: fit-content; margin-inline: auto; }
 /* Things from elsewhere and things to press are sheets with an edge. A ground of its own is for words that are set apart. */
 .ed-audio, .song, .ed-link-card { border-radius: 12px; background: var(--page); box-shadow: inset 0 0 0 1px var(--line-2); font-family: var(--sans); transition: background-color 150ms; }
-.ed-audio { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 10px 18px 10px 10px; }
-.ed-audio:has(> .song-field) { display: block; padding: 0; background: none; box-shadow: none; }
+.ed-audio { width: min(480px, 100%); display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 10px 18px 10px 10px; }
+.ed-audio:has(> .song-field) { display: block; min-height: 0; padding: 0; background: none; box-shadow: none; }
 .ed-audio .song-art img { width: 100%; height: 100%; object-fit: cover; }
 .ed-audio-text { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; min-width: 0; }
 .ed-audio-title { font-size: 15px; font-weight: 580; line-height: 24px; }
@@ -1247,7 +1296,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-link-text small img { flex: none; border-radius: 4px; }
 .ed-link-image { --round: 7px; flex: none; align-self: stretch; width: 184px; height: auto; max-height: 124px; margin: 8px; border-radius: 7px; object-fit: cover; }
 /* With nothing but a name it is one line. */
-.ed-link-card[data-small] { min-height: 0; }
+.ed-link-card[data-small] { width: fit-content; max-width: 100%; min-height: 0; }
 .ed-link-card[data-small] .ed-link-text { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; padding-block: 13px; }
 .ed-link-card[data-small] b { -webkit-line-clamp: 1; }
 .ed-link-card[data-small] small { flex: none; max-width: 40%; margin: 0; padding: 0; }
@@ -1472,6 +1521,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .mark-letter { border-radius: 50%; background: var(--press); font-size: 10px; font-weight: 600; line-height: 1; color: var(--ink-2); }
 .mark i { width: 14px; height: 14px; background: currentColor; mask: center / contain no-repeat; }
 .mark img { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.agent-bar .mark { width: 34px; height: 34px; border-radius: 50%; background: var(--press); font-size: 15px; }
+.agent-bar .mark i { width: 20px; height: 20px; }
 .login-both .mark { width: 44px; height: 44px; font-size: 20px; }
 .login-both .mark i { width: 36px; height: 36px; }
 
@@ -1537,8 +1588,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .step-mark i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
 [data-state='now'] .step-mark i { width: 12px; height: 12px; border: 1.5px solid var(--line-2); border-top-color: var(--accent); background: none; animation: turn 800ms linear infinite; }
 
-.agent-bar { position: absolute; z-index: 20; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(560px, calc(100% - 24px)); padding: 10px 10px 10px 14px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise 180ms var(--ease); }
-.agent-said { flex: 1; min-width: 0; margin: 0 16px 0 8px; }
+.agent-bar { position: absolute; z-index: 20; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(560px, calc(100% - 24px)); padding: 10px 10px 10px 12px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise 180ms var(--ease); }
+.agent-said { flex: 1; min-width: 0; margin: 0 16px 0 7px; }
 .agent-said p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
 .agent-said p + p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 12px; line-height: 18px; font-weight: 450; color: var(--ink-3); white-space: normal; }
 
@@ -1670,7 +1721,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
   .set-sites .line { width: 100%; }
   .set-sites .line input { margin: 0 -8px; width: calc(100% + 16px); text-align: start; }
   .agent-bar { flex-wrap: wrap; width: calc(100% - 24px); }
-  .agent-said { flex: 1 0 calc(100% - 48px); }
+  .agent-said { flex: 1 0 calc(100% - 64px); margin-right: 0; }
   .agent-bar .button:first-of-type { margin-left: auto; }
 }
 
@@ -1688,12 +1739,12 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
   .chip { height: 32px; }
   .ed-bar button { min-width: 40px; height: 40px; }
   /* Nothing hovers here, so what waits for a pointer cannot. */
-  .song-change, .credit .button { opacity: 1; }
+  .credit .button { opacity: 1; }
   .cover .ed-tools { opacity: 1; visibility: visible; }
   .ed-tools .button { height: 34px; min-width: 34px; }
   .ed-cell-tools .button { height: 32px; min-width: 32px; }
   .ed-card[data-selected] .ed-cell-tools { opacity: 1; }
-  .ed-card:not([data-selected]):not(:focus-within) .ed-tools { opacity: 0; visibility: hidden; }
+  :is(.ed-card, .ed-music):not([data-selected]):not(:focus-within) .ed-tools { opacity: 0; visibility: hidden; }
   .wall li::after, .wall a { opacity: 1; }
   .wall a { font-size: 11px; }
   /* No gutter to stand in, and nothing to hover with: at the end of the empty line. */
@@ -1784,8 +1835,6 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-widget > .ed-broken { min-height: 0; margin-top: 8px; padding: 8px 8px 8px 14px; font-family: var(--sans); }
 .ed-widget > .ed-broken .button { flex: none; }
 .ed-make { margin: 0; font: 13px/20px var(--sans); }
-/* The box shows by itself where one is. */
-.prose :is(.ed-here, .ed-widget):has(.ed-make:focus-within) { outline: 0; }
 .ed-media + .ed-make { margin-top: 8px; }
 .ed-make > .area { display: block; resize: none; field-sizing: content; }
 .ed-make > .ed-make-code { max-height: min(420px, 60dvh); font: 12.5px/20px var(--code); tab-size: 2; white-space: pre; }
