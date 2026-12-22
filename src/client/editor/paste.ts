@@ -10,7 +10,7 @@ import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
 import { parseMusicDirective, type SongSource } from '../../shared/text/music-input.ts';
 import { kindOf, runs } from '../../shared/text/widget-code.ts';
 import { bring, settleHeadings } from '../outside/bring.ts';
-import { settleMarkdown, shownAs } from '../outside/text.ts';
+import { pairedNotes, settleMarkdown, shownAs } from '../outside/text.ts';
 import { insertBlock } from './blocks.ts';
 import { takeBibtex } from './cite.ts';
 import { putLink, type Target } from './posts.ts';
@@ -93,10 +93,12 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
         key: new PluginKey('markdownPaste'),
         props: {
           // A title there is a heading here: the post's own title stands above it.
-          transformPastedHTML: (html) => {
+          transformPastedHTML: (html, view) => {
             // From this editor: it is what it is.
             if (/data-pm-slice/u.test(html)) return html;
             const page = new DOMParser().parseFromString(html, 'text/html');
+            // A note that comes along does not take the name of one that is here.
+            pairedNotes(page.body, page, view.state.doc.textContent.matchAll(/\[\^([^\]]+)\]/gu).map(([, name]) => name!));
             bring(page.body, { grammar: grammar() });
             settleHeadings(page.body, page);
             return page.body.innerHTML;
