@@ -110,6 +110,7 @@ export const zh = {
   'Ready': '准备发布',
   'Deferred': '搁置',
   'Deferred until {day}': '搁置到 {day}',
+  'Deferred until today': '搁置到今天',
   'Defer': '搁置',
   'Defer until': '搁置到',
   'Defer again': '再搁置',

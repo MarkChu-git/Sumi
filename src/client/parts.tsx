@@ -4,7 +4,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { mixWords } from '../shared/merge.ts';
-import { isBack, isDeferred, STAGES, type Author, type Post, type Stage } from '../shared/model.ts';
+import { dayOf, isBack, isDeferred, STAGES, type Author, type Post, type Stage } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import type { Permission } from './api.ts';
 import { useShell } from './App.tsx';
@@ -60,7 +60,8 @@ export const STATE_NAMES: Record<Standing, string> = {
 };
 
 /** Until when something is out of the way, or was. */
-export const untilWords = (deferred: string): string => (deferred === 'someday' ? t('Deferred') : t('Deferred until {day}', { day: day(`${deferred}T00:00`) }));
+export const untilWords = (deferred: string): string => (deferred === 'someday' ? t('Deferred')
+  : deferred === dayOf() ? t('Deferred until today') : t('Deferred until {day}', { day: day(`${deferred}T00:00`) }));
 
 /** How far along a post is, or once it is out how it stands with its readers, in one word. */
 export function useStanding(post: Post): Standing {
