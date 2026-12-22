@@ -3,6 +3,7 @@ import type { Ability, Permission } from '../shared/may.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
 import type { Block, Part, Shared } from '../shared/model.ts';
 import type { GuestNote } from '../shared/protocol.ts';
+import type { Maker, Reading as Spoken, SpeechSettings } from '../shared/speech.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { WidgetWish } from '../shared/text/widget-guide.ts';
@@ -170,6 +171,16 @@ export const api = {
   widgetCode: (name: string) => get<{ code: string }>(`widgets/${name}`).then(({ code }) => code),
   widgetSizes: (name: string, sizes: number[]) => ask<{ ok: true }>('PUT', `widgets/${name}`, { sizes }),
   widgetsWaiting: () => get<{ waiting: string[] }>('widgets').then(({ waiting }) => waiting),
+
+  speech: () => get<SpeechSettings>('speech'),
+  chooseSpeech: (set: object) => ask<SpeechSettings>('PATCH', 'speech', set),
+  setSpeechKey: (maker: Maker, key: string) => ask<SpeechSettings>('PUT', `speech/key/${maker}`, { key }),
+  trySpeech: (said: { text: string; voice: string; style: string }) => post<{ id: number }>('speech/tries', said),
+  dropTry: (id: number) => ask('DELETE', `speech/tries/${id}`),
+  reading: (body: string) => get<Spoken>(`speech/of/${encodeURIComponent(body)}`),
+  changeReading: (body: string, change: { voice?: string; style?: string; part?: { at: number; source: string; own?: string | null; style?: string; skip?: boolean } }) => ask<Spoken>('PATCH', `speech/of/${encodeURIComponent(body)}`, change),
+  read: (body: string, how: { only?: number[]; again?: boolean }) => post<Spoken>(`speech/of/${encodeURIComponent(body)}`, how),
+  readOut: (body: string) => post<{ ok: boolean }>(`speech/out/${encodeURIComponent(body)}`),
 
   storage: () => get<Storage>('storage'),
   connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),

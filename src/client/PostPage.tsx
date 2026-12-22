@@ -25,6 +25,7 @@ import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
 import { go, Link, to } from './route.ts';
 import { Share } from './Share.tsx';
+import { SpeechPanel } from './SpeechPanel.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { StageWord } from './stage.tsx';
@@ -68,8 +69,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const opens = useKnows(text?.doc);
   // The page is for writing. Only who opens the properties themselves finds them open the next time.
   const [stays, setStays] = useKept('properties', false);
-  const [side, setSide] = React.useState<'panel' | 'margin' | 'none'>(stays ? 'panel' : 'none');
-  const [sheet, setSheet] = React.useState(false);
+  const [side, setSide] = React.useState<'panel' | 'speech' | 'margin' | 'none'>(stays ? 'panel' : 'none');
+  const [sheet, setSheet] = React.useState<'panel' | 'speech' | null>(null);
+  /** What the column on the right holds, also while it goes. */
+  const [column, setColumn] = React.useState<'panel' | 'speech'>('panel');
   const [beside, setBeside] = useKept('beside', false);
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const [scrolled, setScrolled] = React.useState(false);
@@ -86,7 +89,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const main = lang === post.lang;
   // A note has no readers, so there is nothing to put out or to look at.
   const note = useKind(post) === 'notes';
-  const panelOpen = narrow ? sheet : side === 'panel';
+  const panelOpen = narrow ? sheet === 'panel' : side === 'panel';
+  // The demo spends nobody's money.
+  const read = writes && !world.library.demo;
+  const speechOpen = read && (narrow ? sheet === 'speech' : side === 'speech');
   const marginOpen = !narrow && side === 'margin';
   const besideOpen = beside && !main && wide;
 
@@ -110,8 +116,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       title.current?.focus();
       return;
     }
-    if (narrow) setSheet(true);
-    else setSide('panel');
+    if (narrow) setSheet('panel');
+    else { setSide('panel'); setColumn('panel'); }
     setFocusField(field);
   };
   const showIssue = (issue: Issue) => {
@@ -132,9 +138,16 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
 
   const here = { lang, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); } };
   const openPanel = () => {
-    if (narrow) { setSheet(!sheet); return; }
+    if (narrow) { setSheet(panelOpen ? null : 'panel'); return; }
     setSide(panelOpen ? 'none' : 'panel');
+    setColumn('panel');
     setStays(!panelOpen);
+  };
+  const openSpeech = () => {
+    if (narrow) { setSheet(speechOpen ? null : 'speech'); return; }
+    if (view) setView(null);
+    setSide(speechOpen ? 'none' : 'speech');
+    setColumn('speech');
   };
   usePageKeys(() => [
     ...postMenu(world, post, here),
@@ -145,6 +158,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       { id: 'preview', label: t('Preview'), keys: KEYS.preview, run: () => setView(view ? null : 'page') },
     ]),
     { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openPanel },
+    ...(read ? [{ id: 'speech', label: t('Speech'), run: openSpeech }] : []),
     { id: 'write', label: t('Writing'), keys: KEYS.write, run: () => editor?.view.focus() },
     { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : go(to.shelf('all', post.space))) },
   ]);
@@ -215,6 +229,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {(!narrow || threads.length > 0) && (
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen || docked} onClick={openMargin}>{threads.length || undefined}</Button>
         )}
+        {read && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
         <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />
       </Head>
       {view && !narrow && <Views view={view} wide={wide} onView={setView} onOpen={() => openPreview(post, lang)} />}
@@ -275,18 +290,18 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
           {!narrow && <Margin {...margin} shown={marginOpen} />}
         </div>
         {view && <Preview post={post} lang={lang} view={view} />}
-        {!narrow && (panelOpen || marginOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={() => (panelOpen ? openPanel() : setSide('none'))} />}
-        {!narrow && <aside className="panel" aria-label={t('Properties')} inert={!panelOpen}>{panelNode}</aside>}
+        {!narrow && (panelOpen || speechOpen || marginOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={() => (panelOpen ? openPanel() : setSide('none'))} />}
+        {!narrow && <aside className="panel" aria-label={column === 'speech' ? t('Speech') : t('Properties')} inert={!panelOpen && !speechOpen}>{column === 'panel' ? panelNode : speechOpen && !view && <SpeechPanel key={body} post={post} lang={lang} editor={editor} />}</aside>}
       </div>
       {history && <History post={post} lang={lang} onClose={() => setHistory(false)} />}
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
       {writes && <Changes post={post} lang={lang} editor={editor} called={called} onLook={setLooking} seeing={seeing} />}
       {docked && <Dock {...margin} onClose={undock} />}
       {narrow && sheet && (
-        <div className="under" onPointerDown={(event) => { if (event.target === event.currentTarget) setSheet(false); }}>
-          <aside className="panel" aria-label={t('Properties')}>
-            <div className="under-top"><h2>{t('Properties')}</h2><Button icon="close" label={t('Collapse')} onClick={() => setSheet(false)} /></div>
-            {panelNode}
+        <div className="under" onPointerDown={(event) => { if (event.target === event.currentTarget) setSheet(null); }}>
+          <aside className="panel" data-of={sheet} aria-label={sheet === 'speech' ? t('Speech') : t('Properties')}>
+            <div className="under-top"><h2>{sheet === 'speech' ? t('Speech') : t('Properties')}</h2><Button icon="close" label={t('Collapse')} onClick={() => setSheet(null)} /></div>
+            {sheet === 'speech' ? <SpeechPanel key={body} post={post} lang={lang} editor={editor} /> : panelNode}
           </aside>
         </div>
       )}
