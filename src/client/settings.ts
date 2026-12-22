@@ -66,6 +66,7 @@ const ROWS: [Section, string, string][] = [
   ['site', t('Authors'), 'author byline writer name avatar zuozhe 署名 头像'],
   ['site', t('Repository'), 'repository github git hugo hexo astro cangku 仓库'],
   ['site', t('Access key@site'), 'token key secret api miyao 密钥'],
+  ['site', t('Notifications'), 'notifications webhook event slack discord feishu lark tongzhi 通知 飞书'],
   ['site', t('Drawn by the site'), 'blocks look own style kuai yangshi huafa 模块 样式'],
   ['blocks', t('Blocks'), 'block component shortcode syntax template css kuai zidingyi yufa mokuai 语法 组件 模板 自定义'],
   ['speech', t('Speech service'), 'speech tts voice gemini openai key token api base url langdu yuyin miyao 语音 朗读 密钥 接口'],

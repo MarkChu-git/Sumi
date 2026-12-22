@@ -10,7 +10,7 @@ import { CARD_SERVICE, hasThemes, readCard } from '../../shared/card.ts';
 import { isDated, isZone, MAIN, type SettingsFields, type Space } from '../../shared/model.ts';
 import { t } from '../../shared/words.ts';
 import { ask, askAgain, useAskAgain } from '../answers.ts';
-import { api, type SiteLinks } from '../api.ts';
+import { api, Refused, type SiteLinks } from '../api.ts';
 import { CardLooks, CardPicks } from '../Card.tsx';
 import { useHost } from '../editor/host.ts';
 import { SiteFields } from '../Fields.tsx';
@@ -18,6 +18,7 @@ import { Icon, type IconName } from '../icons.tsx';
 import { homeUrl, usePosts, useSettings, useWorld } from '../library.tsx';
 import { isInk } from '../look.ts';
 import { Logo } from '../Marks.tsx';
+import { Notices } from '../Notices.tsx';
 import { OutletRow } from '../Outlet.tsx';
 import { Copied, Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { go, Link, to } from '../route.ts';
@@ -113,7 +114,7 @@ function Deploys({ space, links, onLinks }: { space: string; links: SiteLinks | 
   const on = Boolean(links?.hook);
   // Given to the server from outside, it cannot be taken away in here.
   const fixed = on && !links?.own.hook;
-  const save = (hook: string) => void api.setHook(space, hook).then(() => { setTyping(false); onLinks(); }, failed);
+  const save = (hook: string) => void api.setHook(space, hook).then(() => { setTyping(false); onLinks(); }, (error: unknown) => (error instanceof Refused && error.message === 'inside' ? say(t('Only the owner can use this address'), { bad: true }) : failed()));
   const turn = async () => {
     if (!on) setTyping(!typing);
     else if (await sure(t('Turn off deploys?'), t('Turn off'), t('The address is forgotten'))) save('');
@@ -259,6 +260,7 @@ function One({ space, links }: { space: Space; links: SiteLinks | undefined }) {
       {main && <Extras />}
       {main && <Authors />}
       {links && <Ties space={space} links={links} onLinks={onLinks} />}
+      {links && <Notices space={space} listeners={links.notices} onLinks={onLinks} />}
       {!main && <div className="set-end"><Button className="set-off" onClick={leave}>{t('Remove site')}</Button></div>}
     </>
   );
