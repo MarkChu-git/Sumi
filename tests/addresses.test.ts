@@ -75,7 +75,7 @@ test('a feed and a map hold what anybody may find', async () => {
   say('post-shy', 'Words.');
   await out('post-shy');
   apply('create', 'post-about', { title: 'About us', slug: 'about', lang: 'en', visibility: 'page' });
-  say('post-about', 'Words.');
+  say('post-about', '## Who we are\n\nWords.');
   await out('post-about');
   const feed = await get('/read/feed.xml');
   expect(feed.headers.get('content-type')).toContain('application/atom+xml');
@@ -93,6 +93,9 @@ test('a feed and a map hold what anybody may find', async () => {
   const page = await (await get('/read/about')).text();
   expect(page).not.toContain('noindex');
   expect(page).not.toContain('<time');
+  expect(page).toContain('<h2 id="who-we-are">');
+  const { post } = await (await asked('posts/about')).json() as { post: Published };
+  expect(post.texts.en!.headings).toEqual([{ id: 'who-we-are', level: 2, text: 'Who we are' }]);
   const list = await (await get('/read')).text();
   expect(list).toContain(`<nav class="pages"><a href="${origin}/read/about">About us</a></nav>`);
   expect(list.match(/About us/gu)).toHaveLength(1);

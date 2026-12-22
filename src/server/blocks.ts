@@ -15,6 +15,7 @@ import { untrailed } from '../shared/text/html.ts';
 import { widgetPage, withRoom } from '../shared/text/widgets.ts';
 import type { Part, Whole } from './body.ts';
 import type { Config } from './config.ts';
+import { Headings } from './headings.ts';
 import { saysTheSame } from './pages.ts';
 import type { Published, PublishedText } from './release.ts';
 import type { Songs } from './songs.ts';
@@ -118,13 +119,14 @@ export class Shelf {
   whole(text: PublishedText): Whole {
     const styles: Record<string, string> = {};
     const parts: Part[] = [];
+    const headings = new Headings(text.html);
     for (const piece of apart(text)) {
       if (typeof piece !== 'string' && piece.part) { parts.push({ html: '', markdown: piece.part.markdown, plain: '' }); continue; }
       if (typeof piece !== 'string' && isStyles(piece)) { styles[piece.name] = piece.html.replace(/^<style>|<\/style>$/gu, ''); continue; }
       if (!piece) continue;
       if (!parts.length) parts.push({ html: '', markdown: null, plain: '' });
       const part = parts.at(-1)!;
-      if (typeof piece === 'string') { part.html += piece; part.plain += piece; continue; }
+      if (typeof piece === 'string') { part.html += headings.name(piece); part.plain += piece; continue; }
       // One that is all of its part, and not somewhere in a list or a quote.
       if (!part.html && piece.data) part.module = { name: piece.name, fields: { ...fieldsOf(piece.data), ...typedOf(this.now.all.get(piece.name)?.fields ?? [], piece.data.given) } };
       part.html += piece.html;
@@ -178,7 +180,9 @@ export class Shelf {
     const as = (piece: Piece) => (typeof piece === 'string' ? piece : draws.has('*') || draws.has(piece.name) ? piece.source : plain ? piece.plain : piece.html);
     return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, text]) => {
       const { blocks: _, ...rest } = text;
-      return [lang, { ...rest, html: withRoom(apart(text).map(as).join(''), this.heights), ...(parts ? this.whole(text) : {}) }];
+      const headings = new Headings(text.html);
+      const html = apart(text).map((piece) => (typeof piece === 'string' && !plain ? headings.name(piece) : as(piece))).join('');
+      return [lang, { ...rest, html: withRoom(html, this.heights), ...(plain ? {} : { headings: headings.found }), ...(parts ? this.whole(text) : {}) }];
     })) };
   }
 }
