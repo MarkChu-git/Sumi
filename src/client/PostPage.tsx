@@ -3,7 +3,7 @@ import { Selection } from '@tiptap/pm/state';
 import * as React from 'react';
 
 import type { Issue } from '../shared/checks.ts';
-import { authorsOf, bodyId, inLang, isByHand, langField, langsOf, tellsState, type Post } from '../shared/model.ts';
+import { authorsOf, bodyId, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '../shared/model.ts';
 import type { Caret } from '../shared/protocol.ts';
 import { t } from '../shared/words.ts';
 import { openAt, postMenu, takePublishing, takeThread, takeTitling } from './actions.ts';
@@ -57,11 +57,11 @@ const ASIDE = { start: 312, least: 264, most: 480 };
 
 function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: boolean }) {
   const world = useWorld();
-  const { sync } = world;
+  const { sync, library } = world;
   const { name } = useSettings();
-  const writes = useAllows('write');
-  const speaks = useAllows('suggest');
-  const publishes = useAllows('publish');
+  const writes = useAllows('write', post);
+  const speaks = useAllows('suggest', post);
+  const publishes = useAllows('publish', post);
   const narrow = useMedia(NARROW);
   const wide = useMedia('(min-width: 1180px)');
   const reading = useReading(post);
@@ -225,8 +225,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         <Around post={post} sideOpen={sideOpen} />
         {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
         {!note && writes && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
+        {(publishes || library.owner) && <Share post={post} />}
         {!note && publishes && <Publish post={post} reading={reading} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />}
-        {note && publishes && <Share post={post} />}
         <More post={post} here={here} />
         {(!narrow || threads.length > 0) && (
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen || docked} onClick={openMargin}>{threads.length || undefined}</Button>
@@ -257,7 +257,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               }}
             />
             <p className="meta">
-              {!note && <Byline post={post} fixed={!writes} />}
+              {!note && <Byline post={post} fixed={!writes || (!post.authors.length && isLent(post.space))} />}
               {!post.live && tellsState(room) && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} />}
               <span>{lengthOf(info?.words ?? 0, lang)}</span>
               <Saved post={post} onHistory={() => setHistory(true)} />

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { below, hasSteps, isByHand, MAIN, newLangs, type Post, type PostFields } from '../shared/model.ts';
+import { below, hasSteps, isByHand, isLent, MAIN, newLangs, type Post, type PostFields } from '../shared/model.ts';
 import type { Ability, Permission } from '../shared/may.ts';
 import { t, titled } from '../shared/words.ts';
 import { api } from './api.ts';
@@ -10,7 +10,7 @@ import type { World } from './library.tsx';
 import { allows, publicUrl, titleOf } from './library.tsx';
 import { addressOf, go, openPost, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
-import { isNote, lastIn, moveTo, notesIn, place as put, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
+import { isNote, lastIn, moveTo, notesIn, openTo, place as put, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
 import { deferItems, stageItems } from './stage.tsx';
 import { sure } from './ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
@@ -21,7 +21,7 @@ const failed = () => say(t('That did not work, try again'), { bad: true });
 /** `set.space`: the space it begins in, the first site when left out. `set.under`: the one it lies under there. */
 export function newPost(world: World, set: Partial<PostFields> = {}): void {
   const { sync } = world;
-  if (!allows(world, 'write')) return;
+  if (!allows(world, 'write', set.space ?? MAIN)) return;
   const { lang, langs } = newLangs(sync.settings);
   const space = sync.spaces.find(({ id }) => id === (set.space ?? MAIN));
   // A note comes in the one language it is written in.
@@ -118,31 +118,33 @@ export const takeTitling = (post: string): boolean => {
 const TAKES: Record<string, Permission | Ability> = {
   name: 'write', under: 'write', move: 'write', up: 'write', lower: 'write', back: 'write', status: 'write', defer: 'write', archive: 'write', pin: 'write', hide: 'write', show: 'write', down: 'publish', delete: 'delete',
 };
+/** What has to do with where it is, which somebody it was shared with alone is not told of. */
+const PLACED = new Set(['under', 'move', 'up', 'lower', 'back', 'defer', 'archive', 'pin', 'hide', 'show', 'copy']);
 type Here = { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void };
 
 /** All that can be done with a post, the same in every list and on its own page. */
 export const postMenu = (world: World, post: Post, here?: Here): MenuItem[] =>
-  itemsFor(world, post, here).filter(({ id }) => (id !== 'delete' || !post.live || allows(world, 'publish')) && allows(world, TAKES[id] ?? 'read'));
+  itemsFor(world, post, here).filter(({ id }) => (id !== 'delete' || !post.live || allows(world, 'publish', post)) && allows(world, TAKES[id] ?? 'read', post) && !(isLent(post.space) && PLACED.has(id)));
 
 function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
   const { sync } = world;
   const offline = sync.status === 'offline';
   const place = to.post(post.id);
   const note = isNote(world, post);
-  const spaces = spacesOf(world);
-  const space = spaces.find(({ id }) => id === post.space);
+  const space = spacesOf(world).find(({ id }) => id === post.space);
   const steps = Boolean(space && hasSteps(space));
   const under: MenuItem[] = space && isByHand(space) ? [{ id: 'under', label: t('New page under it'), icon: 'plus', keys: KEYS.under, run: () => newPost(world, { space: post.space, under: post.id }) }] : [];
   // Beside which it lies, where that is anybody's doing.
   const row = space && isByHand(space) && !post.archivedAt ? notesIn(sync.posts, space.id, post.under) : [];
   const at = row.findIndex(({ id }) => id === post.id);
   const order: MenuItem[] = row.length < 2 ? [] : [
-    { id: 'up', label: t('Move up'), icon: 'up', apart: true, disabled: at === 0, run: () => put(world, post.id, row[at - 1]!, 'before') },
-    { id: 'lower', label: t('Move down'), icon: 'lower', disabled: at === row.length - 1, run: () => put(world, post.id, row[at + 1]!, 'after') },
+    { id: 'up', label: t('Move up'), icon: 'up', apart: true, disabled: at === 0, run: () => void put(world, post.id, row[at - 1]!, 'before') },
+    { id: 'lower', label: t('Move down'), icon: 'lower', disabled: at === row.length - 1, run: () => void put(world, post.id, row[at + 1]!, 'after') },
   ];
-  const move: MenuItem[] = spaces.length < 2 ? order : [...order, {
+  const spaces = openTo(world);
+  const move: MenuItem[] = !spaces.some(({ id }) => id !== post.space) ? order : [...order, {
     id: 'move', label: t('Move to'), icon: 'folder', keys: KEYS.move, apart: !order.length, disabled: Boolean(post.live), hint: post.live ? t('Unpublish first') : undefined,
-    ...(post.live ? {} : { more: spaces.map((space) => ({ id: space.id, label: spaceName(space), icon: React.createElement(SpaceIcon, { space }), checked: space.id === post.space, run: () => moveTo(world, post, space) })) }),
+    ...(post.live ? {} : { more: spaces.map((space) => ({ id: space.id, label: spaceName(space), icon: React.createElement(SpaceIcon, { space }), checked: space.id === post.space, run: () => void moveTo(world, post, space) })) }),
   }];
   const name: MenuItem = { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: here?.onName ?? (() => { naming = post.id; go(place); }) };
   if (note) {

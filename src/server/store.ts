@@ -2,7 +2,7 @@
 
 import * as Y from 'yjs';
 
-import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
+import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { bring, holds, pick } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
@@ -40,8 +40,8 @@ const partOf = (id: string) => Number(id.split('.')[1] ?? 0);
 
 /** How a space is sorted and whether it has steps, said outright. */
 const mannerOf = (space: Space) => ({ sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space) });
-/** On its way to readers a post is not handed about by a link, and where it stays nobody can ask to publish it. */
-const settle = ({ shared, asked }: Post, goesOut: boolean): Fields => ({ ...(goesOut && shared ? { shared: null } : {}), ...(!goesOut && asked ? { asked: null } : {}) });
+/** Where a post stays nobody can ask to publish it. */
+const settle = ({ asked }: Post, goesOut: boolean): Fields => (!goesOut && asked ? { asked: null } : {});
 
 export interface VersionInfo { id: number; title: string; before: string; at: string }
 export class Store {
@@ -129,7 +129,7 @@ export class Store {
 
   /** What a post is there for. One whose space is nowhere to be found stays in. */
   kindOf(post: Pick<Post, 'space'>): Space['kind'] {
-    return this.get('space', post.space)?.kind ?? 'notes';
+    return post.space === LENT.site ? 'site' : this.get('space', post.space)?.kind ?? 'notes';
   }
 
   private isByHand(space: string): boolean {
@@ -294,6 +294,7 @@ export class Store {
   private drop(model: ModelName, id: string, by: string): SyncAction[] {
     if (model === 'post') {
       this.db.query('DELETE FROM agent_edits WHERE post = ?').run(id);
+      this.db.query('DELETE FROM addresses WHERE post = ?').run(id);
       for (const table of ['bodies', 'body_updates', 'versions', 'seen']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
     }
     this.db.query('DELETE FROM records WHERE model = ? AND id = ?').run(model, id);
@@ -637,7 +638,7 @@ export class Store {
     return this.db.query<VersionInfo, [string]>('SELECT id, title, before, at FROM versions WHERE body = ? ORDER BY id DESC LIMIT 200').all(body);
   }
 
-  version(id: number): { body: string; state: Uint8Array } | null {
-    return this.db.query<{ body: string; state: Uint8Array }, [number]>('SELECT body, state FROM versions WHERE id = ?').get(id);
+  version(id: number): { body: string; at: string; state: Uint8Array } | null {
+    return this.db.query<{ body: string; at: string; state: Uint8Array }, [number]>('SELECT body, at, state FROM versions WHERE id = ?').get(id);
   }
 }

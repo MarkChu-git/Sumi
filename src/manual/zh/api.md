@@ -6,11 +6,11 @@
 
 你的网站要做三件事：
 
-1. **读取文章。** `GET /api/site/posts` 列出已发布的文章，`GET /api/site/posts/{id 或 slug}` 取其中一篇，都要带上 `Authorization: Bearer <站点密钥>`。一篇文章里有每种语言的 HTML 和 Markdown、标签、署名，以及网页头部需要的全部信息。加上 `?parts`，正文还会按顺序拆开给你：`styles` 是样式，`parts` 里每段有 `html`，意思不变时有 `markdown`，模块则有 `module`：`{ "name": "eatery", "fields": { "score": 4 } }`。
+1. **读取文章。** `GET /api/site/posts` 列出已发布的文章，`GET /api/site/posts/{id 或 slug}` 取其中一篇，都要带上 `Authorization: Bearer <站点密钥>`。一篇文章里有每种语言的 HTML 和 Markdown、标签、署名，以及网页头部需要的全部信息。加上 `?parts`，正文还会按顺序拆开给你：`styles` 是样式，`parts` 里每段有 `html`，意思不变时有 `markdown`，模块则有 `module`：`{ "name": "eatery", "fields": { "score": 4 } }`。加上 `?brief`，列表里就不带正文。列表都有 `ETag`，下次放在 `If-None-Match` 里发回来，没有变化时只回一个空的 304。文章的 `former` 是它用过的旧网址，用旧网址也能取到文章：返回的 `slug` 和你请求的不一样时，把读者带到新网址去。
 2. **说明显示的是哪一版。** 把文章的 `release` 写进网页：`<meta name="inkstone-release" content="…">`。Inkstone 靠它判断这一版有没有上线。
 3. **核对是谁在调用。** 部署钩子不只是触发部署时才需要：请求头 `X-Inkstone-Signature` 是 `sha256=` 加上用站点密钥对请求正文算出的 HMAC-SHA256。
 
-列表里最新的在前。如果空间是[自己排的](notes.md#自己排)，就按排好的顺序给，`under` 是上一层那篇的 `id`。只改顺序不会调用部署钩子，网站下次构建时才会拿到新的顺序。
+列表里最新的在前。如果空间是[手动排序](notes.md#手动排序)的，就按排好的顺序给，`under` 是上一层那篇的 `id`。只改顺序不会调用部署钩子，网站下次构建时才会拿到新的顺序。
 
 需要构建的网站，构建失败时可以告诉 Inkstone：`POST /api/site/releases/{release}`，内容是 `{ "state": "failed", "error": "…" }`。
 
@@ -125,6 +125,10 @@ OGIS 的其他选项可以写在地址里：`https://og.example.com/api/og?pixel
 
 网页的 `og:image` 用正文的 `seo.image`：有封面是封面，没有就是这张图，也可能是空的。`shareImage` 始终只是封面。写成文件的网站里它叫 `{share_image}`，Astro 的包里叫 `shareImage`。
 
+## 网址里的日期
+
+文章地址里可以有发布日期，很多 WordPress 网站和新建的 Hexo 网站都是这样：`https://example.com/{year}/{month}/{day}/{slug}/`。这时下面会多出一行时区，因为同一时刻在不同的地方可能不是同一天。
+
 ## 文件开头的几行
 
 用 Markdown 文件做的网站，文件开头的几行由 Inkstone 按模板写，在设置、对接、**仓库**里。没有内容的那一行会省掉。
@@ -137,7 +141,7 @@ cover: { image: {cover}, alt: {cover_alt} }
 layout: essay
 ```
 
-可以填的有：`{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}`。
+可以填的有：`{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}`，以及 `{former}`，也就是用过的旧网址，是一个列表。
 
 不公开列出的文章，需要有一行带 `{unlisted}` 或 `{list}`，而且主题认得它。没有的话这些文章不会送过去。
 

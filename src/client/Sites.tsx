@@ -6,7 +6,7 @@ import * as React from 'react';
 
 import { CARDS } from '../shared/blocks/cards.ts';
 import { hasThemes, readCard } from '../shared/card.ts';
-import { MAIN, type Space } from '../shared/model.ts';
+import { isDated, isZone, MAIN, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { ask, askAgain, useAskAgain } from './answers.ts';
 import { api, type SiteLinks } from './api.ts';
@@ -77,7 +77,8 @@ function Site({ space, named, links, onLinks }: { space: Space; named: boolean; 
   return (
     <Group name={named ? main ? settings.name : spaceName(space) : undefined}>
       {!main && <Row name={t('Name@site')}><Line label={t('Name@site')} value={space.name} check={(name) => { const bad = name ? nameTrouble(world, space, name) : t('Cannot be empty'); return bad ? { bad } : { good: name.slice(0, 80) }; }} onSave={(name) => set({ name })} /></Row>}
-      <Row name={t('Post address')}><Line label={t('Post address')} placeholder={usual.post} value={space.address} check={pattern('{slug}')} onSave={(address) => set({ address })} /></Row>
+      <Row name={t('Post address')}><Line label={t('Post address')} placeholder={usual.post} value={space.address} check={pattern('{slug}')} onSave={(address) => set({ address, ...(isDated(address) && !space.zone ? { zone: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}) })} /></Row>
+      {isDated(space.address || usual.post) && <Row name={t('Time zone')}><Line label={t('Time zone')} placeholder="UTC" value={space.zone ?? ''} check={(zone) => (!zone || isZone(zone) ? { good: zone } : { bad: t('Not a time zone') })} onSave={(zone) => set({ zone })} /></Row>}
       {(settings.languages.length > 1 || space.translation) && (
         <Row name={t('Translation address')}><Line label={t('Translation address')} placeholder={space.address || usual.translation} value={space.translation} check={pattern('{slug}', '{lang}')} onSave={(translation) => set({ translation })} /></Row>
       )}

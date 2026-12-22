@@ -92,7 +92,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
     return { address: home?.post ?? address, translation: home?.translation ?? translation, draft: sites.draft(id) ?? '' };
   };
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: space.zone || 'UTC', draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
   });
 
@@ -111,14 +111,16 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
       properties: {
         space: string('The one to change: its id or name. A new one when left out.'), name: string('What it is called.'), icon: string('One emoji, or empty.'),
         kind: string('site: what is in it goes out to readers once it is published. notes: it stays here. Changing it publishes nothing, and is refused while readers have something from it. The first space is always a site.', { enum: ['notes', 'site'] }),
-        sort: string('date: the latest first. hand: in an order of their own, and under one another, as in a book or a manual. What lies under another is kept while it goes by date.', { enum: ['date', 'hand'] }), steps: flag('Whether what is being written there says how far along it is (stage of set_post).'), address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. Empty for pages of this server.'),
+        sort: string('date: the latest first. hand: in an order of their own, and under one another, as in a book or a manual. What lies under another is kept while it goes by date.', { enum: ['date', 'hand'] }), steps: flag('Whether what is being written there says how far along it is (stage of set_post).'),
+        address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. {year}, {month} and {day} are the day it was published. Empty for pages of this server.'),
+        time_zone: string('For a site with the day in its addresses: where that day begins and ends, such as Asia/Shanghai. Empty for UTC.'),
         translation: string('For a site: the same for a translation, with {lang} in it too.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
         card: string(`For a site: the service that draws the picture shared links show for a post without a cover. The address of an OGIS, or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang} or {ts} where wanted. ${CARD_SERVICE} when never set. Empty for none.`),
         card_theme: string(`For a site with an OGIS: the look, one of ${CARD_THEMES.map(([id]) => id).join(', ')}.`),
       },
       run: (input) => {
-        const { space: name, card_theme: cardTheme, ...rest } = input;
-        const set = { ...rest, ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
+        const { space: name, card_theme: cardTheme, time_zone: zone, ...rest } = input;
+        const set = { ...rest, ...(zone === undefined ? {} : { zone }), ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
         if (name !== undefined) {
           const { id } = spaceOf(store, name, agent);
           const said = change({ model: 'space', record: id, op: 'update', set }, agent);

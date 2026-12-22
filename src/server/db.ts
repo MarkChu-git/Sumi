@@ -92,6 +92,15 @@ CREATE TABLE IF NOT EXISTS published (
   at TEXT NOT NULL
 ) STRICT;
 
+/* The addresses posts went out under, also those they no longer have. */
+CREATE TABLE IF NOT EXISTS addresses (
+  space TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  post TEXT NOT NULL,
+  PRIMARY KEY (space, slug)
+) STRICT;
+CREATE INDEX IF NOT EXISTS addresses_post ON addresses (post);
+
 /* How a site is told, and what it is known by. */
 CREATE TABLE IF NOT EXISTS sites (
   space TEXT PRIMARY KEY,
@@ -231,6 +240,12 @@ CREATE TABLE IF NOT EXISTS people (
   may TEXT NOT NULL DEFAULT 'publish',
   without TEXT,
   spaces TEXT,
+  /* What was shared with them one by one: shared/may.ts. */
+  places TEXT,
+  /* Whether they may put something to agents that see more than they do. */
+  agents INTEGER NOT NULL DEFAULT 0,
+  /* Not before they have said who they are. */
+  met INTEGER NOT NULL DEFAULT 1,
   /* How far the log was when what they may see last changed: a copy from before then is not theirs any more. */
   let_in INTEGER NOT NULL DEFAULT 0,
   /* They are gone, but what they wrote still says who it was. */
@@ -316,7 +331,7 @@ const SINCE: Record<string, Record<string, string>> = {
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
   links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
-  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT' },
+  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT', places: 'TEXT', agents: 'INTEGER NOT NULL DEFAULT 0', met: 'INTEGER NOT NULL DEFAULT 1' },
   agents: { spaces: 'TEXT', without: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
   // What the change took the place of, and what its writer sent where it came to something else.
@@ -336,5 +351,7 @@ export function prepare<Of extends Database>(db: Of): Of {
     const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
+  // Whatever was out before addresses were kept.
+  db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
   return db;
 }

@@ -8,6 +8,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
+import { dirOf } from '../../shared/model.ts';
 import { photoBlock } from '../../shared/pictures.ts';
 import { LINED, type Picture } from '../../shared/text/cards.ts';
 import { Code, CodeColours } from './Code.tsx';
@@ -160,7 +161,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
-      attributes: { class: 'prose', lang, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: lang.startsWith('zh') ? 'false' : 'true' },
+      attributes: { class: 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: lang.startsWith('zh') ? 'false' : 'true' },
     }), [lang]),
   }, [doc]);
 
@@ -175,6 +176,9 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
       told(null);
     };
   }, [editor, told]);
+
+  // An editor that is there does not hear of this by itself. What somebody may do can change while they look at it.
+  React.useEffect(() => { if (editor && ready && editor.isEditable !== editable) editor.setEditable(editable, false); }, [editor, ready, editable]);
 
   // Somebody defined a block, or the site took one on.
   const drawnWith = React.useRef(pieces);

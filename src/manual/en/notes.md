@@ -1,47 +1,47 @@
 # Spaces
 
-A space keeps things of one sort together: a blog, a book, a diary. What it is for can change at any time.
+A space keeps things of one sort together: a blog, a book, a diary.
 
 ## Open a space
 
-**New space**, at the end of the sidebar. What you choose there is only where it begins:
+**New space**, at the end of the sidebar. Choose what it begins as. All of it can be changed later:
 
-| | Goes out | Order | Writing status |
+| | Publish to site | Manual order | Writing status |
 | --- | --- | --- | --- |
-| Blog | To readers | By date | Yes |
-| Docs | To readers | By hand | Yes |
-| Book | No | By hand | Yes |
-| Notes | No | By hand | No |
-| Diary | No | By date | No |
+| Blog | ✓ | | ✓ |
+| Docs | ✓ | ✓ | ✓ |
+| Book | | ✓ | ✓ |
+| Notes | | ✓ | |
+| Diary | | | |
 
 Begin its name with an emoji and that becomes its icon. Double-click a name to change it.
 
-## Change what it is for
+## Space settings
 
-A right click on a space, or the dots at the top right of its page:
+Right-click a space, or press the dots at the top right of its page, and choose **Settings**:
 
-- **Publish to**: a website, or nowhere. When a space begins to go out, everything in it is a draft, nothing is published by itself, and links you shared stop working. To keep a space in here again, unpublish its posts first. The first site always goes out.
-- **Sort**: by date, or by hand. Back to dates and what lay under something is still remembered, for when you sort by hand again.
-- **Writing status**: whether each says [how far along it is](publish.md#how-far-along-it-is).
+- **Publish to site**: everything in it is a draft, and readers see a post once you publish it. Unpublish its posts before you switch this off. The first site always goes out.
+- **Manual order**: switched off, it goes by date. What lay under something is remembered for when you switch it on again.
+- **Writing status**: each says [how far along it is](publish.md#how-far-along-it-is).
 
-## Sort by hand
+## Manual order
 
-Drag one to where it belongs, or onto another to put it inside. The + beside a title makes a page under it. The page of the space shows the whole of it with its numbers, 1, 1.1, 1.2, and **Move up** and **Move down** are in the menu of each.
+Drag a page to where it belongs, or onto another to put it inside. The + beside a title makes a page under it, and **Move up** and **Move down** are in its menu. The page of the space lists all of it with numbers: 1, 1.1, 1.2.
 
 Readers get a site in this order too.
 
 ## Move something to another space
 
-Drag it there, or press `M`. What lies under it comes along if that space is sorted by hand too. In a space that goes out it becomes a draft.
+Drag it there, or press `M`. Pages under it come along if that space is in manual order too. In a space for a site it becomes a draft.
 
-## Share a page
+## Share by link
 
-In a space that stays in here, open a page and press **Share**. Whoever has the link can read it, without an account.
+Open a post or a page, press **Share** and set **Anyone with the link** to **Read** or **Comment**. Whoever has the link can read it, without an account. To write together with somebody, see [People](people.md#share-one-post-or-one-space).
 
-- They see the page as it is now, with every change you make later.
+- They see it as it is now, with every change you make later.
 - Pages under it are not included.
-- With **They can comment** on, they can write in the margin under a name they type. Nobody checks that name.
-- Switch sharing off and the link leads nowhere. Switched on again, the page gets a new link.
+- With **Comment**, they can write in the margin under a name they type. Nobody checks that name.
+- Set it to **Off** and the link leads nowhere. Opened again, it gets a new link.
 
 ## Delete a space
 

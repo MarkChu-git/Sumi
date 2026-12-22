@@ -202,6 +202,9 @@ export function Unfold({ open, className, children }: { open: boolean; className
 /** A place on the screen, for what opens where the pointer was. */
 export interface Spot { x: number; y: number }
 
+/** What each panel hangs on. */
+const hungOn = new WeakMap<Element, HTMLElement>();
+
 /** A panel hung on something. Closes on a click elsewhere, on Escape and when focus leaves. */
 export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, className = '', children, label }: {
   anchor: HTMLElement | Spot | null;
@@ -238,10 +241,14 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
       });
     });
   }, [anchor, placement, gap]);
+  React.useLayoutEffect(() => { if (anchor instanceof HTMLElement) hungOn.set(panel.current!, anchor); }, [anchor]);
   React.useEffect(() => {
     const outside = (event: PointerEvent) => {
-      const target = event.target as Element;
-      if (!panel.current?.contains(target) && !(anchor instanceof HTMLElement && anchor.contains(target))) close();
+      // A menu that hangs on something in here is a part of it.
+      for (let at: Element | null | undefined = event.target as Element; at; at = hungOn.get(at.closest('.hang')!)) {
+        if (panel.current?.contains(at) || (anchor instanceof HTMLElement && anchor.contains(at))) return;
+      }
+      close();
     };
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);
@@ -301,11 +308,13 @@ export interface MenuItem {
   apart?: boolean;
   /** Opens these beside it instead of doing something. */
   more?: MenuItem[];
+  /** More than one of those can be checked. */
+  many?: boolean;
   run?: () => void;
 }
 
 /** The menu beside a row of a menu. */
-function Beside({ row, items, onDone, onBack }: { row: HTMLElement; items: MenuItem[]; onDone: () => void; onBack: () => void }) {
+function Beside({ row, items, many, onDone, onBack }: { row: HTMLElement; items: MenuItem[]; many?: boolean; onDone: () => void; onBack: () => void }) {
   const panel = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const element = panel.current!;
@@ -322,7 +331,7 @@ function Beside({ row, items, onDone, onBack }: { row: HTMLElement; items: MenuI
         if (event.key !== 'Escape') event.stopPropagation();
       }}
     >
-      <Menu items={items} onDone={onDone} />
+      <Menu items={items} many={many} onDone={onDone} />
     </div>
   );
 }
@@ -333,7 +342,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
   const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
   useMore(root);
   React.useEffect(() => { (root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true }); }, []);
-  const open = beside && items.find((item) => item.id === beside.id)?.more;
+  const open = beside && items.find((item) => item.id === beside.id);
   return (
     <>
       <div
@@ -393,7 +402,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
           </button>
         ))}
       </div>
-      {beside && open && <Beside key={beside.id} row={beside.row} items={open} onDone={onDone} onBack={() => setBeside(null)} />}
+      {beside && open?.more && <Beside key={beside.id} row={beside.row} items={open.more} many={open.many} onDone={onDone} onBack={() => setBeside(null)} />}
     </>
   );
 }

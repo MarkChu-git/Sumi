@@ -20,7 +20,7 @@ const failed = () => say(t('That did not work, try again'), { bad: true });
 const PARTS: [Ability, string, string][] = [
   ['suggest', t('Comment@ability'), t('Comments and suggested edits')],
   ['write', t('Write@ability'), t('New posts, texts and details')],
-  ['publish', t('Publish'), t('Publish, unpublish, share notes')],
+  ['publish', t('Publish'), t('Publish, unpublish, share by link')],
   ['delete', t('Delete'), t('Posts, tags, spaces, blocks')],
   ['manage', t('Manage@ability'), t('Spaces, connection, storage, settings')],
 ];

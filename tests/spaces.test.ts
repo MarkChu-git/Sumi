@@ -64,7 +64,7 @@ test('a note moves with all that lies under it, but alone to where nothing lies 
 
   expect(tx('post', 'update', 'backup', { space: MAIN })).toBe('done');
   expect(['backup', 'restore'].map(where)).toEqual([`${MAIN}/`, `${NOTES}/server`]);
-  expect(store.get('post', 'backup')!.shared).toBeNull();
+  expect(store.get('post', 'backup')!.shared).not.toBeNull();
   expect(tx('post', 'update', 'backup', { space: 'space-gone' })).toBe('space');
   // Readers have it, so it cannot slip away.
   store.set('post', 'backup', { live: { release: 'r', at: '', url: null, fields: {}, bodies: {} } });
@@ -81,7 +81,7 @@ test('what a space is for can change, and nothing goes out or is lost by it', ()
   // Only what was asked for: they still lie as they were put.
   expect(space()).toEqual(['site', 'hand', false]);
   expect(['server', 'backup', 'restore', 'domain'].map(where)).toEqual([`${NOTES}/`, `${NOTES}/server`, `${NOTES}/backup`, `${NOTES}/server`]);
-  expect(store.get('post', 'server')).toMatchObject({ live: null, status: 'draft', shared: null });
+  expect(store.get('post', 'server')).toMatchObject({ live: null, status: 'draft', shared: { key: 'k' } });
   expect(new Set(['server', 'domain'].map((id) => store.get('post', id)!.slug))).toEqual(new Set(['about', 'about-2']));
 
   // By date nothing lies under another, and back by hand all of it does again.
@@ -113,7 +113,7 @@ test('into a site that is put in order by hand, a note goes with all that lies u
   expect(tx('post', 'update', 'backup', { space: 'space-docs' })).toBe('done');
   expect(['backup', 'restore'].map(where)).toEqual(['space-docs/', 'space-docs/backup']);
   expect(['backup', 'restore'].map((id) => store.get('post', id)!.slug)).toEqual(['x', 'x-2']);
-  expect(store.get('post', 'restore')!.shared).toBeNull();
+  expect(store.get('post', 'restore')!.shared).not.toBeNull();
   // A space from before there was a choice goes by what it is for.
   store.db.query("UPDATE records SET fields = json_remove(fields, '$.sort', '$.steps') WHERE model = 'space'").run();
   expect(tx('post', 'update', 'domain', { under: '' })).toBe('done');

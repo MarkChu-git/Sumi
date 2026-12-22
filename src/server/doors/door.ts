@@ -3,6 +3,7 @@
 
 import type { Context, MiddlewareHandler } from 'hono';
 
+import { maySome } from '../../shared/may.ts';
 import { OWNER, may, type Ability, type Permission } from '../auth.ts';
 import type { Member, Sight } from '../people.ts';
 
@@ -36,7 +37,8 @@ export async function sent<T extends object>(c: Context): Promise<Partial<T>> {
 // Every route behind the sign-in names one of these, and a test looks that it does.
 
 const right = (allows: (me: Member) => boolean): MiddlewareHandler<Env> => async (c, next) => (allows(c.get('me')) ? next() : no(403, 'may'));
-const can = (need: Permission | Ability) => right((me) => may(me, need));
+/** There is somewhere they may. Whether that is where they ask for is looked at next, as for what they see. */
+const can = (need: Permission | Ability) => right((me) => maySome(me, need));
 
 /** Who gets in, and how, is the owner's alone. */
 export const owner = right((me) => me.id === OWNER);

@@ -21,7 +21,7 @@ export const guests = ({ config, store, songs, guests: visitors, whoIs }: House)
   };
   const writesHere = (c: Context<GuestEnv>) => {
     const me = whoIs(c.req.raw);
-    return Boolean(me && new Sight(store, me.spaces).space(c.get('note').space));
+    return Boolean(me && new Sight(store, me).post(c.get('note').id));
   };
 
   return new Hono<GuestEnv>()

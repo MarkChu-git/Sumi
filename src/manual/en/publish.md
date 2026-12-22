@@ -8,7 +8,7 @@ Under the title a draft says **Idea**, **Writing**, **Revising** or **Ready**. P
 
 **Defer**, or `D`, takes a draft out of the way until a day you choose, or with no date. On its day it is back among the drafts and in **For you**. Its status stays as it was.
 
-A space can do without these steps, see [Spaces](notes.md#change-what-it-is-for). Its drafts are just drafts then, and can still be deferred.
+A space can do without these steps, see [Spaces](notes.md#space-settings). Its drafts are just drafts then, and can still be deferred.
 
 Once a post is out, the word tells how it stands with your site, and nobody has to set it.
 
@@ -16,9 +16,11 @@ Once a post is out, the word tells how it stands with your site, and nobody has 
 
 Inkstone looks the post over and lists what it finds. Press an entry to go to the place.
 
-- Some things stop a post: no title, no address, a file that is still uploading, a block that is not filled in.
+- Some things stop a post: no title, a file that is still uploading, a block that is not filled in.
 - Others are only worth a look: a picture without alt text, a title too long for search results.
 - Below them is what still waits for you: comments without an answer, and agents' changes you have not looked at. They do not stop it either.
+
+The address is made from the title and shown above the button. To choose it yourself, fill in **Address** in the properties first.
 
 `⌘⇧E` shows the post as readers will see it.
 
@@ -57,6 +59,14 @@ From then on publishing commits a Markdown file there, and unpublishing takes it
 ## Change a published post
 
 What you write after publishing stays with you until you press **Update**. Readers keep the version that went out.
+
+## Change the address
+
+A new address in the properties goes out with the next **Update**, and the old one does not have to die. On Inkstone's own pages it leads to the new one. A site of yours is told the former addresses with each post: how to use them is in the guides for [Next.js](nextjs.md#lead-old-addresses-on), [Astro](astro.md#lead-old-addresses-on) and [Hugo](hugo.md#lead-old-addresses-on).
+
+## Follow along
+
+Inkstone's own pages have a feed at `/read/feed.xml`, and a map for search engines at `/read/sitemap.xml`. Unlisted posts are in neither.
 
 ## Take a post back
 

@@ -6,7 +6,7 @@ import { yXmlFragmentToProseMirrorRootNode, updateYFragment } from '@tiptap/y-ti
 import { Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
-import { NEW_REMARK, NEW_SETTINGS, type Block, type Remark, type RemarkFields, type SettingsFields, type Space } from '../shared/model.ts';
+import { NEW_REMARK, NEW_SETTINGS, type Block, type Post, type Remark, type RemarkFields, type SettingsFields, type Space } from '../shared/model.ts';
 import type { GuestNote, GuestRemark } from '../shared/protocol.ts';
 import { findPlace, makePlace } from '../shared/text/places.ts';
 import { t } from '../shared/words.ts';
@@ -42,6 +42,7 @@ export class GuestRoom {
   /** The library's own kinds of blocks. */
   blocks: Block[] = [];
   readonly spaces: Space[] = [];
+  readonly posts: Post[] = [];
 
   private told = '';
   private theirs: GuestRemark[] = [];

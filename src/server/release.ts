@@ -7,6 +7,7 @@ import { createHmac } from 'node:crypto';
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
 import { authorLook } from '../shared/face/address.ts';
 import { addressOf, authorsOf, bodyId, byPlace, hasNews, inLang, isByHand, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { former, lead } from './addresses.ts';
 import type { Audio } from '../shared/speech.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
@@ -37,6 +38,8 @@ export interface Published {
   release: string;
   id: string;
   slug: string;
+  /** The addresses it had before, which are to lead to this one. */
+  former?: string[];
   visibility: Post['visibility'];
   featured: boolean;
   authors: Omit<Author, 'id'>[];
@@ -228,6 +231,7 @@ export class Releases {
     const url = content.texts[post.lang]!.url;
     this.store.db.query('INSERT INTO published (post, space, release, slug, content, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (post) DO UPDATE SET space = excluded.space, release = excluded.release, slug = excluded.slug, content = excluded.content, at = excluded.at')
       .run(id, post.space, release, post.slug, JSON.stringify(content), now);
+    lead(this.store.db, post.space, post.slug, id);
     const revisions = this.store.revisions();
     const bodies = Object.fromEntries(Object.entries(revisions).filter(([body]) => body === id || body.startsWith(`${id}:`)));
     for (const { lang, rev } of texts) if (bodies[bodyId(post, lang)]) bodies[bodyId(post, lang)] = rev;
@@ -421,7 +425,7 @@ export class Releases {
   /** The latest first, or in the order they were put in, each right before what lies under it. */
   published(space = MAIN): Published[] {
     const all = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE space = ?').all(space)
-      .map((row) => JSON.parse(row.content) as Published)
+      .map((row) => this.withFormer(space, JSON.parse(row.content) as Published))
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
     const kept = this.store.get('space', space);
     if (!kept || !isByHand(kept)) return all;
@@ -435,10 +439,15 @@ export class Releases {
     return lay('', '');
   }
 
-  /** By its id or its address. */
+  private withFormer(space: string, post: Published): Published {
+    return { ...post, former: former(this.store.db, space, post) };
+  }
+
+  /** By its id or its address, or one that it had: whoever asks sees by its `slug` that it has moved. */
   publishedAs(name: string, space = MAIN): Published | null {
-    const row = this.store.db.query<{ content: string }, [string, string]>('SELECT content FROM published WHERE space = ?1 AND (post = ?2 OR slug = ?2) ORDER BY post = ?2 DESC').get(space, name);
-    return row ? (JSON.parse(row.content) as Published) : null;
+    const row = this.store.db.query<{ content: string }, [string, string]>('SELECT content FROM published WHERE space = ?1 AND (post = ?2 OR slug = ?2) ORDER BY post = ?2 DESC').get(space, name)
+      ?? this.store.db.query<{ content: string }, [string, string]>('SELECT content FROM published JOIN addresses USING (space, post) WHERE space = ?1 AND addresses.slug = ?2').get(space, name);
+    return row ? this.withFormer(space, JSON.parse(row.content) as Published) : null;
   }
 }
 
