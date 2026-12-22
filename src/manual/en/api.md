@@ -38,6 +38,16 @@ A page with a light and a dark look can take the editor's: the frame's `window.n
 
 Blocks go out under the class names Ghost uses, which many themes style: `kg-image-card`, `kg-gallery-card`, `kg-video-card`, `kg-audio-card`, `kg-file-card`, `kg-bookmark-card`, `kg-embed-card`, `kg-callout-card`, `kg-toggle-card` (a `<details>`), `kg-button-card`, with `kg-width-wide` and `kg-width-full`. Lists of things to do are `contains-task-list`, as on GitHub. The styles of the built-in reader, `src/server/reader.ts`, are a short start to copy.
 
+## Contents
+
+Every heading has an `id` made from its words, in any script, so a link can lead to it: `/blog/first-rain#in-the-cloud`. The same ones are in `headings` of each text, in order:
+
+```json
+[{ "id": "in-the-cloud", "level": 2, "text": "In the cloud" }]
+```
+
+That is all a list of contents needs. Hugo, Hexo and Astro make their own from the Markdown.
+
 ## Blocks on your site
 
 They arrive finished: the styles of each kind once, then the block, with what was filled in around it for whoever wants to do more with it.

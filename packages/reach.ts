@@ -5,6 +5,8 @@
 /** Words as they are, a number as a number, a switch as yes or no, a list as a list. */
 export type Fields = Record<string, string | number | boolean | string[]>;
 
+export interface Heading { id: string; level: number; text: string }
+
 /** A post in one language. */
 export interface Text {
   title: string;
@@ -12,6 +14,8 @@ export interface Text {
   /** For the page's head. `image` is the cover, or one that was drawn. */
   seo: { title: string; description: string; image?: string };
   html: string;
+  /** Those in the text, in order, for its contents: `#id` leads to one. */
+  headings?: Heading[];
   markdown: string;
   words: number;
   /** The text read out by a machine, which readers have to be told. */
