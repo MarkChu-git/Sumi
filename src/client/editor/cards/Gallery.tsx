@@ -5,20 +5,24 @@ import * as React from 'react';
 import { atWidth } from '../../../shared/pictures.ts';
 import { GalleryNode, rowsOf, type Picture, type Width } from '../../../shared/text/cards.ts';
 import { t } from '../../../shared/words.ts';
+import { canCrop, Crop } from '../../Crop.tsx';
 import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';
 import { api } from '../../api.ts';
 import { Alt, Caption, State, Tools, useCard, useFile, Widths } from './parts.tsx';
+import { Img } from '../../ui/Img.tsx';
 
 export interface GalleryOptions {
   take: (file: File) => Promise<{ src: string; w: number; h: number }>;
+  /** Keeps a picture that was made here. */
+  keep: (picture: Blob) => Promise<string>;
   onTrouble: (message: string) => void;
 }
 
 /** Where a picture on the move would land: before the one under the pointer or after it. */
 interface Move { from: number; x: number; y: number; dx: number; dy: number; at: number; side: 'before' | 'after' }
 
-function Cell({ picture, live, moving, mark, onDown, onAlt, onRemove, only }: {
+function Cell({ picture, live, moving, mark, onDown, onAlt, onCrop, onRemove, only }: {
   picture: Picture;
   live: boolean;
   moving: boolean;
@@ -26,6 +30,7 @@ function Cell({ picture, live, moving, mark, onDown, onAlt, onRemove, only }: {
   only: boolean;
   onDown: (event: React.PointerEvent<HTMLElement>) => void;
   onAlt: (alt: string) => void;
+  onCrop: () => void;
   onRemove: () => void;
 }) {
   const file = useFile(picture.src);
@@ -35,7 +40,7 @@ function Cell({ picture, live, moving, mark, onDown, onAlt, onRemove, only }: {
   return (
     <div className="ed-cell" style={{ flex: `${ratio} 1 0`, aspectRatio: String(ratio) }} data-moving={moving || undefined} data-mark={mark ?? undefined}>
       {file.url && bad !== file.url ? (
-        <img
+        <Img
           src={atWidth(file.url, 1200)}
           alt={picture.alt}
           referrerPolicy="no-referrer"
@@ -49,6 +54,7 @@ function Cell({ picture, live, moving, mark, onDown, onAlt, onRemove, only }: {
       {live && (
         <span className="ed-cell-tools" onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); }}>
           <Alt value={picture.alt} onSave={onAlt} />
+          {canCrop(picture.src) && file.url && <Button icon="crop" label={t('Crop')} onClick={onCrop} />}
           {!only && <Button icon="close" label={t('Remove')} onClick={onRemove} />}
         </span>
       )}
@@ -59,11 +65,12 @@ function Cell({ picture, live, moving, mark, onDown, onAlt, onRemove, only }: {
 function GalleryView(props: NodeViewProps) {
   const { node, selected, updateAttributes, extension } = props;
   const { pictures, width } = node.attrs as { pictures: Picture[]; width: Width };
-  const { take, onTrouble } = extension.options as GalleryOptions;
+  const { take, keep, onTrouble } = extension.options as GalleryOptions;
   const card = useCard(props);
   const { live } = card;
   const box = React.useRef<HTMLDivElement>(null);
   const [picking, setPicking] = React.useState(false);
+  const [cropping, setCropping] = React.useState<Picture | null>(null);
   const [move, setMove] = React.useState<Move | null>(null);
   const [over, setOver] = React.useState(false);
   const latest = React.useRef(pictures);
@@ -155,6 +162,7 @@ function GalleryView(props: NodeViewProps) {
                 mark={move && move.at === index && move.from !== index ? move.side : null}
                 onDown={lift(index)}
                 onAlt={(alt) => set(pictures.map((other, at) => (at === index ? { ...other, alt } : other)))}
+                onCrop={() => setCropping(picture)}
                 onRemove={() => set(pictures.filter((_, at) => at !== index))}
               />
             ))}
@@ -176,6 +184,7 @@ function GalleryView(props: NodeViewProps) {
         )}
       </div>
       <Caption node={node} live={live} />
+      {cropping && <Crop src={cropping.src} keep={keep} onClose={() => setCropping(null)} onCut={(cut) => { set(latest.current.map((other) => (other === cropping ? { ...other, ...cut } : other))); card.select(); }} />}
       {picking && (
         <Pictures
           label={t('Add picture')}
@@ -199,6 +208,6 @@ function Ghost({ picture, move }: { picture: Picture; move: Move }) {
 }
 
 export const Gallery = GalleryNode.extend<GalleryOptions>({
-  addOptions: () => ({ take: () => Promise.reject(new Error('nowhere to put it')), onTrouble: () => undefined }),
+  addOptions: () => ({ take: () => Promise.reject(new Error('nowhere to put it')), keep: () => Promise.reject(new Error('nowhere to put it')), onTrouble: () => undefined }),
   addNodeView: () => ReactNodeViewRenderer(GalleryView),
 });

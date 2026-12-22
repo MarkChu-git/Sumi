@@ -2,13 +2,14 @@ import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import { BookmarkNode, EmbedNode, frameStyle, type LinkFace, type Width } from '../../../shared/text/cards.ts';
+import { bareUrl, BookmarkNode, EmbedNode, frameStyle, type LinkFace, type Width } from '../../../shared/text/cards.ts';
 import { embedOf, isFrameable } from '../../../shared/text/embeds.ts';
 import { t } from '../../../shared/words.ts';
 import { api } from '../../api.ts';
 import { Icon } from '../../icons.tsx';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
 import { AddressField, Ask, Caption, isAddress, Tools, useCard, useFile, Widths } from './parts.tsx';
+import { Img } from '../../ui/Img.tsx';
 
 const hostOf = (url: string) => URL.parse(url)?.hostname.replace(/^www\./u, '') ?? url;
 const FACE: { name: keyof LinkFace; label: string }[] = [
@@ -49,16 +50,16 @@ function BookmarkView(props: NodeViewProps) {
   return (
     <NodeViewWrapper as="figure" className="ed-block ed-card ed-bookmark" data-selected={selected ? '' : undefined}>
       <div className="ed-media" contentEditable={false}>
-        <div className="ed-link-card" onMouseDown={(event) => { if (event.button === 0) { event.preventDefault(); card.select(); } }} onDoubleClick={() => setEditing(true)}>
+        <div className="ed-link-card" data-small={face.description || image.url ? undefined : ''} onMouseDown={(event) => { if (event.button === 0) { event.preventDefault(); card.select(); } }} onDoubleClick={() => setEditing(true)}>
           <span className="ed-link-text">
-            <b>{face.title || url}</b>
+            <b>{face.title || bareUrl(url)}</b>
             {face.description && <span>{face.description}</span>}
             <small>
-              {face.icon && face.icon !== noIcon && <img src={face.icon} alt="" width="16" height="16" referrerPolicy="no-referrer" onError={() => setNoIcon(face.icon)} />}
-              {[face.site || hostOf(url), face.author].filter(Boolean).join(' · ')}
+              {face.icon && face.icon !== noIcon ? <img src={face.icon} alt="" width="16" height="16" referrerPolicy="no-referrer" onError={() => setNoIcon(face.icon)} /> : <Icon name="globe" size={14} />}
+              <span>{[face.site || (face.title || face.description || image.url ? hostOf(url) : ''), face.author].filter(Boolean).join(' · ')}</span>
             </small>
           </span>
-          {image.url && <img className="ed-link-image" src={image.url} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} />}
+          {image.url && <Img className="ed-link-image" src={image.url} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} />}
         </div>
         {card.live && (
           <Tools>

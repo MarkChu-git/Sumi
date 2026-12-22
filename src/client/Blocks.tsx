@@ -26,6 +26,7 @@ import { go, Link, to } from './route.ts';
 import { isDark, onDark } from './theme.ts';
 import { sure } from './ui/Over.tsx';
 import { Button, Dialog, Menu, Pop, say, Switch } from './ui/ui.tsx';
+import { remove as letGo } from './undo.ts';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 const pageOf = (name: string) => to.settings('blocks', name);
@@ -407,7 +408,7 @@ function One({ name }: { name: string }) {
   const remove = async () => {
     if (!record || !await sure(kept ? t('Back to the built-in one?') : t('Delete {name}?', { name: block.label || name }), kept ? t('Restore') : t('Delete'), kept ? undefined : t('Published posts keep it, texts show its source'))) return;
     setHalf(null);
-    sync.remove('block', record.id);
+    letGo(sync, 'block', record.id, { said: kept ? t('Restored') : undefined, back: () => { if (!kept) go(to.settings('blocks', name)); } });
     if (!kept) go(to.settings('blocks'));
   };
   const save = () => {

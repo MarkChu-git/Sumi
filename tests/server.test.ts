@@ -788,6 +788,20 @@ test('an agent can do whatever the owner does here, except to let others in', as
   const dot = (await tool('add_file', { data: Buffer.from('GIF89a').toString('base64'), type: 'image/gif', shows: '点' })).data;
   expect(dot.markdown).toContain(dot.address);
   expect((await fetch(dot.address)).status).toBe(200);
+
+  // A picture cut down: the same shape as in the app, by what it is called or by where it lies.
+  const wide = (await tool('add_file', { data: Buffer.from(await new Bun.Image(await Bun.file('demo/media/cloud.jpg').bytes()).resize(160, 90).png().bytes()).toString('base64'), type: 'image/png' })).data.address;
+  const square = (await tool('crop_picture', { picture: wide, shape: '1:1', focus_x: 1, shows: '云' })).data;
+  expect(square).toMatchObject({ width: 90, height: 90 });
+  expect(square.markdown).toBe(`![云](${square.address})`);
+  expect(square.address).not.toBe(wide);
+  expect(await new Bun.Image(await (await fetch(square.address)).bytes()).metadata()).toMatchObject({ width: 90, height: 90 });
+  expect((await fetch(wide)).status).toBe(200);
+  expect((await tool('crop_picture', { picture: wide, left: 0.5, top: 0, width: 0.5, height: 1 })).data).toMatchObject({ width: 80, height: 90 });
+  expect((await tool('crop_picture', { picture: wide })).error).toContain('shape');
+  expect((await tool('crop_picture', { picture: wide, left: 0.5, top: 0, width: 0.6, height: 1 })).error).toContain('within');
+  expect((await tool('crop_picture', { picture: wide, shape: 'wide' })).error).toContain('16:9');
+  expect((await tool('crop_picture', { picture: dot.address, shape: '1:1' })).error).toContain('Only JPEG');
   await tool('set_post', { post: note.id, slug: 'server-notes', excerpt: '备份', seo_description: '备份' });
   const out = (await tool('publish_post', { post: note.id })).data;
   expect(out.release).toBeTruthy();
