@@ -89,6 +89,33 @@ test('what one tab takes back of another\'s stays back, however long that other 
   expect(at.store.get('post', id).tags).toEqual([]);
 });
 
+test('a title changed right after another tab was heard keeps the word that one put in', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const one = await mine.open();
+  const id = await begin(one);
+  const two = await mine.open();
+  await until(() => two.sync.posts.length === 1);
+  mine.goOffline();
+  await quiet();
+  const inside = two.sync as unknown as { recall?(): Promise<void> };
+  inside.recall = async () => undefined;
+  one.sync.update('post', id, { title: 'One theirs' });
+  await quiet();
+  // Their own change to the post is the later one, and is gone on with.
+  for (const name of ['a', 'b', 'c']) two.sync.createTag({ name });
+  two.sync.update('post', id, { tags: ['tag-new-one'] });
+  expect(two.sync.posts[0]!.title).toBe('One');
+  delete inside.recall;
+  await inside.recall!();
+  // They write on from what stands there now.
+  two.sync.update('post', id, { title: `Mine ${two.sync.posts[0]!.title}` });
+  await quiet();
+  mine.goOnline();
+  await until(() => [one, two].every(({ sync }) => sync.status === 'synced'));
+  expect(at.store.get('post', id).title).toBe('Mine One theirs');
+});
+
 test('writing offline in a post that was deleted elsewhere brings it back', async () => {
   const at = await place();
   const [mine, other] = [browser(at), browser(at)];

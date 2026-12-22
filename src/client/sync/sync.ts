@@ -656,7 +656,7 @@ export class Sync {
       if (text) void text.loaded.then(() => { if (text.composing) text.late.push({ online: false, run: hear }); else hear(); });
     } else if (!this.greeted) {
       // With a line, the server tells of it soon enough.
-      void this.recall().then(() => this.changed(...MODELS));
+      void this.recall();
     }
   }
 
@@ -679,6 +679,8 @@ export class Sync {
     this.pending = [...this.pending.filter(({ tx }) => this.mine.has(tx.id) || (later.get(changeOf(tx.id)) ?? tx.id) === tx.id), ...pending.filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id))]
       .sort(inTurn);
     this.order = Math.max(this.order, ...this.pending.map(({ order }) => order));
+    // On the screen at once. What another tab wrote would count as seen by whoever writes next, and as taken out again.
+    this.changed(...MODELS);
   }
 
   /** What another tab wrote and still has not sent since the last look: that tab is no more. */
