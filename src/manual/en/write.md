@@ -10,6 +10,8 @@ Files can be dropped or pasted straight into the text. A link to a video, pasted
 
 A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
 
+The panel for pictures begins with those your posts already show, the last used first. Type to find one by what it shows or by the title of its post.
+
 To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are.
 
 ## Markdown works too
