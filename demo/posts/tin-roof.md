@@ -18,3 +18,5 @@ I rented a room under a tin roof for a week, to hear what everybody writes songs
 The first night was wonderful. A light rain on tin is like being applauded by very small people.
 
 On the third night I bought earplugs.
+
+Why small drops are so much quieter than large ones is in [The Rains Come Back](../posts/the-rains-come-back.md).
