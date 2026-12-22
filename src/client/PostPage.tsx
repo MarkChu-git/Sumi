@@ -449,7 +449,7 @@ function Agents({ post, lang, looking, onLook, onPublish, onThread }: { post: Po
       <Faces of={now.by} size={24} />
       {unread ? (
         <>
-          <p>{t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}<span>{ago(unread.at)}</span></p>
+          <div className="agent-said"><p>{t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p><p>{ago(unread.at)}</p></div>
           {here && (
             <Button disabled={busy} aria-pressed={looking} onClick={() => (looking ? onLook(null) : run(api.without(post.id, body).then(({ doc }) => onLook(doc))))}>
               {looking ? t('Collapse') : t('Show changes')}
@@ -461,7 +461,7 @@ function Agents({ post, lang, looking, onLook, onPublish, onThread }: { post: Po
         </>
       ) : (
         <>
-          <p>{t('{by} asks to publish', { by: asked!.by })}{asked!.note && <span>{asked!.note}</span>}</p>
+          <div className="agent-said"><p>{t('{by} asks to publish', { by: asked!.by })}</p>{asked!.note && <p title={asked!.note}>{asked!.note}</p>}</div>
           <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>
           <Button kind="plain" disabled={busy} onClick={onPublish}>{t('View')}</Button>
         </>
