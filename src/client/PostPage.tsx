@@ -7,7 +7,7 @@ import { authorsOf, bodyId, inLang, langField, langsOf, type Post } from '../sha
 import type { Caret } from '../shared/protocol.ts';
 import { t } from '../shared/words.ts';
 import { openAt, postMenu, takePublishing, takeThread, takeTitling } from './actions.ts';
-import { api } from './api.ts';
+import { Changes, type Looking } from './Changes.tsx';
 import { Cover, CoverPicker } from './Cover.tsx';
 import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
@@ -16,8 +16,6 @@ import {
   isMe, languageName, nameOf, ownName, titleOf, useAllows, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useKnows, useOthers, useText, useTrouble, useWorld, type Reading,
 } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
-import { countOf } from './needs.ts';
-import { Faces, named, needItems, touched, useNeeds } from './Waiting.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
@@ -29,8 +27,9 @@ import { go, Link, to } from './route.ts';
 import { Share } from './Share.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
-import { BackBar, StageWord } from './stage.tsx';
+import { StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
+import type { Seeing } from './Waiting.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { TROUBLE } from './trouble.ts';
@@ -75,7 +74,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const [scrolled, setScrolled] = React.useState(false);
   const [editor, setEditor] = React.useState<Editor | null>(null);
-  const [before, setBefore] = React.useState<object | null>(null);
+  const [looking, setLooking] = React.useState<Looking | null>(null);
+  const [called, setCalled] = React.useState(0);
   const [focusField, setFocusField] = React.useState<string | null>(null);
   const [publishing, setPublishing] = React.useState(() => takePublishing(post.id));
   const [history, setHistory] = React.useState(false);
@@ -96,7 +96,6 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     if (takeTitling(post.id)) { title.current?.focus({ preventScroll: true }); title.current?.select(); }
     else if (!inLang(post, 'title', lang)) title.current?.focus({ preventScroll: true });
   }, [post.id, lang]);
-  React.useEffect(() => setBefore(null), [lang, post.unread?.at]);
 
   React.useEffect(() => {
     if (!scroller) return;
@@ -190,6 +189,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   React.useEffect(() => { const remark = takeThread(post.id); if (remark) setWanted(remark); }, [post.id, body]);
   const come = useLatest((remark: string) => { setWanted(null); if (!narrow) setSide('margin'); goTo(remark); });
   React.useEffect(() => { if (wanted && editor && threads.some(({ first }) => first.id === wanted)) come(wanted); }, [wanted, editor, threads, come]);
+  const seeing: Seeing = { publish: () => setPublishing(true), answer: (remark, at) => (at === body ? goTo(remark) : openAt(post, at, remark)), look: () => setCalled((n) => n + 1) };
   const margin = { post, body, editor, threads, active, onActive: goTo, draft, onDraft: setDraft };
   const docked = narrow && (draft !== null || active !== null);
   const undock = () => { setActive(null); setDraft(null); };
@@ -209,7 +209,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         <Around post={post} sideOpen={sideOpen} />
         {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
         {!note && writes && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
-        {!note && publishes && <Publish post={post} reading={reading} open={publishing} onOpen={setPublishing} onIssue={showIssue} />}
+        {!note && publishes && <Publish post={post} reading={reading} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />}
         {note && publishes && <Share post={post} />}
         <More post={post} here={here} />
         {(!narrow || threads.length > 0) && (
@@ -258,7 +258,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 space={post.space}
                 editable={writes}
                 scroller={scroller}
-                before={before}
+                before={looking?.before}
+                edit={looking?.edit}
                 onEditor={setEditor}
                 onSave={() => say(t('Saved as you type'), { action: { label: t('Version history'), run: () => setHistory(true) } })}
                 onTop={() => {
@@ -279,7 +280,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       </div>
       {history && <History post={post} lang={lang} onClose={() => setHistory(false)} />}
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
-      {writes && <Agents post={post} lang={lang} looking={before !== null} onLook={setBefore} onPublish={() => setPublishing(true)} onThread={(remark, at) => (at === body ? goTo(remark) : openAt(post, at, remark))} />}
+      {writes && <Changes post={post} lang={lang} editor={editor} called={called} onLook={setLooking} seeing={seeing} />}
       {docked && <Dock {...margin} onClose={undock} />}
       {narrow && sheet && (
         <div className="under" onPointerDown={(event) => { if (event.target === event.currentTarget) setSheet(false); }}>
@@ -426,51 +427,5 @@ function Translate({ post, lang, editor }: { post: Post; lang: string; editor: E
     <p className="translate">
       <button type="button" onClick={() => void from()}>{t('Copy from {language}', { language: languageName(post.lang) })}</button>
     </p>
-  );
-}
-
-/** Waits at the foot of the page until the owner has looked at what an agent did. One thing at a time, in the order it is done in: look, then publish. */
-function Agents({ post, lang, looking, onLook, onPublish, onThread }: { post: Post; lang: string; looking: boolean; onLook: (before: object | null) => void; onPublish: () => void; onThread: (remark: string, body: string) => void }) {
-  const { unread, asked } = post;
-  const [busy, setBusy] = React.useState(false);
-  const needs = useNeeds().get(post.id) ?? [];
-  const now = needs.find(({ kind }) => kind === (unread ? 'changes' : 'publish'));
-  if (!now) return needs.some(({ kind }) => kind === 'back') ? <BackBar post={post} /> : null;
-  const rest = needs.filter((need) => need !== now && need.kind !== 'back');
-  const run = (work: Promise<unknown>, done?: string) => {
-    setBusy(true);
-    work.then(() => { if (done) say(done); }, () => say(t('That did not work, try again'), { bad: true })).finally(() => setBusy(false));
-  };
-  const body = bodyId(post, lang);
-  const here = unread?.bodies.includes(body);
-  const elsewhere = unread?.bodies.find((other) => other !== body);
-  return (
-    <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
-      <Faces of={now.by} size={24} />
-      {unread ? (
-        <>
-          <p>{t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}<span>{ago(unread.at)}</span></p>
-          {here && (
-            <Button disabled={busy} aria-pressed={looking} onClick={() => (looking ? onLook(null) : run(api.without(post.id, body).then(({ doc }) => onLook(doc))))}>
-              {looking ? t('Collapse') : t('Show changes')}
-            </Button>
-          )}
-          {!here && elsewhere && <Button onClick={() => go(to.text(post, elsewhere.split(':')[1] ?? post.lang))}>{t('View')}</Button>}
-          <Button disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{t('Revert')}</Button>
-          <Button kind="plain" disabled={busy} onClick={() => run(api.keep(post.id))}>{t('Keep')}</Button>
-        </>
-      ) : (
-        <>
-          <p>{t('{by} asks to publish', { by: asked!.by })}{asked!.note && <span>{asked!.note}</span>}</p>
-          <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>
-          <Button kind="plain" disabled={busy} onClick={onPublish}>{t('View')}</Button>
-        </>
-      )}
-      {rest.length > 0 && (
-        <Pop label={t('For you')} placement="top-end" button={(props) => <button type="button" className="button button-quiet entry-rest" aria-label={t('{n} more', { n: countOf(rest) })} {...props}>+{countOf(rest)}</button>}>
-          {(close) => <Menu items={needItems(post, rest, { publish: onPublish, answer: onThread })} onDone={close} />}
-        </Pop>
-      )}
-    </div>
   );
 }

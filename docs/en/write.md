@@ -47,6 +47,12 @@ Add a language to a post with `⌘K`, and write the two side by side. Which lang
 
 Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. Readers see none of this.
 
+## Look over what agents changed
+
+A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did.
+
+Keep or revert them one agent at a time, or all together. What you wrote in between stays either way.
+
 ## Several at once
 
 Another device, another person or an agent can work on the same post at the same time, also while offline. Words, tags and authors that each of you added all stay. Where two gave one title or one sentence different words, the later ones stand and the others wait in the margin, a click away. An agent never writes over what you have just written.

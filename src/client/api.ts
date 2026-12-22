@@ -1,7 +1,7 @@
 import type { Issue } from '../shared/checks.ts';
 import type { Ability, Permission } from '../shared/may.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
-import type { Block, Shared } from '../shared/model.ts';
+import type { Block, Part, Shared } from '../shared/model.ts';
 import type { GuestNote } from '../shared/protocol.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
@@ -191,9 +191,11 @@ export const api = {
   draft: (id: string, lang: string) => post<{ url: string }>(`posts/${id}/draft`, { lang }).then(({ url }) => url),
   adopt: (id: string) => post<{ ok: boolean }>(`posts/${id}/adopt`),
   dismiss: (id: string) => post(`posts/${id}/dismiss`),
-  keep: (id: string) => post(`posts/${id}/keep`),
-  takeBack: (id: string) => post(`posts/${id}/take-back`),
-  without: (id: string, body: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body }),
+  /** What each agent did that nobody has looked at yet. `by`: only what this one did. */
+  parts: (id: string) => get<{ parts: Part[] }>(`posts/${id}/parts`).then(({ parts }) => parts),
+  keep: (id: string, by?: string) => post(`posts/${id}/keep`, { by }),
+  takeBack: (id: string, by?: string) => post(`posts/${id}/take-back`, { by }),
+  without: (id: string, body: string, by?: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body, by }),
   retry: (release: string) => post(`releases/${release}/retry`),
 
   versions: (body: string) => get<{ versions: VersionInfo[] }>(`versions/${encodeURIComponent(body)}`).then(({ versions }) => versions),
