@@ -8,13 +8,15 @@ import { go, to, type Section } from './route.ts';
 /** Whose each setting is: this person's, the site's, or somebody else's way in. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
   { name: t('You'), sections: [['look', t('Appearance'), 'brush'], ['account', t('Sign-in'), 'key']] },
-  { name: t('Site'), sections: [['site', t('General'), 'home'], ['authors', t('Authors'), 'user'], ['people', t('People'), 'people'], ['blocks', t('Blocks'), 'block'], ['sites', t('Connection'), 'link']] },
+  { name: t('Site'), sections: [['site', t('General'), 'home'], ['authors', t('Authors'), 'user'], ['people', t('People'), 'people'], ['blocks', t('Blocks'), 'block'], ['speech', t('Speech'), 'wave'], ['sites', t('Connection'), 'link']] },
   { name: t('Data'), sections: [['agents', 'MCP', 'bot'], ['storage', t('Storage'), 'disk'], ['transfer', t('Import and export'), 'swap']] },
 ];
 /** The pages somebody may use: their own always, the library's with what it takes, and who gets in only as its owner. */
 export function opensTo(world: World, section: Section): boolean {
   if (section === 'look' || section === 'account') return true;
   if (section === 'people' || section === 'agents') return world.library.owner;
+  // The demo spends nobody's money.
+  if (section === 'speech' && world.library.demo) return false;
   return allows(world, section === 'transfer' ? 'write' : 'manage', section !== 'transfer');
 }
 export const scopesFor = (world: World) => SCOPES.map((scope) => ({ ...scope, sections: scope.sections.filter(([id]) => opensTo(world, id)) })).filter(({ sections }) => sections.length);
@@ -48,6 +50,14 @@ const ROWS: [Section, string, string][] = [
   ['site', t('Translations'), 'translation bilingual fanyi 双语'],
   ['blocks', t('Blocks'), 'block component shortcode syntax template css kuai zidingyi yufa mokuai 语法 组件 模板 自定义'],
   ['blocks', t('Import a block'), 'block import kuai daoru'],
+  ['speech', t('Speech service'), 'speech tts voice gemini openai key token api base url langdu yuyin miyao 语音 朗读 密钥 接口'],
+  ['speech', t('Voice'), 'voice speaker shengyin yinse 音色'],
+  ['speech', t('Reading style'), 'prompt style tone pace langdu fengge yuqi tishici 提示词 语气 语速'],
+  ['speech', t('Pronunciation'), 'pronunciation words fayin duyin 读音'],
+  ['speech', t('What is read'), 'title captions footnotes tables code fanwei'],
+  ['speech', t('Generate on publishing'), 'automatic publish zidong shengcheng'],
+  ['speech', t('Player'), 'player audio bofangqi 音频'],
+  ['speech', t('Monthly limit'), 'cost price money usage limit feiyong yongliang 费用 花费'],
   ['site', 'Apple Music', 'music songs yinyue 音乐'],
   ['site', t('AI credits'), 'ai credit credits model 署名 致谢'],
   ['site', t('Comments'), 'comments replies pinglun'],

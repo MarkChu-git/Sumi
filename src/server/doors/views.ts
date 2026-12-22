@@ -9,12 +9,12 @@ import type { House } from '../app.ts';
 import { borrow, WEAR, type Said } from '../borrow.ts';
 import { feedOf, mapOf } from '../feed.ts';
 import { shownBy } from '../pages.ts';
-import { FOLLOW, renderList, renderPost } from '../reader.ts';
+import { scriptsFor, FOLLOW, renderList, renderPost } from '../reader.ts';
 import type { Published } from '../release.ts';
 
 const READER_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src *; frame-src https: ${origin}/widget/; style-src 'unsafe-inline' ${origin}/faces/; font-src ${origin}/assets/; base-uri 'none'; form-action 'none'`;
 /** A draft is shown in a frame, and says when it is there. */
-const DRAFT_POLICY = (origin: string) => `${READER_POLICY(origin)}; script-src ${origin}/widgets.js 'sha256-${createHash('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
+const DRAFT_POLICY = (origin: string) => `${READER_POLICY(origin)}; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
 
 // No post can be called one of these: there is no dot in an address.
 const FEED = 'feed.xml';
@@ -22,11 +22,11 @@ const MAP = 'sitemap.xml';
 
 
 /** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
-const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
+const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
 
 export const views = ({ config, store, sites, releases, drafts, guests, files, cards, shelf, pages, guard }: House) => {
   const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, {
-    status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers },
+    status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers },
   });
   const xml = (body: string, type: string) => new Response(body, { headers: { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' } });
   const nothing = () => html('<!doctype html><title>404</title>404', 404);
@@ -52,7 +52,7 @@ export const views = ({ config, store, sites, releases, drafts, guests, files, c
       return filed ? { ...out, html: shownBy(files.outside(shelf.whole(post.texts[code]!))) } : out;
     };
     const now = said(published, lang);
-    const end = now.html.includes('data-widget=') ? `<script src="${config.origin}/widgets.js" defer></script>` : '';
+    const end = scriptsFor(now.html, config.origin);
     for await (const { page, url, post, lang: code } of drafts.lent(published.id, lang)) {
       const body = borrow(page, url, here, said(post, code), now, end);
       if (body) return html(body, 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': LENT_POLICY(config.origin, new URL(url).origin), 'X-Robots-Tag': 'noindex' });

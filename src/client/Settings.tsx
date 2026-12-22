@@ -23,6 +23,7 @@ import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { scopesFor, SECTION_NAMES } from './settings.ts';
 import { Sites } from './Sites.tsx';
 import { People } from './People.tsx';
+import { SpeechPage } from './Speech.tsx';
 import { StoragePage } from './Storage.tsx';
 import { filesWaiting, keepPicture, whyNotSent } from './sync/files.ts';
 import { late } from './sync/renew.ts';
@@ -534,7 +535,7 @@ function Account() {
 /** With the reader of block files, which nothing else needs. */
 const Blocks = React.lazy(() => late(() => import('./Blocks.tsx')).then((page) => ({ default: page.Blocks })));
 
-const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, people: People, blocks: Blocks, sites: Sites, agents: Agents, storage: StoragePage, transfer: Transfer };
+const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, people: People, blocks: Blocks, sites: Sites, speech: SpeechPage, agents: Agents, storage: StoragePage, transfer: Transfer };
 
 export function Settings({ section, item, sideOpen }: { section: Section; item?: string; sideOpen: boolean }) {
   const world = useWorld();
