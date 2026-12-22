@@ -21,14 +21,14 @@ import { useDraws, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
 import { usePrefs } from '../prefs.ts';
-import { hasArrived, keep, settleFiles, takeFilm, takePicture, takeSound } from '../sync/files.ts';
+import { hasArrived, keep, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
 import { say, useLatest } from '../ui/ui.tsx';
 import { insertBlock } from './blocks.ts';
 import { Callout, Press, Toggle } from './cards/Boxes.tsx';
 import { Files, insertFiles } from './cards/files.ts';
 import { Gallery, type GalleryOptions } from './cards/Gallery.tsx';
 import { CardKeys } from './cards/keys.ts';
-import { Audio, Video } from './cards/Media.tsx';
+import { Audio, Paper, Video } from './cards/Media.tsx';
 import { Bookmark, Embed } from './cards/Pages.tsx';
 import { Tables } from './cards/Tables.tsx';
 import { hand, Widget } from './cards/Widget.tsx';
@@ -94,7 +94,7 @@ const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, '
   const { picture: take, keep: put, onTrouble } = files;
   return [
     Figure.configure({ take, keep: put, onTrouble }), Gallery.configure({ take, keep: put, onTrouble }),
-    Video.configure({ take, onTrouble, takeOwn: files.film }), Audio.configure({ take, onTrouble, takeOwn: files.sound }),
+    Video.configure({ take, onTrouble, takeOwn: files.film }), Audio.configure({ take, onTrouble, takeOwn: files.sound }), Paper.configure({ takePaper: files.paper, onTrouble }),
     Bookmark, Embed, Widget, Callout, Toggle, Press, Files.configure(files), CardKeys,
   ];
 };
@@ -132,6 +132,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
     keep: bare ? refuse : (picture: Blob) => keep(picture, body),
     film: bare ? refuse : (file: File) => takeFilm(file, body),
     sound: bare ? refuse : (file: File) => takeSound(file, body),
+    paper: bare ? refuse : (file: File) => takePaper(file, body),
     hand,
     onTrouble: (message: string) => say(message, { bad: true }),
   }), [body, bare]);

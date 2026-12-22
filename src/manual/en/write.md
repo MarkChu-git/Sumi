@@ -4,9 +4,11 @@ The page shows what you write: the text, its title, its cover and its authors. T
 
 ## Put something in
 
-Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, tables, callouts, link cards, footnotes and more. Type after the slash to narrow it down.
+Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, callouts, link cards, footnotes and more. Type after the slash to narrow it down.
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
+
+A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
 
 To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are.
 

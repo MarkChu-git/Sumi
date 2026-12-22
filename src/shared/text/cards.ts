@@ -6,6 +6,7 @@
 
 import { Node, type JSONContent, type MarkdownParseHelpers, type MarkdownRendererHelpers, type MarkdownToken } from '@tiptap/core';
 
+import { aboutFile, nameAt, sizeFrom, withName } from '../attachments.ts';
 import { containerTokenizer, readPictures, writeContainer, writePicture, type Attributes } from './containers.ts';
 import { isFilm, isFrameable } from './embeds.ts';
 import { appleMusicId } from './music-input.ts';
@@ -213,6 +214,49 @@ export const AudioNode = Node.create({
   ...container('audio', 'audio', {
     attributes: ({ src, cover }) => ({ src: string(src), cover: string(cover) }),
     read: (_words, { src, cover }) => (string(src) ? { src: string(src), cover: string(cover) } : null),
+  }),
+});
+
+// --- Files to take away -----------------------------------------------------------------
+
+export interface FileFace { src: string; name: string; size: number }
+
+export const FileNode = Node.create({
+  name: 'file',
+  group: 'block',
+  // Its title.
+  content: 'text*',
+  marks: '',
+  isolating: true,
+  draggable: true,
+
+  addAttributes: () => ({ src: own(''), name: own(''), size: own(0) }),
+
+  parseHTML: () => [{
+    tag: 'div.kg-file-card',
+    priority: 90,
+    contentElement: (element) => (element as HTMLElement).querySelector<HTMLElement>('.kg-file-card-title') ?? nothing(element),
+    getAttrs: (element) => {
+      const link = element.querySelector('a[href]');
+      const href = link?.getAttribute('href');
+      if (!href) return false;
+      const name = link!.getAttribute('download') || text(element, '.kg-file-card-filename') || nameAt(href);
+      return { src: href.replace(/(\/media\/[a-f0-9]{32}\.\w+)\?name=[^&#]*$/u, '$1'), name, size: sizeFrom(text(element, '.kg-file-card-filesize')) };
+    },
+  }],
+
+  renderHTML({ node }) {
+    const face = node.attrs as FileFace;
+    return ['div', { class: 'kg-card kg-file-card' }, ['a', { class: 'kg-file-card-container', href: withName(face.src, face.name), download: face.name || nameAt(face.src) },
+      ['div', { class: 'kg-file-card-contents' },
+        ['div', { class: 'kg-file-card-title' }, 0],
+        ['div', { class: 'kg-file-card-metadata' }, ['span', { class: 'kg-file-card-filesize' }, aboutFile(face)]]],
+    ]] as never;
+  },
+
+  ...container('file', 'file', {
+    attributes: ({ src, name, size }) => ({ src: string(src), name: string(name), size: Number(size) || null }),
+    read: (_words, { src, name, size }) => (string(src) ? { src: string(src), name: string(name) || nameAt(string(src)), size: count(size) ?? 0 } : null),
   }),
 });
 
@@ -428,7 +472,7 @@ export const ButtonNode = Node.create({
   }),
 });
 
-export const cardNodes = () => [GalleryNode, VideoNode, AudioNode, BookmarkNode, EmbedNode, CalloutNode, ToggleNode, ButtonNode];
+export const cardNodes = () => [GalleryNode, VideoNode, AudioNode, FileNode, BookmarkNode, EmbedNode, CalloutNode, ToggleNode, ButtonNode];
 /** Blocks whose content is the line under or in them. Enter leaves one, and none of them is an empty line. */
-export const LINED = new Set(['figure', 'gallery', 'video', 'audio', 'bookmark', 'embed', 'widget', 'callout', 'button']);
+export const LINED = new Set(['figure', 'gallery', 'video', 'audio', 'file', 'bookmark', 'embed', 'widget', 'callout', 'button']);
 export const CAPTIONED = new Set(['figure', 'gallery', 'video', 'bookmark', 'embed', 'widget']);
