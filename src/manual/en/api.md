@@ -42,6 +42,12 @@ Blocks go out under the class names Ghost uses, which many themes style: `kg-ima
 
 A link to another post has that post's public address in `html` and `markdown`, in the language of the text when there is one. A post that is not published is not linked: the words stand there alone. When its address changes, ask again: the texts that lead to it are different, and so is their `ETag`.
 
+## Pictures
+
+A picture from `/media/` comes in smaller sizes. In `html` it has a `srcset` for them, so that a phone does not load more than it shows. For a cover you draw yourself, ask for them with `?w=480`, `?w=800` or `?w=1320`. None is wider than the picture was, and other widths give the whole one.
+
+Drawings and pictures that move come only as they are. So do those in a bucket with a public address, and all of them on Cloudflare.
+
 ## Contents
 
 Every heading has an `id` made from its words, in any script, so a link can lead to it: `/blog/first-rain#in-the-cloud`. The same ones are in `headings` of each text, in order:
