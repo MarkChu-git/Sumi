@@ -7,7 +7,7 @@ You need an Inkstone at an address your site can reach, so [one on a server](ins
 ## Before you begin
 
 1. Publish a first post in Inkstone. It appears at `/read` for now. Next.js will not build a page for posts when there are none.
-2. Under **Settings, Connection**, beside **Site key**, press **Make one** and copy the key. It is shown once.
+2. Under **Settings, Sites**, beside **Access key**, press **Create** and copy the key. It is shown once.
 
 ## Make a site
 
@@ -168,12 +168,12 @@ Now `npm run dev`, and your first post is at `http://localhost:3000/blog`.
 
 Anywhere that runs Next.js: Vercel, or a server of your own with `npm run build` and `npm start`. Set `INKSTONE_URL` and `INKSTONE_KEY` there as well.
 
-Then tell Inkstone where the site is, under **Settings, Connection**:
+Then tell Inkstone where the site is, under **Settings, Sites**:
 
 | Row | What to put there |
 | --- | --- |
 | Post address | `https://example.com/blog/{slug}` |
-| Deploy hook | `https://example.com/api/inkstone` |
+| Deploy after publishing | `https://example.com/api/inkstone` |
 
 ## Publish
 
@@ -214,7 +214,7 @@ export default async function Draft({ params }: { params: Promise<{ key: string;
 }
 ```
 
-Put the site online again, and set **Draft page** to `https://example.com/draft/{key}/{lang}`. The preview is now your own page, and follows what you type.
+Put the site online again, and set **Draft preview** to `https://example.com/draft/{key}/{lang}`. The preview is now your own page, and follows what you type.
 
 ## A site without Cache Components
 

@@ -12,6 +12,7 @@ import { answerMcp, comesFromElsewhere } from '../mcp.ts';
 import { Sight } from '../people.ts';
 import { account } from './account.ts';
 import { json, no, type Env } from './door.ts';
+import { copies } from './copies.ts';
 import { guests } from './guests.ts';
 import { login } from './login.ts';
 import { people } from './people.ts';
@@ -48,7 +49,7 @@ export function doors(house: House): Hono<Env> {
     c.set('sight', new Sight(store, me));
     return next();
   });
-  for (const door of [account, people, places, posts, speech, writing]) app.route('/api', door(house));
+  for (const door of [account, people, places, copies, posts, speech, writing]) app.route('/api', door(house));
   app.all('/api/*', () => no(404));
 
   // --- Agents, and the programs they come from ---

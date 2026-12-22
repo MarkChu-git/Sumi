@@ -46,7 +46,7 @@ export interface Whole extends Entry { html: string }
 export interface Options {
   /** Where Inkstone is. */
   url: string;
-  /** The site key, from Settings, Connection. */
+  /** The site key, from Settings, Sites. */
   key: string;
 }
 /** What Inkstone calls about. */

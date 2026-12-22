@@ -1,12 +1,14 @@
 # Storage
 
+**Settings, Data** shows how much room your files take, and what kind they are of.
+
 Pictures, sound and video lie with Inkstone itself until you connect a bucket. Any service that speaks S3 will do. Your texts name files the same way in both cases, so you can change your mind later.
 
 ## Connect a bucket
 
 1. Make a bucket at your provider.
 2. Make a key there that may read and write objects in it.
-3. Press **Connect a bucket** and fill in four things: the S3 address, the bucket, the access key and the secret key.
+3. Press **Add bucket** and fill in four things: the S3 address, the bucket, the access key and the secret key.
 
 | Provider | S3 address |
 | --- | --- |
@@ -19,7 +21,7 @@ Inkstone writes a small file, reads it back and deletes it. If that fails, it sa
 
 ## Files you already have
 
-They stay where they are and go on working. **Move** brings them into the bucket.
+They stay where they are and go on working. **Move here** brings them into the bucket. If you have used more than one, **Store files in** goes back to any that still holds something.
 
 ## Public address
 
@@ -35,8 +37,10 @@ The bucket can stay private: files are then read through Inkstone. If it has an 
 
 ## Stop using a bucket
 
-New files go to Inkstone again. Files in the bucket stay there and are still read from it, so keep the bucket and its key until you have moved them back.
+Choose the server under **Store files in**. New files go to Inkstone again. Files in the bucket stay there and are still read from it, so keep the bucket and its key until you have moved them back.
 
 ## Backups
 
-The bucket holds files only, never your texts. How to keep those safe is under [Running it](server.md#backups).
+The bucket holds files only, never your texts. Those are in the database, and Inkstone keeps copies of it on the server: every day or every week, and as many as you choose under **Backups**. **Download** takes the last one with you. It holds your keys too, so keep it to yourself. How to go back to a copy is under [Running it](server.md#backups).
+
+On Cloudflare there is nothing to set: it keeps the last 30 days by itself.

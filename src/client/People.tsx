@@ -96,13 +96,13 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
   const lent = Object.keys(person.places).length;
   // Without a whole space the level has nothing to hold for.
   const whole = person.spaces?.length !== 0;
+  const active = person.seenAt ? t('Active {when}', { when: ago(person.seenAt) }) : '';
   const again = () => void api.linkFor(person.id).then((made) => { setLink(made); onLink(); }, failed);
   return (
     <li className="agent" data-open={open || undefined}>
       <button type="button" className="agent-top" aria-expanded={open} aria-controls={inside} onClick={onOpen}>
-        <ByMark by={person.id} size={24} />
-        <span className="agent-name">{calledOf(person)}</span>
-        <span className="agent-seen">{person.seenAt ? ago(person.seenAt) : person.waits ? t('Invited') : t('Link expired')}</span>
+        <ByMark by={person.id} size={34} />
+        <span className="set-who"><b>{calledOf(person)}</b><small>{!person.seenAt ? (person.waits ? t('Invited') : t('Link expired')) : (person.name && person.email) || active}</small></span>
         <span className="agent-may">{!whole ? t('{n} shared', { n: lent }) : level ? PERSON_MAY[level] : t('Custom@may')}</span>
         <Icon name="down" size={12} />
       </button>
@@ -120,7 +120,7 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
           {link && <div className="agent-link"><Handed link={link} /></div>}
           <footer>
             {(spaces.length > 1 || !whole) && <Reach rooms={spaces} value={person.spaces} none={lent > 0} onChange={(open_) => onChange({ spaces: open_ })} />}
-            <span>{person.name && person.email}</span>
+            <span>{person.name && person.email && active}</span>
             <Button onClick={again}>{person.seenAt ? t('Sign-in link') : t('New link')}</Button>
             <Button className="agent-off" onClick={onRemove}>{t('Remove')}</Button>
           </footer>
@@ -145,13 +145,12 @@ export function Members() {
   const close = React.useCallback(() => setInviting(false), []);
 
   return (
-    <Group>
+    <Group name={t('Members')} tail={<Button icon="plus" onClick={() => setInviting(true)}>{t('Invite')}</Button>}>
       <ul className="agents">
         <li className="agent">
           <div className="agent-top">
-            <ByMark by={OWNER} size={24} />
-            <span className="agent-name">{library.person?.name}</span>
-            <span className="agent-seen">{t('Me')}</span>
+            <ByMark by={OWNER} size={34} />
+            <span className="set-who"><b>{library.person?.name}</b><small>{library.person?.email}</small></span>
             <span className="agent-may">{t('Owner')}</span>
           </div>
         </li>
@@ -168,7 +167,6 @@ export function Members() {
         ))}
       </ul>
       <NoAnswer to={people} />
-      <Button kind="plain" icon="plus" className="invite-new" onClick={() => setInviting(true)}>{t('Invite')}</Button>
       {inviting && <Invite onClose={close} onMade={load} />}
     </Group>
   );

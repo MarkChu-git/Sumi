@@ -11,7 +11,8 @@ import { api, Refused } from './api.ts';
 import { hear, mayHear, quiet, useHearing } from './hearing.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { Area, Choose, Group, Line, NoAnswer, SetRow as Row } from './parts.tsx';
-import { Button, say, Switch } from './ui/ui.tsx';
+import { Pic, Pics, SwitchRow } from './settings/parts.tsx';
+import { Button, say } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 const FEW = 6;
@@ -84,12 +85,13 @@ function Service({ settings: { choice, keys, owner, models: { lines, fixed } } }
   /** The version alone: the name stands beside it. */
   const now = lines.find(({ id }) => id === models[maker])?.now.match(/\d+(?:\.\d+)?/u)?.[0];
   return (
-    <Group name={t('Speech service')}>
+    <Group name={t('Speech service')} bare>
       {owner && (
-        <div className="makers" role="group" aria-label={t('Speech service')}>
-          {SERVICES.map(([id, name, mark]) => <button key={id} type="button" aria-pressed={maker === id} onClick={() => void choose({ maker: id })}>{mark}<b>{name}</b></button>)}
-        </div>
+        <Pics label={t('Speech service')} inRow={3} tall={72}>
+          {SERVICES.map(([id, name, mark]) => <Pic key={id} name={name} on={maker === id} onPick={() => void choose({ maker: id })}>{mark}</Pic>)}
+        </Pics>
       )}
+      <div className="set-box">
       {!owner && <Row icon="wave" name={t('Speech service')}><span className="set-aside">{SERVICES.find(([id]) => id === maker)![1]}</span></Row>}
       {maker === 'custom' && owner && (
         <Row icon="link" name="Base URL">
@@ -107,6 +109,7 @@ function Service({ settings: { choice, keys, owner, models: { lines, fixed } } }
           : <>{now && <span className="set-aside">{now}</span>}<Choose label={t('Model')} value={models[maker]} options={options} onChange={(id) => void choose({ models: { [maker]: id } })} /></>}
       </Row>
       {maker === 'custom' && <Row icon="mic" name={t('Voice')}><Line label={t('Voice')} placeholder="alloy" value={voices.custom} onSave={(custom) => void choose({ voices: { custom } })} /></Row>}
+      </div>
     </Group>
   );
 }
@@ -184,7 +187,7 @@ function Sound({ settings: { choice, tries, ready } }: { settings: SpeechSetting
   return (
     <>
       {known.length > 0 && (
-        <Group name={t('Voice')} more={<Button aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Collapse') : t('All voices')}</Button>}>
+        <Group name={t('Voice')} bare tail={<Button aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Collapse') : t('All voices')}</Button>}>
           <div className="voices">
             {(all ? known : few).map(({ id, tone }) => (
               <div key={id} className="voice" data-on={voices[maker] === id || undefined}>
@@ -234,7 +237,7 @@ function Says({ says }: { says: Choice['says'] }) {
     void choose({ says: isNew ? [...says, pair] : says.map((other, index) => (index === at ? pair : other)) });
   };
   return (
-    <Group name={t('Pronunciation')} more={<Button icon="plus" disabled={added !== null} onClick={() => setAdded(['', ''])}>{t('Add')}</Button>}>
+    <Group name={t('Pronunciation')} bare={!rows.length} tail={<Button icon="plus" disabled={added !== null} onClick={() => setAdded(['', ''])}>{t('Add')}</Button>}>
       {rows.map(([written, spoken], at) => (
         <div key={at === says.length ? 'new' : `${written} ${at}`} className="say">
           <Line label={t('Written')} placeholder={t('Written')} value={written} autoFocus={at === says.length && !written} onSave={(next) => save(at, [next.slice(0, 200), spoken])} />
@@ -259,10 +262,10 @@ export function SpeechPage() {
       <Sound settings={settings} />
       <Says says={says} />
       <Group name={t('What is read')}>
-        {READS.map((id) => <Row key={id} icon={READ_NAMES[id][1]} name={READ_NAMES[id][0]}><Switch label={READ_NAMES[id][0]} on={reads[id]} onChange={(on) => void choose({ reads: { [id]: on } })} /></Row>)}
+        {READS.map((id) => <SwitchRow key={id} icon={READ_NAMES[id][1]} name={READ_NAMES[id][0]} on={reads[id]} onChange={(on) => void choose({ reads: { [id]: on } })} />)}
       </Group>
       <Group name={t('Publishing')}>
-        <Row icon="bolt" name={t('Generate on publishing')}><Switch label={t('Generate on publishing')} on={auto} onChange={(on) => void choose({ auto: on })} /></Row>
+        <SwitchRow icon="bolt" name={t('Generate on publishing')} on={auto} onChange={(on) => void choose({ auto: on })} />
         <Row icon="frame" name={t('Player')}><Choose label={t('Player')} value={player} options={[['start', t('Start of the post')], ['site', t('Set by the theme')]]} onChange={(next) => void choose({ player: next })} /></Row>
       </Group>
       <Group name={t('Usage')}>
