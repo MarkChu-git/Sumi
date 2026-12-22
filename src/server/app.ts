@@ -21,6 +21,7 @@ import { Exports } from './export.ts';
 import { Files, type Ground } from './files.ts';
 import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
+import { Links } from './links.ts';
 import { OAuth } from './oauth.ts';
 import { Once } from './once.ts';
 import { Outlets } from './outlets.ts';
@@ -95,10 +96,13 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   const songs = new Songs(db, config, sites);
   const shelf = new Shelf(store, texts, config, songs);
   const files = new Files(db, ground, config.bucket, config.origin);
-  const outlets = new Outlets(store, sites, shelf, files, cards);
+  const links = new Links(store, config.origin);
+  /** For readers: with the addresses they can use. `lang`: of a part of a post. */
+  const outside = <Of>(content: Of, lang?: string): Of => files.outside(links.outside(content, lang));
+  const outlets = new Outlets(store, sites, shelf, outside, cards);
   const speech = new Speech(db, store, texts, files, config);
-  const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, times);
-  const notices = new Notices(db, store, (post) => files.outside(cards.give(post)), (id) => { const space = store.get('space', id); return space ? nameOf(store, space) : ''; });
+  const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, links, times);
+  const notices = new Notices(db, store, (post) => outside(cards.give(post)), (id) => { const space = store.get('space', id); return space ? nameOf(store, space) : ''; });
   releases.onLive = (release) => notices.reached(release);
   const drafts = new Drafts(db, store, releases, sites, config);
   const exports = new Exports(store, texts, config, files);
@@ -321,7 +325,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   };
 
   return {
-    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups,
+    config, pages, store, texts, sites, cards, songs, shelf, files, outside, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }

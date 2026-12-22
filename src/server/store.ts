@@ -368,7 +368,11 @@ export class Store {
       this.db.query(`INSERT INTO records (model, id, fields, created_at, updated_at) SELECT model, id, fields, created_at, updated_at FROM trash WHERE ${WITH_POST}`).run(id);
       this.db.query(`DELETE FROM trash WHERE ${WITH_POST}`).run(id);
       this.hush = true;
-      try { return make(); } finally {
+      try { return make(); } catch (error) {
+        // None of it was made, so what is held ready is not what there is.
+        this.open.clear();
+        throw error;
+      } finally {
         this.hush = false;
         this.db.query('DELETE FROM log WHERE sync > ?').run(last);
         this.lay(id, top, by, at);
