@@ -12,6 +12,7 @@ import { takeBlock } from '../src/shared/blocks/file.ts';
 import { bodyId, dayOf, MAIN, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
+import { linkTo } from '../src/shared/text/posts.ts';
 import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, fortyDays, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS } from './library.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
@@ -128,7 +129,7 @@ export async function fill(app: App): Promise<Map<string, string>> {
     return text
       .replace(/(?:\.\.\/)+widgets\/([\w.-]+)/gu, (_, name: string) => code.get(name)!)
       .replace(/(?:\.\.\/)+media\/([\w.-]+)/gu, (_, name: string) => find(name))
-      .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => `${config.origin}/read/${slug}`);
+      .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => linkTo(config.origin, posts.find((post) => post.slug === slug)!.front.id!));
   };
   /** Markdown says nothing of sizes, and a page without them jumps. */
   const sized = (json: JSONContent): JSONContent => {
