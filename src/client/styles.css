@@ -350,6 +350,17 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .hang[data-side^='top'] { --from: 6px; }
 .leaving, .leaving * { animation: none !important; pointer-events: none; }
 
+/* A picture on its way: its few points under it, or an even ground that breathes, and then it comes out of them. */
+.img[data-state] { background-color: var(--hover); background-position: center; background-size: cover; clip-path: inset(0 round var(--round, 8px)); }
+.img[data-state='coming']:not([data-points]) { animation: breathe 1.8s ease-in-out 200ms infinite alternate; }
+.img[data-state='coming'][data-points] { filter: blur(var(--soft, 12px)); }
+.img[data-state='coming']:not([height], .entry-cover) { min-height: 120px; }
+.img[data-state='arriving'] { animation: come-in 420ms ease-out; }
+.img[data-state='arriving'][data-points] { animation: come-out 560ms cubic-bezier(0.3, 0, 0.2, 1); }
+@keyframes breathe { to { opacity: 0.45; } }
+@keyframes come-in { from { opacity: 0.2; } }
+@keyframes come-out { from { filter: blur(var(--soft, 12px)); } }
+
 /* One of a few. The thumb is the only thing with a shape of its own, so what is chosen never competes with what is under the pointer. */
 .segments { --pad: 2px; position: relative; display: inline-grid; grid-auto-columns: 1fr; grid-auto-flow: column; max-width: 100%; padding: var(--pad); border-radius: 9px; background: light-dark(rgb(38 37 35 / 0.06), rgb(0 0 0 / 0.28)); box-shadow: inset 0 0 0 1px light-dark(transparent, rgb(255 253 249 / 0.05)); }
 .segments::before { content: ''; position: absolute; top: var(--pad); bottom: var(--pad); left: var(--pad); width: calc((100% - 2 * var(--pad)) / var(--of)); border-radius: 7px; background: light-dark(#fff, #3a3937); box-shadow: 0 0 0 0.5px light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.06)), 0 1px 3px light-dark(rgb(38 37 35 / 0.12), rgb(0 0 0 / 0.35)); translate: calc(100% * var(--at)); transition: translate 220ms var(--ease), opacity 120ms; }
@@ -623,7 +634,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .entry-title { font-size: 17px; line-height: 28px; }
 .entry-opening { margin-top: 1px; font-size: 13.5px; line-height: 21px; }
 .entry-foot { grid-area: tags; }
-.entry-cover { grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
+.entry-cover { --round: 9px; --soft: 4px; grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
 .entry:hover .entry-cover { scale: 1.03; }
 .entry-more { top: 14px; right: -8px; }
 
@@ -966,7 +977,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .translate button:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .cover { position: relative; margin-bottom: 24px; }
-.cover img { display: block; width: 100%; aspect-ratio: 2.35; border-radius: 10px; background: var(--hover); object-fit: cover; }
+.cover img { --round: 10px; display: block; width: 100%; aspect-ratio: 2.35; border-radius: 10px; background: var(--hover); object-fit: cover; }
 .cover-bad { padding: 20px; border-radius: 10px; background: var(--hover); color: var(--ink-2); overflow-wrap: anywhere; }
 .cover .ed-caption { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.8em; }
 .cover .ed-caption .area { width: auto; max-width: 100%; text-align: center; }
@@ -1184,7 +1195,7 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-link-text > span { overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .ed-link-text small { display: flex; align-items: center; gap: 7px; overflow: hidden; font-size: 12px; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .ed-link-text small img { border-radius: 3px; }
-.ed-link-image { flex: none; width: 164px; max-height: 112px; object-fit: cover; }
+.ed-link-image { --round: 0px; flex: none; width: 164px; max-height: 112px; object-fit: cover; }
 .ed-form { display: grid; gap: 8px; width: min(340px, calc(100vw - 16px)); padding: 12px; }
 .ed-form label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-3); }
 .ed-form .field { font-size: 13px; color: var(--ink); }
@@ -1580,7 +1591,7 @@ textarea.title::placeholder { opacity: 0.45; }
   .dialog-pictures[open] { animation: up 260ms var(--ease); }
   .wall { --row: 118px; gap: 6px; }
   .cover { margin: -20px -20px 20px; }
-  .cover img { aspect-ratio: 1.9; border-radius: 0; }
+  .cover img { --round: 0px; aspect-ratio: 1.9; border-radius: 0; }
   .cover figcaption { padding: 0 20px; }
   .ed-toggle-top { margin-left: -4px; }
   .ed-link-image { width: 108px; }
