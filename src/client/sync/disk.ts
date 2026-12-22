@@ -53,6 +53,9 @@ const finished = (tx: IDBTransaction) => new Promise<void>((resolve, reject) => 
 export class Disk {
   /** Said when the browser stops taking things in, and when it does again. */
   onTrouble: () => void = () => undefined;
+  /** Said when writing is on its way to the disk, and when all of it is there. */
+  onWriting: () => void = () => undefined;
+  private onWay = 0;
   /** What it would not take, tried again until it does. */
   private waiting: (() => Promise<void>)[] = [];
   private again: ReturnType<typeof setTimeout> | undefined;
@@ -97,6 +100,13 @@ export class Disk {
 
   /** Whether something written here is only in this page's memory. */
   get trouble(): boolean { return this.waiting.length > 0; }
+
+  /** Whether something written here has yet to reach the disk. */
+  get writing(): boolean { return this.onWay > 0; }
+  private counted(work: Promise<void>): Promise<void> {
+    if (++this.onWay === 1) this.onWriting();
+    return work.finally(() => { if (--this.onWay === 0) this.onWriting(); });
+  }
 
   private async write(stores: StoreName[], work: (tx: IDBTransaction) => void, durability: IDBTransactionDurability = 'default'): Promise<void> {
     const go = async () => {
@@ -175,11 +185,11 @@ export class Disk {
 
   savePending(entry: PendingTx, inPlaceOf?: string): Promise<void> {
     this.makeSure();
-    return this.write(['pending'], (tx) => {
+    return this.counted(this.write(['pending'], (tx) => {
       const pending = tx.objectStore('pending');
       if (inPlaceOf) pending.delete(inPlaceOf);
       pending.put(entry);
-    });
+    }));
   }
 
   dropPending(id: string): Promise<void> {
@@ -196,7 +206,7 @@ export class Disk {
    */
   saveBody(body: string, { rev = 0, open, at, before, sent, update, keep }: { rev?: number; open?: Record<string, number>; at?: string; before?: Uint8Array | null; sent?: Record<string, number>; update?: Uint8Array; keep?: Keep }): Promise<void> {
     if (update) this.makeSure();
-    return this.write(['bodies', 'updates', 'meta'], (tx) => {
+    const written = this.write(['bodies', 'updates', 'meta'], (tx) => {
       const bodies = tx.objectStore('bodies');
       const there = bodies.get(body);
       there.onsuccess = () => {
@@ -207,6 +217,7 @@ export class Disk {
       if (update) tx.objectStore('updates').add({ body, data: update });
       if (keep) tx.objectStore('meta').put(keep, `${KEEP}${keep.id}`);
     });
+    return open ? this.counted(written) : written;
   }
 
   /** The revisions known here are of a past the server does not share. */

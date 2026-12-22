@@ -35,6 +35,13 @@ export type Mend = (doc: Y.Doc) => { mended: boolean; lost: boolean };
 interface Held { model: ModelName; ids: string[]; take: () => void }
 type FromTab = { body: string; data: Uint8Array } | { pending: true };
 
+/**
+ * Where what was written is by now. `saved`: with the server, all of it.
+ * `here`: on this browser's disk, waiting for a line. `offline`: no line, and
+ * nothing waits for one. `stuck` and `unkept`: see Trouble.
+ */
+export type Kept = 'saving' | 'saved' | 'offline' | 'here' | 'stuck' | 'unkept';
+
 export type Status = 'starting' | 'offline' | 'sending' | 'synced' | 'signed-out';
 
 const SEND_AFTER_MS = 300;
@@ -161,6 +168,8 @@ export class Sync {
     for (const meta of bodies) sync.meta.set(meta.body, meta);
     sync.lastSync = last ?? 0;
     sync.disk.onTrouble = () => sync.changed();
+    // With a line it is the server's word that counts.
+    sync.disk.onWriting = () => { if (!sync.greeted) sync.changed(); };
     sync.tabs.onmessage = ({ data }) => sync.hearTab(data as FromTab);
     sync.connect();
     // The line that was there belongs to a network that may be gone.
@@ -176,6 +185,21 @@ export class Sync {
 
   get trouble(): Trouble | null {
     return this.disk.trouble ? 'unkept' : this.old ? 'old' : this.stuck.size ? 'stuck' : null;
+  }
+
+  get safety(): Kept {
+    const { trouble } = this;
+    const line = this.status !== 'offline' && this.status !== 'signed-out';
+    if (trouble === 'stuck') return 'stuck';
+    // What the browser does not take is safe all the same once the server has it.
+    if (trouble === 'unkept' && !(this.greeted && !this.stuck.size)) return 'unkept';
+    if (this.owes()) return line || this.disk.writing ? 'saving' : 'here';
+    return line ? 'saved' : 'offline';
+  }
+
+  /** Whether the server has yet to confirm something this tab knows of. */
+  private owes(): boolean {
+    return this.pending.length > 0 || [...this.texts.values()].some((text) => text.waiting.length > 0 || text.acked < text.sent) || [...this.meta.values()].some(isDirty);
   }
 
   /** Whether anything here is nowhere else yet, whichever tab wrote it. */
@@ -270,9 +294,8 @@ export class Sync {
 
   private changed(...models: ModelName[]): void {
     for (const model of models) delete this.lists[model];
-    const busy = this.pending.length > 0 || [...this.texts.values()].some((text) => text.waiting.length > 0 || text.acked < text.sent) || [...this.meta.values()].some(isDirty);
     if (this.status !== 'signed-out' && this.status !== 'starting') {
-      this.status = !this.greeted ? 'offline' : busy ? 'sending' : 'synced';
+      this.status = !this.greeted ? 'offline' : this.owes() ? 'sending' : 'synced';
     }
     for (const listener of this.listeners) listener();
   }
