@@ -2,7 +2,8 @@ import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
-import { AudioNode, VideoNode, type Width } from '../../../shared/text/cards.ts';
+import { aboutFile, nameAt, PAPER_ENDINGS, titleFrom, withName } from '../../../shared/attachments.ts';
+import { AudioNode, FileNode, VideoNode, type FileFace, type Width } from '../../../shared/text/cards.ts';
 import { embedOf } from '../../../shared/text/embeds.ts';
 import { musicFromAddress } from '../../../shared/text/music-input.ts';
 import { t } from '../../../shared/words.ts';
@@ -188,4 +189,46 @@ function AudioView(props: NodeViewProps) {
 export const Audio = AudioNode.extend<MediaOptions>({
   addOptions: options,
   addNodeView: () => ReactNodeViewRenderer(AudioView),
+});
+
+interface PaperOptions { takePaper: (file: File) => Promise<FileFace>; onTrouble: (message: string) => void }
+
+function PaperView(props: NodeViewProps) {
+  const { node, selected, extension } = props;
+  const face = node.attrs as FileFace;
+  const card = useCard(props);
+  const file = useFile(face.src);
+  const { takePaper, onTrouble } = extension.options as PaperOptions;
+  if (!face.src) {
+    const fill = (found: FileFace) => {
+      const title = titleFrom(found.name);
+      card.become({ type: 'file', attrs: found, ...(title ? { content: [{ type: 'text', text: title }] } : {}) });
+    };
+    return (
+      <NodeViewWrapper className="ed-block ed-card ed-paper" data-selected={selected ? '' : undefined}>
+        <AddressField
+          icon={<Icon name="file" />}
+          placeholder={t('Paste a file address')}
+          upload={{ accept: PAPER_ENDINGS, onFile: (picked) => void takePaper(picked).then(fill, () => onTrouble(t('Unsupported format'))) }}
+          onCancel={card.drop}
+          onDone={(address) => { fill({ src: address, name: nameAt(address), size: 0 }); return null; }}
+        />
+      </NodeViewWrapper>
+    );
+  }
+  return (
+    <NodeViewWrapper className="ed-block ed-card ed-paper" data-selected={selected ? '' : undefined}>
+      <span className="ed-paper-sign" contentEditable={false} onMouseDown={(event) => { event.preventDefault(); card.select(); }}><Icon name="file" size={18} /></span>
+      <div className="ed-paper-text">
+        <NodeViewContent className="ed-paper-title" data-empty={node.content.size === 0 ? '' : undefined} data-placeholder={card.live ? t('Title') : ''} />
+        <span className="ed-paper-about" contentEditable={false} data-bad={file.trouble ? '' : undefined}>{file.trouble ?? file.waiting ?? aboutFile(face)}</span>
+      </div>
+      {file.url && <a className="button button-icon" contentEditable={false} href={withName(file.url, face.name)} download={face.name} target="_blank" rel="noopener noreferrer" aria-label={t('Download')} title={t('Download')}><Icon name="down-tray" /></a>}
+    </NodeViewWrapper>
+  );
+}
+
+export const Paper = FileNode.extend<PaperOptions>({
+  addOptions: () => ({ takePaper: nowhere, onTrouble: () => undefined }),
+  addNodeView: () => ReactNodeViewRenderer(PaperView),
 });

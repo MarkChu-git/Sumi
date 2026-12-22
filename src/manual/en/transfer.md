@@ -15,7 +15,7 @@ Galleries, videos, captions and the like become blocks you can edit. Dates, tags
 
 ## Keep the old site up
 
-WordPress and Ghost leave pictures out of their exports, so Inkstone fetches them from the old site. Import while it is still there, or choose its folder of uploads together with the export. Ghost does not say where it was: type its address into **Old site**.
+WordPress and Ghost leave pictures and attached files out of their exports, so Inkstone fetches them from the old site. Import while it is still there, or choose its folder of uploads together with the export. Ghost does not say where it was: type its address into **Old site**.
 
 ## Published posts
 
@@ -26,7 +26,6 @@ Posts for members, private ones and ones with a password always come in as draft
 ## What does not come along
 
 - Pages and comments. The result says how many were left out.
-- Attachments such as PDFs. Links to them still lead to the old site.
 - Underline and highlight. The words stay.
 
 A post whose address is taken is skipped, so the same file can be brought in again after an interruption.

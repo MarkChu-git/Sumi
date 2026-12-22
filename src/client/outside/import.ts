@@ -4,6 +4,7 @@
 import { MarkdownManager } from '@tiptap/markdown';
 import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
+import { endingOf, nameAt, PAPERS, withName } from '../../shared/attachments.ts';
 import { api } from '../api.ts';
 import type { World } from '../library.tsx';
 import { addressOf, bodyId, langField, MAIN, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '../../shared/model.ts';
@@ -17,7 +18,7 @@ import { layOut, type Laid } from './tree.ts';
 export { readShelf } from './look.ts';
 export type { Shelf } from './shelf.ts';
 
-const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', mov: 'video/quicktime' };
+const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', mov: 'video/quicktime', ...PAPERS };
 
 /** Whether the old site is where somebody says it is: one of its first files has to come. */
 export async function answers(shelf: Shelf, home: string): Promise<boolean> {
@@ -105,13 +106,21 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       addresses.add(value);
       return [key, change?.get(value) ?? value];
     }));
-    node.descendants((child) => { each(child.attrs); });
+    /** A link in a line leads to a file of theirs, or to a page, which stays where it is. */
+    const linked = (marks: readonly { type: string; attrs?: Record<string, unknown> }[], to?: Map<string, string>) => marks.map((mark) => {
+      const href = mark.type === 'link' ? String(mark.attrs?.href ?? '') : '';
+      if (!PAPERS[endingOf(nameAt(href))]) return mark;
+      addresses.add(href);
+      return to?.has(href) ? { ...mark, attrs: { ...mark.attrs, href: withName(to.get(href)!, nameAt(href)) } } : mark;
+    });
+    node.descendants((child) => { each(child.attrs); linked(child.marks.map((mark) => mark.toJSON() as { type: string })); });
     const change = new Map<string, string>();
     await Promise.all([...addresses].map(async (address) => { const to = await place(address, folder); if (to) change.set(address, to); }));
     if (!change.size) return node;
     const walk = (json: Record<string, unknown>): Record<string, unknown> => ({
       ...json,
       ...(json.attrs ? { attrs: each(json.attrs as Record<string, unknown>, change) } : {}),
+      ...(json.marks ? { marks: linked(json.marks as { type: string }[], change) } : {}),
       ...(json.content ? { content: (json.content as Record<string, unknown>[]).map(walk) } : {}),
     });
     return ProseMirrorNode.fromJSON(schema, walk(node.toJSON() as Record<string, unknown>));

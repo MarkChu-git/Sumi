@@ -1305,7 +1305,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .prose .ProseMirror-selectednode { outline: 0; }
 /* What is picked has one line around it, on the edge of what is seen and as round as that. A field that asks has its own. */
 .prose hr.ProseMirror-selectednode,
-.ed-block[data-selected]:is(.ed-toggle, .ed-callout, .ed-audio:not(:has(.song-field))),
+.ed-block[data-selected]:is(.ed-toggle, .ed-callout, :is(.ed-audio, .ed-paper):not(:has(.song-field))),
 .ed-block[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)),
 .ed-block[data-selected] :is(.song, .song-empty, .ed-link-card, .ed-press-text),
 .ed-html[data-selected] { outline: 2px solid color-mix(in oklab, var(--accent) 65%, transparent); }
@@ -1313,7 +1313,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 :is(.ed-toggle, .ed-html)[data-selected] { border-radius: 8px; outline-offset: 6px; }
 .ed-block[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)) { border-radius: 8px; outline-offset: 2px; }
 .ed-block[data-selected] .ed-press-text { outline-offset: 2px; }
-.ed-block[data-selected]:is(.ed-callout, .ed-audio), .ed-block[data-selected] :is(.song, .song-empty, .ed-link-card) { outline-offset: -1px; }
+.ed-block[data-selected]:is(.ed-callout, .ed-audio, .ed-paper), .ed-block[data-selected] :is(.song, .song-empty, .ed-link-card) { outline-offset: -1px; }
 .ed-dropcursor { border-radius: 2px; background: var(--accent); }
 .ed-rest { min-height: max(160px, 30vh); cursor: text; }
 /* The last line has to come up to where the others stand. */
@@ -1458,7 +1458,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-video video[data-tall] { width: auto; height: min(72dvh, 680px); max-width: 100%; }
 .ed-video .ed-media:has([data-tall]) { width: fit-content; margin-inline: auto; }
 /* Things from elsewhere and things to press are sheets with an edge. A ground of its own is for words that are set apart. */
-.ed-audio, .song, .ed-link-card { border-radius: 12px; background: var(--page); box-shadow: inset 0 0 0 1px var(--line-2); font-family: var(--sans); transition: background-color 150ms; }
+.ed-audio, .ed-paper, .song, .ed-link-card { border-radius: 12px; background: var(--page); box-shadow: inset 0 0 0 1px var(--line-2); font-family: var(--sans); transition: background-color 150ms; }
 .ed-audio { width: min(480px, 100%); display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 10px 18px 10px 10px; }
 .ed-audio:has(> .song-field) { display: block; min-height: 0; padding: 0; background: none; box-shadow: none; }
 .ed-audio .song-art img { width: 100%; height: 100%; object-fit: cover; }
@@ -1473,8 +1473,17 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-audio:hover .ed-audio-line input:enabled::-webkit-slider-thumb, .ed-audio-line input:focus-visible::-webkit-slider-thumb { opacity: 1; }
 .ed-audio-line input::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--ink); }
 
+.ed-paper { width: min(480px, 100%); display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; }
+.ed-paper:has(> .song-field) { display: block; padding: 0; background: none; box-shadow: none; }
+.ed-paper-sign { display: flex; flex: none; color: var(--ink-3); }
+.ed-paper-text { flex: 1; min-width: 0; }
+.ed-paper-title { font-size: 15px; font-weight: 580; line-height: 24px; overflow-wrap: anywhere; }
+.ed-paper-title[data-empty]::before { content: attr(data-placeholder); float: left; height: 0; color: var(--ink-3); pointer-events: none; }
+.ed-paper-about { display: block; font-size: 12px; line-height: 18px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ed-paper-about[data-bad] { color: var(--danger); }
+
 .ed-link-card { display: flex; gap: 4px; min-height: 112px; font-size: 13px; line-height: 20px; }
-.ed-link-card:hover, .ed-audio:hover, .song:hover { background: color-mix(in oklab, var(--page), var(--ink) 2%); }
+.ed-link-card:hover, .ed-audio:hover, .ed-paper:hover, .song:hover { background: color-mix(in oklab, var(--page), var(--ink) 2%); }
 .ed-link-text { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 14px 18px 13px; }
 .ed-link-text b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 15px; font-weight: 580; line-height: 22px; overflow-wrap: anywhere; text-wrap: pretty; }
 .ed-link-text > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 3px; overflow: hidden; color: var(--ink-2); text-wrap: pretty; }
