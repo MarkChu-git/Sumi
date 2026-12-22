@@ -1413,18 +1413,15 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-cite::before { content: attr(data-said); }
 .ed-cite[data-bad] { color: var(--danger); }
 .ed-math { cursor: pointer; border-radius: 4px; }
-.ed-equation { position: relative; margin: 1.3em 0; padding: 2px 0; border-radius: 8px; cursor: pointer; }
-.prose .ed-equation { display: block; }
-.ed-equation > math { width: 100%; }
-.ed-equation[data-number] { padding-inline: 3em; }
-.ed-equation[data-number]::after { content: attr(data-number); position: absolute; top: 50%; right: 0; translate: 0 -50%; font-variant-numeric: tabular-nums; }
+.ed-equation { margin: 1.3em 0; padding: 2px 0; border-radius: 8px; cursor: pointer; }
+.ed-equation[data-number]::after { content: attr(data-number); font-variant-numeric: tabular-nums; }
 :is(.ed-math, .ed-equation):hover { background: var(--hover); }
 :is(.ed-math, .ed-equation, .ed-cite).ProseMirror-selectednode { border-radius: 4px; background: var(--accent-soft); outline: 0; }
 .ed-equation.ProseMirror-selectednode { border-radius: 8px; }
-:is(.ed-math, .ed-equation) > code { padding: 0; background: none; }
-:is(.ed-math, .ed-equation)[data-bad] > code { color: var(--danger); }
+:is(.ed-math, .ed-equation) code { padding: 0; background: none; }
+:is(.ed-math, .ed-equation)[data-bad] code { color: var(--danger); }
 :is(.ed-math, .ed-equation)[data-blank] { padding-inline: 6px; background: var(--hover); color: var(--ink-3); font: 450 0.86em var(--sans); }
-.ed-equation[data-blank] { padding-block: 12px; font-size: 14px; text-align: center; }
+.prose .ed-equation[data-blank] { display: block; padding-block: 12px; font-size: 14px; text-align: center; }
 .ed-formula { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; width: min(480px, calc(100vw - 24px)); padding: 5px; }
 .ed-formula > .area { flex: 1; min-width: 0; max-height: 40vh; padding: 5px 8px; overflow: auto; font: 13px/20px var(--code); }
 .ed-formula > p { flex-basis: 100%; margin: 0; padding: 0 8px 4px; font-size: 12px; line-height: 18px; color: var(--danger); }
