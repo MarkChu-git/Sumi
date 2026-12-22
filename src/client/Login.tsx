@@ -13,7 +13,6 @@ import { callTab, markTab } from './tab.ts';
 import { FILLS, Stone } from './ui/Stone.tsx';
 import { Button, Unfold } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
-import { lettersFor } from './ui/engrave.ts';
 
 /** What the door asks: `link` waits for the one the server printed, `in` is for whoever has an account, the rest make one. In a demo `making` stands for the last of it. */
 type Step = 'link' | 'in' | 'site' | 'you' | 'way' | 'making';
@@ -22,11 +21,12 @@ const INK: Record<Step, number> = { link: 0.3, in: 0.95, site: 0.16, you: 0.5, w
 const LEAST_PASSWORD = 8;
 const LANDED_IN_DOCS = window.location.pathname.startsWith('/docs');
 /** As high as a field, beside which it stands. */
-const FACE_PX = 52;
+const FACE_PX = 40;
 /** For a title in its own letters. After that the machine's own will do. */
 const TITLE_WAIT_MS = 600;
+const TITLE_FACE = '500 34px "Source Serif 4 Variable", "Noto Serif SC Variable"';
 /** The size of a name in the title: up to so many letters, of which a Chinese one is as wide as two. */
-const SIZES = [[14, 44], [26, 34], [Infinity, 27]] as const;
+const SIZES = [[14, 40], [24, 32], [Infinity, 26]] as const;
 const LEAVES_MS = 1500;
 /** A copy is made in no time. This is for the ink to spread, and to read what is going on. */
 const MAKING_MS = 2200;
@@ -65,9 +65,10 @@ const wideness = (name: string) => [...name].reduce((sum, letter) => sum + (lett
 function Title({ of, children = of }: { of: string; children?: React.ReactNode }) {
   const [here, setHere] = React.useState(false);
   React.useEffect(() => {
-    let mounted = true;
-    void lettersFor(of, 500, TITLE_WAIT_MS).then(() => { if (mounted) setHere(true); });
-    return () => { mounted = false; };
+    const show = () => setHere(true);
+    const timer = window.setTimeout(show, TITLE_WAIT_MS);
+    void import('./fonts/font-serif.css').then(() => document.fonts.load(TITLE_FACE, of)).then(show, show);
+    return () => window.clearTimeout(timer);
   }, [of]);
   return <h1 id="door-title" tabIndex={-1} data-here={here || undefined}>{children}</h1>;
 }
@@ -240,10 +241,10 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   const typing = (on: (value: string) => void) => (event: React.ChangeEvent<HTMLInputElement>) => { setWrong(null); on(event.target.value); };
   const at = (field: Wrong['at']) => (wrong?.at === field ? wrong.words : null);
   const secret = (label: string, use: string, hint?: string) => <Field label={label} hint={hint} wrong={at('password')} type="password" name="password" autoComplete={use} value={password} onChange={typing(setPassword)} />;
-  const address = (hint?: string) => <Field label={t('Email')} hint={hint} wrong={at('email')} type="email" name="email" inputMode="email" autoComplete="username" value={email} onChange={typing(setEmail)} />;
+  const address = (hint?: string) => <Field label={t('Email')} hint={hint} wrong={at('email')} type="email" name="email" placeholder="name@example.com" inputMode="email" autoComplete="username" value={email} onChange={typing(setEmail)} />;
   // Not `disabled`, or the keyboard would lose its place while something is sent.
   const main = (words: string) => <Button kind="main" type="submit" aria-disabled={busy || undefined}>{words}</Button>;
-  const key = (words: string, only = false) => <Button kind={only ? 'main' : 'quiet'} className={only ? '' : 'door-other'} icon="key" aria-disabled={busy || undefined} onClick={passkey}>{words}</Button>;
+  const key = (words: string, only = false) => <Button kind={only ? 'main' : 'quiet'} className={only ? 'door-only' : 'door-other'} icon="key" aria-disabled={busy || undefined} onClick={passkey}>{words}</Button>;
   const less = (words: string, does: () => void, more?: React.AriaAttributes) => <Button className="door-less" aria-disabled={busy || undefined} onClick={() => { if (!busy) does(); }} {...more}>{words}</Button>;
   const back = (to: Step) => less(t('Back'), () => turn(to));
   const called = site.trim() || me.name;
@@ -264,7 +265,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
           }}>{own}</button>
         ))}
       </div>
-      <div className="door-well" ref={well} aria-hidden="true"><Stone ink={INK[step]} mark={open} name={step === 'site' || (!me.named && !site.trim()) ? '' : called} /></div>
+      <div className="door-well" ref={well} aria-hidden="true"><Stone ink={INK[step]} mark={open} /></div>
       <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" key={step}>
         {step === 'site' && (
           <>
