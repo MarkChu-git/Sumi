@@ -39,7 +39,7 @@ Drag it there, or press `M`. Pages under it come along if that space is in manua
 Open a post or a page, press **Share** and set **Anyone with the link** to **Read** or **Comment**. Whoever has the link can read it, without an account. To write together with somebody, see [People](people.md#share-one-post-or-one-space).
 
 - They see it as it is now, with every change you make later.
-- Pages under it are not included.
+- Turn on **Include all pages under it** to share a whole book or manual. Readers get a table of contents and go from page to page. Pages added later are included, and one you move elsewhere is not. A link to a page they cannot open is shown as plain words.
 - With **Comment**, they can write in the margin under a name they type. Nobody checks that name.
 - Set it to **Off** and the link leads nowhere. Opened again, it gets a new link.
 

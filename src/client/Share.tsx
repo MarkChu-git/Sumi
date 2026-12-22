@@ -16,7 +16,7 @@ import { ByMark } from './Marks.tsx';
 import { Copied, MAY, NoAnswer, type Level } from './parts.tsx';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
-import { Button, Dialog, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
+import { Button, Dialog, Menu, Pop, say, Switch, type MenuItem } from './ui/ui.tsx';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 /** People say what they think in words. Only agents suggest a change as such. */
@@ -132,11 +132,12 @@ function WithLink({ post, onHelp }: { post: Post; onHelp: () => void }) {
   const posts = usePosts();
   const { shared } = post;
   const [busy, setBusy] = React.useState(false);
-  const set = (open: Open) => {
+  const send = (how: Parameters<typeof api.share>[1]) => {
     if (busy) return;
     setBusy(true);
-    api.share(post.id, { open: open !== 'off', remarks: open === 'suggest' }).catch(failed).finally(() => setBusy(false));
+    api.share(post.id, how).catch(failed).finally(() => setBusy(false));
   };
+  const set = (open: Open) => send({ open: open !== 'off', remarks: open === 'suggest' });
   const now: Open = !shared ? 'off' : shared.remarks ? 'suggest' : 'read';
   const names: Record<Open, string> = { off: t('Off@link'), read: PERSON_MAY.read, suggest: PERSON_MAY.suggest };
   const address = shared && `${library.origin}/n/${shared.key}`;
@@ -152,7 +153,7 @@ function WithLink({ post, onHelp }: { post: Post; onHelp: () => void }) {
       {address && (
         <>
           <div className="lend-address"><code>{address.replace(/^https?:\/\//u, '')}</code><Button onClick={() => void navigator.clipboard.writeText(address).then(() => say(t('Copied')))}>{t('Copy')}</Button></div>
-          {below(posts, post.id).length > 0 && <p>{t('Pages under it are not included')}</p>}
+          {(shared.under || below(posts, post.id).length > 0) && <div className="lend-one lend-under"><span className="lend-name">{t('Include all pages under it')}</span><Switch label={t('Include all pages under it')} on={shared.under === true} onChange={(under) => send({ open: true, under })} /></div>}
         </>
       )}
     </div>

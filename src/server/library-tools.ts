@@ -54,7 +54,7 @@ export interface Desk {
   /** The posts and notes this agent may know of. */
   posts: (agent: Agent) => Post[];
   /** Opens a note to whoever has its link, or shuts it. */
-  share: (id: string, open: boolean, remarks: boolean | undefined, by: string) => Shared | null | undefined;
+  share: (id: string, open: boolean, how: { remarks?: boolean; under?: boolean }, by: string) => Shared | null | undefined;
   own: Own;
   change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => Outcome;
 }
@@ -285,14 +285,14 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     },
     {
       name: 'share_note',
-      description: 'Lets whoever has the link read a note, without signing in, or takes that back. Shared again it gets another link. Only that note: not what lies under it.',
+      description: 'Lets whoever has the link read a note, without signing in, or takes that back. Shared again it gets another link.',
       needs: 'publish',
-      properties: { post: string('The note: its id.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.') },
+      properties: { post: string('The note: its id.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.'), below: flag('Whether every page under it comes along, also those made later. Only the note itself when left out.') },
       required: ['post', 'open'],
       run: (input) => {
-        const shared = share(post(input, agent).id, input.open === true, input.comments === undefined ? undefined : input.comments === true, agent.name);
+        const shared = share(post(input, agent).id, input.open === true, { ...(input.comments === undefined ? {} : { remarks: input.comments === true }), ...(input.below === undefined ? {} : { under: input.below === true }) }, agent.name);
         if (shared === undefined) throw new Mistake('Only notes are shared by a link. A post is published, or shown early with preview_post.');
-        return shared ? { shared: true, url: linkTo(config, shared), comments: shared.remarks } : { shared: false };
+        return shared ? { shared: true, url: linkTo(config, shared), comments: shared.remarks, below: shared.under === true } : { shared: false };
       },
     },
     {

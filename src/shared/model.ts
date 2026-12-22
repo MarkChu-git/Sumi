@@ -258,6 +258,8 @@ export interface Shared {
   at: string;
   /** Whether they may answer in the margin, under a name they give. */
   remarks: boolean;
+  /** Whether all the pages under it come along, also those made later. */
+  under?: boolean;
 }
 
 interface Dated { id: string; createdAt: string; updatedAt: string }
@@ -361,6 +363,10 @@ export const byPlace = (a: Post, b: Post): number => a.order - b.order || a.crea
 
 /** How many days a deleted post can still be had back. */
 export const TRASH_DAYS = 30;
+
+/** The pages right under one, or at the top of a space, as somebody put them in order. */
+export const notesIn = (posts: readonly Post[], space: string, under = ''): Post[] =>
+  posts.filter((post) => post.space === space && post.under === under && !post.archivedAt).sort(byPlace);
 
 /** Everything that lies under a note, however deep. */
 export function below(posts: readonly Post[], id: string): Post[] {

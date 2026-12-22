@@ -56,8 +56,9 @@ export const posts = (house: House) => {
     .post('/posts/:id/unpublish', publishes, out, (c) => json(releases.unpublish(c.req.param('id'), c.get('me').id) ?? {}))
     .post('/posts/:id/adopt', publishes, out, async (c) => json({ ok: await releases.adopt(c.req.param('id'), c.get('me').id) }))
     .post('/posts/:id/share', publishes, out, async (c) => {
-      const { open, remarks } = await sent<{ open: boolean; remarks: boolean }>(c);
-      const shared = guests.share(c.req.param('id'), open === true, typeof remarks === 'boolean' ? remarks : undefined, c.get('me').id);
+      const { open, remarks, under } = await sent<{ open: boolean; remarks: boolean; under: boolean }>(c);
+      const flag = (value: unknown) => (typeof value === 'boolean' ? value : undefined);
+      const shared = guests.share(c.req.param('id'), open === true, { remarks: flag(remarks), under: flag(under) }, c.get('me').id);
       return shared === undefined ? no(404) : json({ shared });
     })
     .post('/posts/:id/draft', writes, written, async (c) => {

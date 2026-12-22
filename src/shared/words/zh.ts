@@ -778,7 +778,8 @@ export const zh = {
   // A note by its link
   'Share': '分享',
   'Shared': '已分享',
-  'Pages under it are not included': '不包括子页面',
+  'Contents': '目录',
+  'Include all pages under it': '包括全部子页面',
   'This link no longer works': '链接已经失效',
   'Open in the editor': '在编辑器里打开',
   'Guest': '访客',
