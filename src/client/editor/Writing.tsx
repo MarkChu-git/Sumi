@@ -19,12 +19,12 @@ import { useShell } from '../App.tsx';
 import { useDraws, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
-import { hasArrived, settleFiles, takeFilm, takePicture, takeSound } from '../sync/files.ts';
+import { hasArrived, keep, settleFiles, takeFilm, takePicture, takeSound } from '../sync/files.ts';
 import { say, useLatest } from '../ui/ui.tsx';
 import { insertBlock } from './blocks.ts';
 import { Callout, Press, Toggle } from './cards/Boxes.tsx';
 import { Files, insertFiles } from './cards/files.ts';
-import { Gallery } from './cards/Gallery.tsx';
+import { Gallery, type GalleryOptions } from './cards/Gallery.tsx';
 import { CardKeys } from './cards/keys.ts';
 import { Audio, Video } from './cards/Media.tsx';
 import { Bookmark, Embed } from './cards/Pages.tsx';
@@ -80,10 +80,10 @@ export interface WritingProps {
 }
 
 /** What a file becomes, and everything else with a view of its own. */
-const cards = (files: Parameters<typeof insertFiles>[2]) => {
-  const { picture: take, onTrouble } = files;
+const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, 'keep'>) => {
+  const { picture: take, keep: put, onTrouble } = files;
   return [
-    Figure.configure({ take, onTrouble }), Gallery.configure({ take, onTrouble }),
+    Figure.configure({ take, keep: put, onTrouble }), Gallery.configure({ take, keep: put, onTrouble }),
     Video.configure({ take, onTrouble, takeOwn: files.film }), Audio.configure({ take, onTrouble, takeOwn: files.sound }),
     Bookmark, Embed, Widget, Callout, Toggle, Press, Files.configure(files), CardKeys,
   ];
@@ -118,6 +118,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
   const takesSongs = useLatest(() => music);
   const files = React.useMemo(() => ({
     picture: (file: File) => takePicture(file, body),
+    keep: (picture: Blob) => keep(picture, body),
     film: (file: File) => takeFilm(file, body),
     sound: (file: File) => takeSound(file, body),
     hand,

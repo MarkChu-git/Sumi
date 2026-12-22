@@ -165,7 +165,7 @@ export function DocsList({ doc, onHide }: { doc: string; onHide?: () => void }) 
           placeholder={t('Search')}
           aria-label={t('Search')}
           spellCheck={false}
-          autoComplete="off"
+          autoComplete="off" data-1p-ignore=""
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (composing(event)) return;

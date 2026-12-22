@@ -79,7 +79,7 @@ export function Colour({ value, onChange }: { value: string; onChange: (hex: str
           value={typed ?? value.toUpperCase()}
           maxLength={9}
           spellCheck={false}
-          autoComplete="off"
+          autoComplete="off" data-1p-ignore=""
           onFocus={(event) => event.target.select()}
           onChange={(event) => {
             setTyped(event.target.value);

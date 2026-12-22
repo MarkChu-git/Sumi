@@ -143,7 +143,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
         placeholder={placeholder}
         lang={lang}
         spellCheck={false}
-        autoComplete="off"
+        autoComplete="off" data-1p-ignore=""
         autoFocus={autoFocus}
         onChange={(event) => { setBad(null); setDraft(event.target.value); }}
         onBlur={save}

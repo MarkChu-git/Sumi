@@ -6,6 +6,7 @@ import { FigureNode } from '../../shared/text/nodes.ts';
 import type { Width } from '../../shared/text/cards.ts';
 import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
+import { canCrop, Crop } from '../Crop.tsx';
 import { Pictures } from '../Pictures.tsx';
 import { Button } from '../ui/ui.tsx';
 import type { GalleryOptions } from './cards/Gallery.tsx';
@@ -15,11 +16,12 @@ import { Img } from '../ui/Img.tsx';
 function FigureView(props: NodeViewProps) {
   const { node, selected, updateAttributes, extension } = props;
   const { src, alt, width, w, h, href } = node.attrs as { src: string; alt: string; width: Width; w: number | null; h: number | null; href: string };
-  const { take, onTrouble } = extension.options as GalleryOptions;
+  const { take, keep, onTrouble } = extension.options as GalleryOptions;
   const card = useCard(props);
   const file = useFile(src);
   const [broken, setBroken] = React.useState<string | null>(null);
   const [picking, setPicking] = React.useState<'more' | 'other' | null>(null);
+  const [cropping, setCropping] = React.useState(false);
   const one = { src, alt, w, h };
   /** Next to another one, a picture is a gallery. */
   const join = (more: { src: string; alt: string; w: number | null; h: number | null }[]) => card.become({
@@ -50,12 +52,14 @@ function FigureView(props: NodeViewProps) {
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
             <Alt value={alt} onSave={(next) => updateAttributes({ alt: next })} />
             <Ask label={t('Link')} placeholder={t('Paste a link')} value={href} check={isAddress} onSave={(next) => updateAttributes({ href: next })} button={(more) => <Button {...more} icon="link" label={t('Link')} aria-pressed={Boolean(href)} />} />
+            {canCrop(src) && file.url && <Button icon="crop" label={t('Crop')} onClick={() => setCropping(true)} />}
             <Button icon="swap" label={t('Replace')} onClick={() => setPicking('other')} />
             <Button icon="gallery" label={t('Add pictures')} onClick={() => setPicking('more')} />
           </Tools>
         )}
       </div>
       <Caption node={node} live={card.live} />
+      {cropping && <Crop src={src} keep={keep} onClose={() => setCropping(false)} onCut={(cut) => { updateAttributes({ ...cut }); card.select(); }} />}
       {picking && (
         <Pictures
           label={picking === 'more' ? t('Add picture') : t('Replace picture')}
@@ -76,6 +80,6 @@ function FigureView(props: NodeViewProps) {
 }
 
 export const Figure = FigureNode.extend<GalleryOptions>({
-  addOptions: () => ({ take: () => Promise.reject(new Error('nowhere to put it')), onTrouble: () => undefined }),
+  addOptions: () => ({ take: () => Promise.reject(new Error('nowhere to put it')), keep: () => Promise.reject(new Error('nowhere to put it')), onTrouble: () => undefined }),
   addNodeView: () => ReactNodeViewRenderer(FigureView),
 });

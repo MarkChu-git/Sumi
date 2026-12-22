@@ -222,7 +222,7 @@ function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
         aria-label={t('Name')}
         maxLength={80}
         spellCheck={false}
-        autoComplete="off"
+        autoComplete="off" data-1p-ignore=""
         aria-invalid={bad ? true : undefined}
         onFocus={(event) => event.target.select()}
         onChange={() => setBad(null)}
@@ -362,7 +362,7 @@ function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
           placeholder={t('Search settings')}
           aria-label={t('Search settings')}
           spellCheck={false}
-          autoComplete="off"
+          autoComplete="off" data-1p-ignore=""
           onChange={(event) => { setQuery(event.target.value); setActive(0); }}
           onKeyDown={(event) => {
             if (composing(event)) return;

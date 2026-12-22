@@ -73,7 +73,7 @@ function LinkField({ editor, onDone }: { editor: Editor; onDone: () => void }) {
           aria-label={t('Link address')}
           aria-invalid={trouble ? true : undefined}
           spellCheck={false}
-          autoComplete="off"
+          autoComplete="off" data-1p-ignore=""
           inputMode="url"
           onChange={(event) => {
             setTrouble(null);

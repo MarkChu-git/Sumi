@@ -5,6 +5,7 @@
 
 import { createHash } from 'node:crypto';
 
+import type { Part } from '../shared/crop.ts';
 import type { Database } from './db.ts';
 import { bucketFrom, BucketTrouble, hosted, S3, type Bucket, type BucketField, type BucketInput } from './s3.ts';
 
@@ -56,6 +57,8 @@ export interface Ground {
   read(name: string, part?: [number, number]): Promise<BodyInit | null>;
   size(name: string): Promise<number | null>;
   remove(name: string): Promise<void>;
+  /** Cuts a picture down, where there is something that can open one. Null for a kind it cannot. `choose` is told the measures and gives the part in pixels. */
+  cut?(picture: Uint8Array<ArrayBuffer>, choose: (w: number, h: number) => Part): Promise<{ picture: Response; w: number; h: number } | null>;
 }
 
 interface FileRow { name: string; size: number; place: string }
@@ -204,6 +207,20 @@ export class Files {
       console.error('bucket', name, error.message);
       return new Response(null, { status: 502 });
     }
+  }
+
+  get cuts(): boolean { return Boolean(this.ground.cut); }
+
+  /** A part of a picture as a picture of its own. The whole one stays. Null when it is no picture that can be opened. */
+  async cut(picture: Response, choose: (w: number, h: number) => Part, limit: number): Promise<{ url: string; w: number; h: number } | { error: string } | null> {
+    const type = picture.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
+    // One that moves would stand still, and a drawing would turn into dots.
+    if (!type.startsWith('image/') || /gif|svg/u.test(type) || Number(picture.headers.get('content-length')) > limit) { await picture.body?.cancel(); return null; }
+    const bytes = await picture.bytes();
+    const done = bytes.length <= limit && await this.ground.cut!(bytes, choose);
+    if (!done) return null;
+    const kept = await this.keep(done.picture, limit);
+    return 'error' in kept ? kept : { url: kept.url, w: done.w, h: done.h };
   }
 
   /** Made by the first browser that had the whole picture, as nothing here can open one. */
