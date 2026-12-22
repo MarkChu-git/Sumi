@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: A security problem
-    url: https://github.com/TuuHub/inkstone/security/advisories/new
+    url: https://github.com/TuuHub/inkstone/blob/main/SECURITY.md
     about: Report it in private, please.
