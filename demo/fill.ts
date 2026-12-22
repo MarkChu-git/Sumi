@@ -14,7 +14,7 @@ import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
 import { AGENT, AGENT_DOES, ANSWERS, fortyDays, GUEST, MORE_AGENTS, OWNER_HERE, SETTINGS_HERE, SONGS, SPACES, TAGS } from './library.ts';
 import { CREDITS } from './media/credits.ts';
-import previews from './media/previews.json';
+import previews from './previews.json';
 
 const HERE = import.meta.dir;
 const POSTS = join(HERE, 'posts');
