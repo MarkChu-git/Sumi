@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { bodyId, hasSteps, isBack, isByHand, isDeferred, isLent, type Post, type Space } from '../shared/model.ts';
+import { bodyId, hasSteps, isBack, isByHand, isDeferred, isLent, tellsState, type Post, type Space } from '../shared/model.ts';
 import { atWidth } from '../shared/pictures.ts';
 import { locale, t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
@@ -137,7 +137,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
         {!sideOpen && writes && <Button icon="compose" kind="plain" shortcut={KEYS.create} className="head-new" onClick={begin}>{newLabel(space)}</Button>}
       </Head>
       <div className="scroll">
-        {shown.length ? <div className="entries">{shelf === 'all' && isByHand(space) && !isLent(at) ? <Contents space={space} /> : <Entries posts={shown} space={space} shelf={shelf} />}</div> : (
+        {shown.length ? <div className="entries">{shelf === 'all' && isByHand(space) && tellsState(space) && !isLent(at) ? <Contents space={space} /> : <Entries posts={shown} space={space} shelf={shelf} />}</div> : (
           <div className="blank blank-ink">
             <Ink />
             <h2>{EMPTY[shelf] ?? t('Nothing here yet')}</h2>

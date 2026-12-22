@@ -32,10 +32,10 @@ export function spaceMenu(world: World, space: Space, { named = true, left = fal
     next.forEach((other, order) => { if (other.order !== order + 1) sync.update('space', other.id, { order: order + 1 }); });
   };
   const manner: (MenuItem | false)[] = [
-    space.id !== MAIN && { id: 'site', label: t('Publish to site'), icon: 'globe', checked: out, disabled: live, hint: live ? t('Unpublish first') : undefined, run: set({ kind: out ? 'notes' : 'site' }) },
-    { id: 'hand', label: t('Manual order'), icon: 'bullet', checked: isByHand(space), run: set({ sort: isByHand(space) ? 'date' : 'hand' }) },
-    { id: 'steps', label: t('Writing status'), icon: 'done', checked: hasSteps(space), run: set({ steps: !hasSteps(space) }) },
-    out && { id: 'connect', label: t('Connection'), icon: 'link', apart: true, run: () => go(to.settings('sites')) },
+    space.id !== MAIN && { id: 'site', label: t('Publish to site'), checked: out, disabled: live, hint: live ? t('Unpublish first') : undefined, run: set({ kind: out ? 'notes' : 'site' }) },
+    { id: 'hand', label: t('Manual order'), checked: isByHand(space), run: set({ sort: isByHand(space) ? 'date' : 'hand' }) },
+    { id: 'steps', label: t('Writing status'), checked: hasSteps(space), run: set({ steps: !hasSteps(space) }) },
+    out && { id: 'connect', label: t('Connection'), apart: true, run: () => go(to.settings('sites')) },
   ];
   const items: (MenuItem | false)[] = [
     { id: 'new', label: newLabel(space), icon: 'plus', keys: KEYS.create, run: () => newPost(world, { space: space.id }) },

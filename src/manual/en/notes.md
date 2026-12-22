@@ -26,7 +26,7 @@ Right-click a space, or press the dots at the top right of its page, and choose 
 
 ## Manual order
 
-Drag a page to where it belongs, or onto another to put it inside. The + beside a title makes a page under it, and **Move up** and **Move down** are in its menu. The page of the space lists all of it with numbers: 1, 1.1, 1.2.
+Drag a page to where it belongs, or onto another to put it inside. The + beside a title makes a page under it, and **Move up** and **Move down** are under **Move** in its menu. The page of a book or of docs is a table of contents with numbers: 1, 1.1, 1.2.
 
 Readers get a site in this order too.
 
