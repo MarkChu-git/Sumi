@@ -76,19 +76,19 @@ export function containerTokenizer(name: string, holds: 'line' | 'blocks', split
 /** `![alt](address)`, whatever is in either. */
 export function writePicture(src: string, alt: string, title = ''): string {
   const address = /[\s()<>]/u.test(src) ? `<${src.replace(/[<>\n]/gu, encodeURIComponent)}>` : src;
-  return `![${alt.replace(/\s*\n\s*/gu, ' ').replace(/[[\]\\]/gu, '\\$&')}](${address}${title ? ` "${title.replaceAll('"', '”')}"` : ''})`;
+  return `![${alt.replace(/\s*\n\s*/gu, ' ').replace(/[[\]\\]/gu, '\\$&')}](${address}${title ? ` "${title.replace(/\s*\n\s*/gu, ' ').replaceAll('"', '”')}"` : ''})`;
 }
 
-const PICTURE = /^!\[((?:\\.|[^\\\]])*)\]\((?:<([^>\n]*)>|([^\s)]+))(?:\s+"[^"]*")?\)$/u;
+const PICTURE = /^!\[((?:\\.|[^\\\]])*)\]\((?:<([^>\n]*)>|([^\s)]+))(?:\s+"([^"]*)")?\)$/u;
 /** The pictures `text` opens with, one to a line, and the rest of it. */
-export function readPictures(text: string): { pictures: { src: string; alt: string }[]; rest: string } {
+export function readPictures(text: string): { pictures: { src: string; alt: string; said?: string }[]; rest: string } {
   const lines = text.split('\n');
-  const pictures: { src: string; alt: string }[] = [];
+  const pictures: { src: string; alt: string; said?: string }[] = [];
   let at = 0;
   for (; at < lines.length; at += 1) {
     const line = lines[at]!.trim();
     const match = line.match(PICTURE);
-    if (match) pictures.push({ alt: match[1]!.replace(/\\([[\]\\])/gu, '$1'), src: match[2] ?? match[3]! });
+    if (match) pictures.push({ alt: match[1]!.replace(/\\([[\]\\])/gu, '$1'), src: match[2] ?? match[3]!, ...(match[4]?.trim() ? { said: match[4].trim() } : {}) });
     else if (line) break;
   }
   return { pictures, rest: lines.slice(at).join('\n').trim() };
