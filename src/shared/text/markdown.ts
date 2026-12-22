@@ -33,7 +33,8 @@ const TAG = /^<\/?(?:a|abbr|address|article|aside|audio|b|bdi|bdo|big|blockquote
 /** Of these, the ones a text has a mark for. */
 const MARKS = /^<\/?(?:a|b|code|del|em|i|s|strike|strong)(?=[\s/>])/iu;
 
-const MARKED = /^<(b|strong|i|em|s|strike|del|code)(?:\s[^>]*)?>([^\n]*?)<\/\1\s*>/iu;
+/** Within a line, and not so far on that many of them that never close would take long. */
+const MARKED = /^<(b|strong|i|em|s|strike|del|code)(?:\s[^>]*)?>([^\n]{0,4000}?)<\/\1\s*>/iu;
 const TOKENS: Record<string, string> = { b: 'strong', strong: 'strong', i: 'em', em: 'em', s: 'del', strike: 'del', del: 'del', code: 'codespan' };
 
 /** And the ones that are a thing themselves: never dropped for having no words. */

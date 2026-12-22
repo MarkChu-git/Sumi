@@ -230,3 +230,10 @@ test('tags for bold, italics and code are read, also one inside another', () => 
   // A title is words alone.
   expect(texts.piece(':::button {href="https://example.com/"}\nGo **on**\n:::').firstChild!.textContent).toBe('Go on');
 });
+
+test('a long text with no address in it is written at once', () => {
+  const node = texts.schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [line('a'.repeat(200_000))] }] });
+  const from = performance.now();
+  texts.toMarkdown(node);
+  expect(performance.now() - from).toBeLessThan(1000);
+});
