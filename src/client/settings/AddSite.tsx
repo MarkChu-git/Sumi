@@ -100,7 +100,7 @@ export function AddSite() {
           type="text"
           inputMode="url"
           autoFocus
-          autoComplete="off"
+          autoComplete="off" data-1p-ignore=""
           autoCapitalize="off"
           spellCheck={false}
           aria-label={t('Address of the site')}
