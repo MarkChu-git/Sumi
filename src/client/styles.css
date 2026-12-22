@@ -1722,6 +1722,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-link-row { display: flex; align-items: center; }
 .ed-link input { width: min(260px, 56vw); height: 28px; padding: 0 8px; }
 .ed-link input::placeholder { color: inherit; opacity: 0.5; }
+/* The field stays where it is, next to the words it is for, and what it finds comes on the other side. */
+.ed-link { display: flex; flex-direction: column; }
+.ed-bar:not([data-side='bottom']) .ed-link { flex-direction: column-reverse; }
+.ed-link ul { width: min(320px, calc(100vw - 32px)); margin: 0; padding: 0; list-style: none; }
 .ed-link p { margin: 0; padding: 0 8px 4px; opacity: 0.75; }
 
 /* --- Outline ---------------------------------------------------------------------------------------- */

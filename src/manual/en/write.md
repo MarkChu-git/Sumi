@@ -31,6 +31,14 @@ A code block shows its language in the corner: click it to choose another, and t
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
 
+## Lead to another post
+
+Press `@`, or type `[[`, and a part of its title. For words that are there already, select them, press `⌘K` and type the title in place of an address. A post's own address in Inkstone, pasted into the text, becomes its title too.
+
+- Readers get the address the post has by then, in the language they are reading. When you change it, the links go along.
+- A post that is not published has no address yet: readers see the words and no link. It is listed before you publish.
+- `⌘` and a click on a link opens it.
+
 ## Write a paper
 
 Formulas are written in LaTeX and drawn as you type. Click one to change it. An `equation` or `align` copied from a paper can be pasted as it is.
