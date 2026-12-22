@@ -726,7 +726,7 @@ export const zh = {
   'New post or note': '新文章或笔记',
   'Sidebar': '侧栏',
   'Back': '返回',
-  'An open-source project by {maker}': '{maker} 的开源项目',
+  'An open-source project by {maker}': '由 {maker} 开源',
   '© {year} TuuHub': '© {year} TuuHub',
   'Next, previous': '下一篇、上一篇',
   'Heading': '标题',
