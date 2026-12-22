@@ -67,6 +67,10 @@ export interface SpaceFields {
 export const MAIN = 'default';
 export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '' };
 
+/** How far along a draft is, in the order it goes through them. Once it is out, the site tells. */
+export const STAGES = ['idea', 'writing', 'revising', 'ready'] as const;
+export type Stage = (typeof STAGES)[number];
+
 export interface PostFields {
   /** The space it is kept in. */
   space: string;
@@ -77,6 +81,9 @@ export interface PostFields {
   /** The last part of the address, one for every language. */
   slug: string;
   status: 'draft' | 'published';
+  stage: Stage;
+  /** Out of the way until this day, such as `2026-05-01`, or `someday`. Empty when it is not. The stage stays, for when it comes back. */
+  deferred: string;
   /** Unlisted: anyone with the address can read it, no list or search shows it. */
   visibility: 'public' | 'unlisted';
   featured: boolean;
@@ -252,7 +259,7 @@ export const isWritable = (model: string): model is Writable => Object.hasOwn(CH
 
 export const NEW_POST: PostFields = {
   space: MAIN, under: '', order: 0,
-  slug: '', status: 'draft', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], credits: [],
+  slug: '', status: 'draft', stage: 'writing', deferred: '', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], credits: [],
   shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null,
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
@@ -282,6 +289,16 @@ export const isBody = (body: string) => {
   const [post, lang, more] = body.split(':');
   return more === undefined && ID.test(post!) && (lang === undefined || LANG.test(lang));
 };
+
+/** What `deferred` can be, besides empty. */
+export const isDeferral = (value: unknown): value is string => value === 'someday' || (typeof value === 'string' && /^\d{4}-\d\d-\d\d$/u.test(value) && !Number.isNaN(Date.parse(value)));
+/** A day by the calendar on the wall, whatever the time is elsewhere. */
+export const dayOf = (date = new Date()): string => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+type Deferrable = Pick<Post, 'deferred' | 'live' | 'archivedAt'>;
+/** Whether a draft is out of the way now. On its day it no longer is. Letters sort after digits, so `someday` never comes. */
+export const isDeferred = ({ deferred, live, archivedAt }: Deferrable, today = dayOf()): boolean => !live && !archivedAt && deferred > today;
+/** Its day has come, and nobody has said yet what is to happen with it. */
+export const isBack = ({ deferred, live, archivedAt }: Deferrable, today = dayOf()): boolean => !live && !archivedAt && deferred !== '' && deferred <= today;
 
 /** Everything that lies under a note, however deep. */
 export function below(posts: readonly Post[], id: string): Post[] {
@@ -346,6 +363,8 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     order: number,
     slug,
     status: oneOf('draft', 'published'),
+    stage: oneOf(...STAGES),
+    deferred: (value) => value === '' || isDeferral(value),
     visibility: oneOf('public', 'unlisted'),
     featured: flag,
     tags: ids(30),
@@ -431,7 +450,7 @@ export function said(post: Post, lang: string, opening = '') {
 
 /** The fields a reader can notice. */
 export function outward(post: Post): Partial<PostFields> {
-  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, unread: _r, madeBy: _m, shared: _h, status: _s, archivedAt: _a, space: _p, under: _n, order: _o, ...fields } = post;
+  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, ...fields } = post;
   return fields;
 }
 
