@@ -3,6 +3,7 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 
 import { ID, isBody, langsOf, postOfBody } from '../../shared/model.ts';
+import { may } from '../../shared/may.ts';
 import type { House } from '../app.ts';
 import { zip } from '../export.ts';
 import type { Sighting } from '../release.ts';
@@ -11,7 +12,7 @@ import { done, json, no, publishes, reads, sent, writes, type Env } from './door
 /** Which version it is, where that is asked for and not a text. */
 const VERSION = '/versions/:version{[0-9]+}';
 
-export const posts = ({ store, texts, releases, drafts, exports, guests, unread, agents }: House) => {
+export const posts = ({ store, texts, releases, drafts, exports, guests, unread, agents, schedule }: House) => {
   /** One they may not see is answered as one that is not there. */
   const seen: MiddlewareHandler<Env, '/:id'> = async (c, next) => {
     const id = c.req.param('id');
@@ -30,6 +31,14 @@ export const posts = ({ store, texts, releases, drafts, exports, guests, unread,
       if (went && 'release' in went) unread.keep(id);
       return went ? json(went, 'issues' in went ? 422 : 'behind' in went ? 409 : 200) : no(404);
     })
+    .post('/posts/:id/schedule', publishes, seen, async (c) => {
+      const id = c.req.param('id');
+      const { at } = await sent<{ at: string }>(c);
+      const went = await schedule.set(id, String(at ?? ''), c.get('me').id);
+      if (went && 'at' in went) unread.keep(id);
+      return went ? json(went, 'issues' in went ? 422 : 'past' in went ? 400 : 200) : no(404);
+    })
+    .post('/posts/:id/unschedule', publishes, seen, (c) => { schedule.cancel(c.req.param('id'), c.get('me').id); return done(); })
     .post('/posts/:id/unpublish', publishes, seen, (c) => json(releases.unpublish(c.req.param('id'), c.get('me').id) ?? {}))
     .post('/posts/:id/adopt', publishes, seen, async ({ req }) => json({ ok: await releases.adopt(req.param('id')) }))
     .post('/posts/:id/share', publishes, seen, async (c) => {
@@ -44,8 +53,8 @@ export const posts = ({ store, texts, releases, drafts, exports, guests, unread,
       return address ? json({ url: address }) : no(404);
     })
     // What agents changed that nobody has looked at yet: kept, taken back, or how it was without it.
-    .post('/posts/:id/keep', writes, seen, ({ req }) => { unread.keep(req.param('id')); return done(); })
-    .post('/posts/:id/take-back', writes, seen, (c) => { unread.takeBack(c.req.param('id'), c.get('me').id); return done(); })
+    .post('/posts/:id/keep', writes, seen, (c) => { unread.keep(c.req.param('id')); if (may(c.get('me'), 'publish')) schedule.agree(c.req.param('id')); return done(); })
+    .post('/posts/:id/take-back', writes, seen, (c) => { unread.takeBack(c.req.param('id'), c.get('me').id); if (may(c.get('me'), 'publish')) schedule.agree(c.req.param('id')); return done(); })
     .post('/posts/:id/without', reads, seen, async (c) => {
       const { body } = await sent<{ body: string }>(c);
       const doc = unread.without(c.req.param('id'), String(body ?? ''));

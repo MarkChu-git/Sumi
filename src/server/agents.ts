@@ -28,6 +28,7 @@ import type { Releases, Sighting } from './release.ts';
 import { argumentFor, type Remarks } from './remarks.ts';
 import type { Sites } from './sites.ts';
 import type { Files } from './files.ts';
+import type { Schedule } from './schedule.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import { Seen, together } from './together.ts';
@@ -133,6 +134,12 @@ const LISTS: Record<string, { model: ModelName; list: string; is: (record: any, 
 /** How long what an agent read is still what it means by "publish this". */
 const FRESH_MS = 10 * 60_000;
 
+const DUE_TROUBLE = {
+  changed: 'Somebody who may not publish changed it since. The owner has to look at it first.',
+  issues: 'Something stands in the way: check_post says what.',
+  right: 'Whoever set the time may not publish any more.',
+};
+
 export class Agents {
   private seen: Seen;
 
@@ -155,6 +162,7 @@ export class Agents {
     private events: Events,
     private shelf: Shelf,
     private outlets: Outlets,
+    private schedule: Schedule,
     private widgets: Widgets,
     /** Gives the owner another face, everywhere. */
     private wear: (avatar: string) => boolean,
@@ -407,6 +415,7 @@ export class Agents {
       slug: post.slug,
       status: this.statusOf(post),
       ...(post.live ? {} : { stage: post.stage, ...(post.deferred ? { deferred: post.deferred } : {}) }),
+      ...(post.due ? { scheduled: { at: post.due.at, ...(post.due.trouble ? { did_not_go_out: DUE_TROUBLE[post.due.trouble] } : post.due.held.length ? { waits: DUE_TROUBLE.changed } : {}) } } : {}),
       visibility: post.visibility,
       featured: post.featured,
       authors: authorsOf(post, this.store.settings).map(({ name }) => name),
@@ -726,15 +735,24 @@ export class Agents {
         description: 'Puts the post, or the changes made since it went out, before readers. Without the permission for it this asks the owner instead.',
         needs: 'write',
         or: 'publish',
-        properties: { post: POST, note: string('For the owner: what changed and why it is ready.') },
+        properties: { post: POST, at: string('Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty: a time that was set no longer holds, and nothing goes out.'), note: string('For the owner: what changed and why it is ready.') },
         required: ['post'],
         run: async (input) => {
           const post = this.outgoing(input, agent);
           if (!may(agent, 'publish')) {
             const stops = this.issues(post).filter((issue) => issue.level === 'stop');
             if (stops.length) return { published: false, issues: stops };
-            this.store.set('post', post.id, { asked: { by: agent.name, at: new Date().toISOString(), note: String(input.note ?? '').slice(0, 500) } }, agent.name);
+            this.store.set('post', post.id, { asked: { by: agent.name, at: new Date().toISOString(), note: `${input.at ? `${String(input.at).slice(0, 40)}: ` : ''}${String(input.note ?? '')}`.slice(0, 500) } }, agent.name);
             return { published: false, asked: true, message: 'The owner has been asked to publish it.' };
+          }
+          if (input.at !== undefined) {
+            if (!input.at) { this.schedule.cancel(post.id, agent.name); return { published: false, scheduled: null }; }
+            const at = String(input.at);
+            if (!/T.*(?:Z|[+-]\d{2}:?\d{2})$/u.test(at) || Number.isNaN(Date.parse(at))) throw new Mistake('Not a time. Give it with its offset, such as 2026-05-01T09:00:00+08:00.');
+            const set = await this.schedule.set(post.id, at, agent.name);
+            if (!set) throw new Mistake('It is not in the space of a site any more.');
+            if ('past' in set) throw new Mistake('That time is over. Leave it out to publish now.');
+            return 'issues' in set ? { published: false, issues: set.issues } : { published: false, scheduled: set.at, message: 'It goes out by itself then, as it stands by then.' };
           }
           const seen = this.sight(post, agent);
           const done = seen !== 'unread' && await this.releases.publish(post.id, agent.name, seen ?? {});

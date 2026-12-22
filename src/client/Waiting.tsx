@@ -37,6 +37,7 @@ export const named = (by: Pick<Caller, 'name'>[]): string => (by.length > 3 ? t(
 /** In a row, where the faces beside it say who when they are several. */
 export function inShort({ kind, by, at }: Need): string {
   const [who, n] = [by[0]?.name ?? '', by.length];
+  if (kind === 'late') return t('Did not go out on time');
   if (kind === 'publish') return t('{by} asks to publish', { by: who });
   if (kind === 'answer') return n > 1 ? t('{n} wait for an answer', { n }) : t('{by} waits for an answer', { by: who });
   return kind === 'changes' ? n > 1 ? t('{n} made changes', { n }) : t('{by} made changes', { by: who }) : untilWords(at.slice(0, 10));
@@ -68,8 +69,8 @@ export const needItems = (post: Post, needs: Need[], here?: Seeing): MenuItem[] 
       run: () => (here ? here.answer(remark, body) : openAt(post, body, remark)),
     }));
   }
-  const row = { id: need.kind, label: inFull(need), icon: <Faces of={need.by.slice(0, 1)} />, hint: need.kind === 'back' ? undefined : ago(need.at) };
-  if (need.kind === 'publish') return [{ ...row, run: here?.publish ?? (() => openPublishing(post)) }];
+  const row = { id: need.kind, label: inFull(need), icon: need.kind === 'late' ? <Dot state="trouble" /> : <Faces of={need.by.slice(0, 1)} />, hint: need.kind === 'back' ? undefined : ago(need.at) };
+  if (need.kind === 'publish' || need.kind === 'late') return [{ ...row, run: here?.publish ?? (() => openPublishing(post)) }];
   const lang = need.kind === 'changes' && !need.unread.bodies.includes(post.id) ? need.unread.bodies[0]?.split(':')[1] : undefined;
   return [{ ...row, run: () => go(to.text(post, lang ?? post.lang)) }];
 });
@@ -79,8 +80,8 @@ export const needItems = (post: Post, needs: Need[], here?: Seeing): MenuItem[] 
  * something changed, so that only whose changes they are is news.
  */
 export function Waiting({ post, needs: all, known }: { post: Post; needs: Need[]; known: boolean }) {
-  // The row says itself until when it was put off.
-  const needs = all.filter(({ kind }) => kind !== 'back');
+  // The row says itself until when it was put off, and that it did not go out.
+  const needs = all.filter(({ kind }) => kind !== 'back' && kind !== 'late');
   const [first] = needs;
   if (!first) return null;
   const rest = countOf(needs.slice(1));

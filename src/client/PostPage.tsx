@@ -436,7 +436,7 @@ function Agents({ post, lang, looking, onLook, onPublish, onThread }: { post: Po
   const needs = useNeeds().get(post.id) ?? [];
   const now = needs.find(({ kind }) => kind === (unread ? 'changes' : 'publish'));
   if (!now) return needs.some(({ kind }) => kind === 'back') ? <BackBar post={post} /> : null;
-  const rest = needs.filter((need) => need !== now && need.kind !== 'back');
+  const rest = needs.filter((need) => need !== now && need.kind !== 'back' && need.kind !== 'late');
   const run = (work: Promise<unknown>, done?: string) => {
     setBusy(true);
     work.then(() => { if (done) say(done); }, () => say(t('That did not work, try again'), { bad: true })).finally(() => setBusy(false));

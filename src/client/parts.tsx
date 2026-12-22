@@ -13,7 +13,7 @@ import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { useKind, useLastRelease, useNews, useToday, useWorld } from './library.tsx';
 import type { Shelf } from './route.ts';
-import { Button, day, say } from './ui/ui.tsx';
+import { Button, day, moment, say } from './ui/ui.tsx';
 
 export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
   const { openSide } = useShell();
@@ -35,9 +35,9 @@ export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post, today: str
 
 /** When it came out, or was last touched. */
 export const dateOf = (post: Post): string => (post.live ? post.publishedAt! : post.updatedAt);
-const rank = (post: Post) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : 3 - STAGES.indexOf(post.stage));
+const rank = (post: Post) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : post.due ? -1 : 3 - STAGES.indexOf(post.stage));
 /** What is still being written first, the furthest along on top, then what is out, and in each the latest. What was put off goes by when it is back. */
-export const inOrder = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => rank(a) - rank(b) || (rank(a) === 5 && a.deferred.localeCompare(b.deferred)) || dateOf(b).localeCompare(dateOf(a)));
+export const inOrder = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => rank(a) - rank(b) || (rank(a) === 5 && a.deferred.localeCompare(b.deferred)) || (rank(a) === -1 && a.due!.at.localeCompare(b.due!.at)) || dateOf(b).localeCompare(dateOf(a)));
 
 /** Han text is counted by the character, the rest by the word. */
 export const lengthOf = (n: number, lang: string) => (/^(?:zh|ja)/u.test(lang) ? t('{n} character|{n} characters', { n }) : t('{n} word|{n} words', { n }));
@@ -52,9 +52,9 @@ export function Row({ icon, name, field, children }: { icon?: IconName; name: st
   return <div className="prop" data-field={field}><span className="prop-name">{icon && <Icon name={icon} />}<span>{name}</span></span><div className="prop-value">{children}</div></div>;
 }
 
-export type Standing = Stage | 'deferred' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
+export type Standing = Stage | 'deferred' | 'due' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
 export const STATE_NAMES: Record<Standing, string> = {
-  idea: t('Idea'), writing: t('Writing@stage'), revising: t('Revising'), ready: t('Ready'), deferred: t('Deferred'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archived'),
+  idea: t('Idea'), writing: t('Writing@stage'), revising: t('Revising'), ready: t('Ready'), deferred: t('Deferred'), due: t('Scheduled'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archived'),
 };
 
 /** Until when something is out of the way, or was. */
@@ -71,6 +71,7 @@ export function useStanding(post: Post): Standing {
     if (release.state === 'sent') return 'going';
     if (release.state === 'failed' || release.state === 'late') return 'trouble';
   }
+  if (post.due) return post.due.trouble ? 'trouble' : 'due';
   if (!post.live) return isDeferred(post, today) ? 'deferred' : post.stage;
   return news ? 'news' : 'live';
 }
@@ -84,6 +85,7 @@ export function Dot({ state }: { state: Standing }) {
       <circle cx="7" cy="7" r="5.25" />
       {FULL[state] && <circle cx="7" cy="7" r="1.5" pathLength="4" strokeDasharray={`${FULL[state]} 4`} className="dot-pie" />}
       {state === 'deferred' && <path d="M7 4.2V7l1.900 1.300" />}
+      {state === 'due' && <path d="M7 9.700V4.500M4.800 6.600 7 4.400l2.200 2.200" />}
       {state === 'archived' && <path d="M4.800 7h4.400" />}
       {state === 'live' && <path d="m4.6 7.2 1.7 1.7 3.2-3.6" />}
       {(state === 'news' || state === 'trouble') && <circle cx="7" cy="7" r="2" className="dot-in" />}
@@ -100,7 +102,9 @@ export function PostDot({ post }: { post: Post }) {
 /** The same in a word. Only a draft whose day has come says so. */
 export function useStandingWords(post: Post): string {
   const standing = useStanding(post);
-  return isBack(post, useToday()) || standing === 'deferred' ? untilWords(post.deferred) : STATE_NAMES[standing];
+  const today = useToday();
+  if (post.due) return post.due.trouble ? t('Did not go out on time') : t('Goes out {when}', { when: moment(post.due.at) });
+  return isBack(post, today) || standing === 'deferred' ? untilWords(post.deferred) : STATE_NAMES[standing];
 }
 
 /** A one-line field that keeps what is typed to itself until it is done. */

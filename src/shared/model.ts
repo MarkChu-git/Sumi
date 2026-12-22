@@ -229,6 +229,15 @@ export interface Shared {
 interface Dated { id: string; createdAt: string; updatedAt: string }
 /** An agent that may not publish asks the owner to. */
 export interface Asked { by: string; at: string; note: string }
+/** When it goes out by itself. */
+export interface Due {
+  at: string;
+  by: string;
+  /** Who changed it since without being allowed to publish. It stays in until somebody who is has agreed. */
+  held: string[];
+  /** Why it did not go out when it was time: `right` when whoever chose the time may not publish any more. */
+  trouble: 'changed' | 'issues' | 'right' | null;
+}
 /** What agents changed that the owner has not looked at yet. */
 export interface Unread {
   by: string[];
@@ -240,6 +249,7 @@ export interface Unread {
 export type Post = PostFields & Dated & {
   live: Live | null;
   asked: Asked | null;
+  due: Due | null;
   unread: Unread | null;
   /** The agent that began it, or null when the owner did. */
   madeBy: string | null;
@@ -271,7 +281,7 @@ export const NEW_POST: PostFields = {
 
 /** What each kind of record starts with, the server's part of it too. */
 export const NEW: Record<ModelName, Record<string, unknown>> = {
-  post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE },
+  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE },
   block: { ...NEW_BLOCK },
 };
 
@@ -481,7 +491,7 @@ export function said(post: Post, lang: string, opening = '') {
 
 /** The fields a reader can notice. */
 export function outward(post: Post): Partial<PostFields> {
-  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, ...fields } = post;
+  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, ...fields } = post;
   return fields;
 }
 

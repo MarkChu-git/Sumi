@@ -9,6 +9,8 @@ interface Asking { caller: Caller; at: string; text: string; remark: string; bod
 export type Need =
   /** A draft that somebody may not put out themselves. */
   | { kind: 'publish'; by: Caller[]; at: string }
+  /** Its time came and it stayed in. */
+  | { kind: 'late'; by: Caller[]; at: string }
   /** Threads in the margin where the last word is not this person's, the one that has waited longest first. */
   | { kind: 'answer'; by: Caller[]; at: string; threads: Asking[] }
   /** What agents did, until it is kept or taken back. */
@@ -43,6 +45,7 @@ export function gather({ posts, remarks, notes, today, isMe, nameOf }: Among): M
   return new Map(posts.filter((post) => !post.archivedAt).flatMap((post) => {
     const threads = (waiting.get(post.id) ?? []).sort((a, b) => a.at.localeCompare(b.at));
     const needs: Need[] = [];
+    if (post.due?.trouble) needs.push({ kind: 'late', by: [], at: post.due.at });
     if (post.asked) needs.push({ kind: 'publish', by: [agent(post.asked.by)], at: post.asked.at });
     if (threads.length) needs.push({ kind: 'answer', by: each(threads.map(({ caller }) => caller)), at: threads.at(-1)!.at, threads });
     if (post.unread) needs.push({ kind: 'changes', by: post.unread.by.map(agent), at: post.unread.at, unread: post.unread });
@@ -53,7 +56,7 @@ export function gather({ posts, remarks, notes, today, isMe, nameOf }: Among): M
 
 /** How many rows they make in a list. */
 export const countOf = (needs: Need[]): number => needs.reduce((sum, need) => sum + (need.kind === 'answer' ? need.threads.length : 1), 0);
-const ORDER: Need['kind'][] = ['publish', 'answer', 'changes', 'back'];
+const ORDER: Need['kind'][] = ['late', 'publish', 'answer', 'changes', 'back'];
 /** Whose turn it is among posts: what presses most, and what came last. */
 export const byNeed = (needs: ReadonlyMap<string, Need[]>) => (a: Post, b: Post): number => {
   const [one, other] = [needs.get(a.id)![0]!, needs.get(b.id)![0]!];
