@@ -1170,6 +1170,9 @@ export const zh = {
   'Running it': '部署以后',
   // Headings a question mark leads to, as they stand in src/manual
   'Share by link': '通过链接分享',
+  'Access code': '访问码',
+  'Enter the access code': '请输入访问码',
+  'Wrong access code': '访问码不对',
   'Access key@agent': '访问密钥',
   'Access key@site': '访问密钥',
   'Account': '账号',

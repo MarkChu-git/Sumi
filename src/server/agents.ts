@@ -468,7 +468,7 @@ export class Agents {
     const said = stage ? { stage } : {};
     const place = space && isByHand(space) ? { under: post.under || null, order: post.order, notes_under: this.store.list('post').filter(({ under }) => under === post.id).length } : {};
     if (space?.kind !== 'site') {
-      return { ...common, kind: 'note', ...(post.archivedAt ? { status: 'archived' } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks } };
+      return { ...common, kind: 'note', ...(post.archivedAt ? { status: 'archived' } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks, ...(post.shared.code ? { code: post.shared.code } : {}) } };
     }
     return {
       ...common,
