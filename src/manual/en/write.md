@@ -45,11 +45,13 @@ Add a language to a post with `⌘K`, and write the two side by side. Which lang
 
 ## The way you like it
 
-Under **Settings, Writing** you choose the face, the size and the width of the text you write in. Readers see none of it. There is also:
+Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. There is also:
 
 - **Focus mode**: all but the sentence or the paragraph you are in steps back.
 - **Typewriter scrolling**: the line you write stays at the same height.
 - **Smart punctuation**: straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
+
+**New post** sets what later posts begin with: their language, whether they have translations, and the author.
 
 ## Go back to an earlier version
 

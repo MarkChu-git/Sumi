@@ -176,7 +176,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
     return theirs.length ? { type: 'sync', actions: theirs } : null;
   }));
   // Whoever sees a post is known to the others who do, and that is not the same in another space.
-  store.onActions((actions) => { if (actions.some(({ model, op, set }) => model === 'post' && op === 'update' && 'space' in set) && people.some) introduce(); });
+  store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
   const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null)));

@@ -1,11 +1,11 @@
 // How far along a draft is, and putting one off. One word on the page, one row
 // in the properties and two menus everywhere else say the same thing.
 
-import { dayOf, isBack, isDeferred, isLent, STAGES, type Post, type Stage } from '../shared/model.ts';
+import { dayOf, hasSteps, isBack, isDeferred, isLent, STAGES, type Post, type Stage } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { Icon } from './icons.tsx';
-import { useToday, useWorld, type World } from './library.tsx';
-import { Dot, STATE_NAMES, untilWords, useStanding, useStandingWords } from './parts.tsx';
+import { roomOf, useToday, useWorld, type World } from './library.tsx';
+import { Dot, stageName, untilWords, useStanding, useStandingWords } from './parts.tsx';
 import { pickDay } from './ui/Over.tsx';
 import { Button, day, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
 
@@ -39,18 +39,25 @@ export function deferItems(world: World, post: Post): MenuItem[] {
 }
 
 export const stageItems = (world: World, post: Post): MenuItem[] =>
-  STAGES.map((stage) => ({ id: stage, label: STATE_NAMES[stage], icon: <Dot state={stage} />, checked: !isDeferred(post) && post.stage === stage, run: () => setStage(world, post, stage) }));
+  STAGES.map((stage) => ({ id: stage, label: stageName(stage, roomOf(world, post)), icon: <Dot state={stage} />, checked: !isDeferred(post) && post.stage === stage, run: () => setStage(world, post, stage) }));
 
-/** Both in one menu, for where the word itself is pressed. When to go on with it is not for somebody it was shared with alone. */
-const items = (world: World, post: Post): MenuItem[] =>
-  [...stageItems(world, post), ...(isLent(post.space) ? [] : [{ id: 'defer', label: t('Defer'), icon: <Dot state="deferred" />, apart: true, more: deferItems(world, post) }])];
+/**
+ * What there is of both in one menu, for where the word itself is pressed. Only what is to go out can be put off,
+ * and not by somebody it was shared with alone.
+ */
+function items(world: World, post: Post): MenuItem[] {
+  const room = roomOf(world, post);
+  if (!hasSteps(room)) return deferItems(world, post);
+  return [...stageItems(world, post), ...(room.kind === 'site' && !isLent(post.space) ? [{ id: 'defer', label: t('Defer'), icon: <Dot state="deferred" />, apart: true, more: deferItems(world, post) }] satisfies MenuItem[] : [])];
+}
 
 /** The word for how a draft stands, and behind it the others it could be. */
 export function StageWord({ post, fixed, className, more = false }: { post: Post; /** Only to be read here. */ fixed?: boolean; className?: string; /** Says that it opens. */ more?: boolean }) {
   const world = useWorld();
   const standing = useStanding(post);
   const words = useStandingWords(post);
-  const shown = <><Dot state={isBack(post, useToday()) ? 'deferred' : standing} />{words}</>;
+  const back = isBack(post, useToday()) && roomOf(world, post).kind === 'site';
+  const shown = <><Dot state={back ? 'deferred' : standing} />{words}</>;
   if (fixed) return <span className={className}>{shown}</span>;
   return (
     <Pop label={t('Status')} button={(props) => <button type="button" className={className} {...props}>{shown}{more && <Icon name="down" size={12} />}</button>}>

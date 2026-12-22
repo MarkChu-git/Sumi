@@ -43,7 +43,7 @@ export const PARTS: Part[] = [
     { label: t('Open'), keys: [KEYS.open], words: 'open dakai' },
     { label: t('Open in new tab'), keys: [KEYS.tab], words: 'open tab dakai' },
     { label: t('Rename'), keys: [KEYS.name], words: 'rename title gaiming' },
-    { label: t('New note under it'), keys: [KEYS.under], words: 'new note biji' },
+    { label: t('New page under it'), keys: [KEYS.under], words: 'new note biji' },
     { label: t('Preview'), keys: [KEYS.preview], words: 'preview yulan' },
     { label: t('Publish'), keys: [KEYS.publish], words: 'publish fabu' },
     { label: t('Unpublish'), keys: [KEYS.unpublish], words: 'unpublish quxiao fabu' },

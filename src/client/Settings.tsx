@@ -24,8 +24,8 @@ import { Button, Menu, Pop } from './ui/ui.tsx';
 const Blocks = React.lazy(() => late(() => import('./Blocks.tsx')).then((page) => ({ default: page.Blocks })));
 
 const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { account: Account, look: Look, write: Write, site: Site, blocks: Blocks, speech: SpeechPage, team: Team, data: Data };
-/** The page of the manual that tells of it. What goes by another name there, or has several, is not in here. */
-const TOLD: Partial<Record<Section, string>> = { account: 'account', site: 'sites', blocks: 'blocks', speech: 'speech', team: 'people' };
+/** The page of the manual that tells of it, and the part of that page where there is more on it. One with several has them at its groups. */
+const TOLD: Partial<Record<Section, { of: string; at?: string }>> = { account: { of: 'account' }, write: { of: 'write', at: t('The way you like it') }, site: { of: 'sites' }, blocks: { of: 'blocks' }, speech: { of: 'speech' }, team: { of: 'people' } };
 
 export function Settings({ section, item, sideOpen }: { section: Section; item?: string; sideOpen: boolean }) {
   const world = useWorld();
@@ -51,7 +51,7 @@ export function Settings({ section, item, sideOpen }: { section: Section; item?:
       </Head>
       <div className="scroll">
         <div className="sets">
-          {!inside && <h1>{SECTION_NAMES[section]}{told && <Ask of={told} />}</h1>}
+          {!inside && <h1>{SECTION_NAMES[section]}{told && <Ask {...told} />}</h1>}
           <React.Suspense><Page key={section} item={item} /></React.Suspense>
         </div>
       </div>

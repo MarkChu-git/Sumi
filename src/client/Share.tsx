@@ -14,7 +14,7 @@ import { Icon } from './icons.tsx';
 import { useKind, usePosts, useWorld } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { Copied, MAY, NoAnswer, type Level } from './parts.tsx';
-import { spaceName } from './spaces.tsx';
+import { spaceName, useSpaces } from './spaces.tsx';
 import { sure } from './ui/Over.tsx';
 import { Button, Dialog, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
 
@@ -152,7 +152,7 @@ function WithLink({ post, onHelp }: { post: Post; onHelp: () => void }) {
       {address && (
         <>
           <div className="lend-address"><code>{address.replace(/^https?:\/\//u, '')}</code><Button onClick={() => void navigator.clipboard.writeText(address).then(() => say(t('Copied')))}>{t('Copy')}</Button></div>
-          {below(posts, post.id).length > 0 && <p>{t('Notes under it are not included')}</p>}
+          {below(posts, post.id).length > 0 && <p>{t('Pages under it are not included')}</p>}
         </>
       )}
     </div>
@@ -178,8 +178,21 @@ export function Share({ post }: { post: Post }) {
   );
 }
 
+/** The space that is being shared. Its menu opens this from more than one place. */
+let sharing: string | null = null;
+const sharers = new Set<() => void>();
+export function shareSpace(id: string | null): void {
+  sharing = id;
+  for (const listener of sharers) listener();
+}
+export function Sharing() {
+  const id = React.useSyncExternalStore((listener) => { sharers.add(listener); return () => sharers.delete(listener); }, () => sharing);
+  const space = useSpaces().find((one) => one.id === id);
+  return space ? <ShareSpace space={space} onClose={() => shareSpace(null)} /> : null;
+}
+
 /** A whole space, with all that will be in it. */
-export function ShareSpace({ space, onClose }: { space: Space; onClose: () => void }) {
+function ShareSpace({ space, onClose }: { space: Space; onClose: () => void }) {
   return (
     <Dialog onClose={onClose} className="dialog-sure dialog-lend" label={t('Share')}>
       <h2>{t('Share {name}', { name: spaceName(space) })}</h2>

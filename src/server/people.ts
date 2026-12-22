@@ -426,10 +426,17 @@ export class Sight {
   private inSteps = (action: SyncAction, steps: Step[]): SyncAction[] =>
     steps.map((step, index) => ({ ...action, ...step, tx: index === steps.length - 1 ? action.tx : null, sync: action.sync - 1 + (index + 1) / steps.length }));
 
+  /** What is in a space goes out from now on, or stays. Whoever sees one of those alone is told of that, and not of the space. */
+  private turned(action: SyncAction): SyncAction[] {
+    const theirs = this.store.list('post').filter((post) => post.space === action.record && seesPost(this.me, post));
+    if (!theirs.length) return [];
+    return this.inSteps(action, [this.lent(theirs[0]!), ...theirs.map((post): Step => ({ model: 'post', record: post.id, op: 'update', set: { space: LENT[this.store.kindOf(post)] } }))]);
+  }
+
   private seen(action: SyncAction): SyncAction[] {
     const { model, record, op, set } = action;
     if (op === 'delete') return this.lost(model, record) ? [action] : [];
-    if (model === 'space') return this.space(record) ? [action] : [];
+    if (model === 'space') return this.space(record) ? [action] : 'kind' in set && op === 'update' ? this.turned(action) : [];
     if (model === 'tag') return this.tag(record) ? [action] : [];
     if (model === 'settings') return [Array.isArray(set.authors) ? { ...action, set: { ...set, authors: this.authors(set.authors as Author[]) } } : action];
     if (model === 'remark') {
