@@ -292,3 +292,15 @@ test('pictures used before: each once, the last first, with what any place says 
   );
   expect(found.map(({ src, alt, title }) => [src.at(-5), alt, title])).toEqual([['a', 'rain', 'new'], ['e', '雨', 'new'], ['b', '', 'old'], ['c', 'c', 'old'], ['d', 'd', 'old']]);
 });
+
+test('a picture in a gallery has a caption of its own', () => {
+  const written = ':::gallery\n![a](https://example.com/1.jpg "Before “it”")\n![b](https://example.com/2.jpg)\n\nFor both\n:::';
+  const { node } = through(written);
+  const [first, second] = node.child(0).attrs.pictures as { said?: string }[];
+  expect([first!.said, Object.hasOwn(second!, 'said'), node.child(0).textContent]).toEqual(['Before “it”', false, 'For both']);
+  expect(texts.toMarkdown(node)).toBe(written);
+  const html = texts.html(node);
+  expect(html).toContain('<p class="kg-gallery-caption">Before “it”</p></div>');
+  // The one for all of them is the only figcaption, which is where a number goes.
+  expect(html.match(/<figcaption>/gu)).toHaveLength(1);
+});

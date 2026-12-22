@@ -252,3 +252,11 @@ test('what is said under code and tables stays with them', () => {
   // A link has no place in a table's title: the line stays a line.
   expect(outline(read('<figure><table><tbody><tr><td>1</td></tr></tbody></table><figcaption>From <a href="https://a.b/">here</a></figcaption></figure>'))).toEqual(['table 1', 'paragraph From here']);
 });
+
+test('in a gallery every picture keeps its own caption', () => {
+  const box = read('<figure class="wp-block-gallery"><figure class="wp-block-image"><img src="https://a.b/1.jpg" alt="Sea"><figcaption>Before</figcaption></figure><figure class="wp-block-image"><img src="https://a.b/2.jpg"></figure><figcaption>Both</figcaption></figure>').child(0);
+  expect([(box.attrs.pictures as { alt: string; said?: string }[]).map(({ alt, said }) => [alt, said]), box.textContent]).toEqual([[['Sea', 'Before'], ['', undefined]], 'Both']);
+  // Out and in again, as inkstone writes it.
+  const own = read('<figure class="kg-card kg-gallery-card"><div class="kg-gallery-container"><div class="kg-gallery-row"><div class="kg-gallery-image"><img src="https://a.b/1.jpg"><p class="kg-gallery-caption">Before</p></div><div class="kg-gallery-image"><img src="https://a.b/2.jpg"></div></div></div></figure>').child(0);
+  expect((own.attrs.pictures as { said?: string }[]).map(({ said }) => said)).toEqual(['Before', undefined]);
+});

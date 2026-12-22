@@ -1068,6 +1068,7 @@ export const zh = {
   'Written': '原文',
   'Pronounced': '读作',
   'What is read': '朗读范围',
+  'Caption': '图片说明',
   'Captions': '图片说明',
   'Footnotes': '脚注',
   'Tables': '表格',
