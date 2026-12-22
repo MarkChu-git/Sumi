@@ -506,9 +506,9 @@ function One({ name }: { name: string }) {
           </Group>
         )}
         {name !== 'music' && (
-          <Group name={t('Fields')}>
+          <Group name={t('Fields')} tail={!fixed && <Button icon="plus" onClick={add}>{t('Add field')}</Button>}>
+            {!block.fields.length && <p className="set-note">{t('None yet')}</p>}
             {block.fields.map((field, index) => <Field key={index} block={block} field={field} onChange={set} fixed={fixed} />)}
-            {!fixed && <div className="set-add"><Button icon="plus" kind="plain" onClick={add}>{t('Add field')}</Button></div>}
           </Group>
         )}
         <section className="set">
@@ -516,11 +516,11 @@ function One({ name }: { name: string }) {
           {side === 'template' && <Code label="HTML" value={block.template} onChange={(template) => set({ template })} trouble={of('template')} blanks={blanks} />}
           {side === 'css' && <Code label="CSS" value={block.css} onChange={(css) => set({ css })} />}
           {side === 'frame' && (
-            <>
+            <div className="set-box">
               <Row name={t('Address@link')}><Line label={t('Address@link')} placeholder="https://example.com/embed/{id}" value={block.frame} check={(frame) => (!frame || FRAME.test(frame) ? { good: frame } : { bad: t('Begins with https://') })} onSave={(frame) => set({ frame })} /></Row>
               {of('frame').map(({ message }, index) => <p key={index} className="code-bad" role="status">{message}</p>)}
               <Row name={t('Height')}><Line label={t('Height')} placeholder="16:9" value={block.height ? String(block.height) : ''} check={(text) => (text === '' || (Number(text) > 0 && Number(text) <= 4000) ? { good: text } : { bad: t('Not a number') })} onSave={(height) => set({ height: Number(height) || 0 })} /></Row>
-            </>
+            </div>
           )}
         </section>
         <Group name={t('More')}>

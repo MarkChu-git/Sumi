@@ -56,6 +56,11 @@ export const AGENT_DOES: { by?: string; name: string; arguments: Record<string, 
   ] } },
   { name: 'publish_post', arguments: { post: 'demo-asked', note: 'One typo left, see the suggestion. Otherwise ready.' } },
 ];
+/** What it asks the owner for: these two are done only once somebody says yes. */
+export const AGENT_ASKS = [
+  { name: 'set_settings', arguments: { name: 'Rain Check Weekly' } },
+  { name: 'delete', arguments: { post: 'demo-archived' } },
+];
 export const ANSWERS = [{ post: 'demo-asked', quote: 'petrichor', text: 'Half a sentence, yes. Not more.' }];
 export const GUEST = { post: 'demo-note-lines', name: '路过的人', on: '伞是一小块可以带走的屋檐', text: '这句可以用。' };
 

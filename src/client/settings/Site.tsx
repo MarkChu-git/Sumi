@@ -28,7 +28,7 @@ import { remove } from '../undo.ts';
 import { AddSite } from './AddSite.tsx';
 import { Authors } from './Authors.tsx';
 import { Accents } from './Look.tsx';
-import { failed, SwitchRow } from './parts.tsx';
+import { failed, showWhole, SwitchRow } from './parts.tsx';
 
 /** Where one is added has an address like the others. No space goes by this name. */
 const NEW = 'new';
@@ -52,8 +52,6 @@ const service = (text: string): { good: string } | { bad: string } => {
   const good = readCard(text);
   return good !== null ? { good } : { bad: /\{\w+\}/u.test(text) && !text.includes('{title}') ? t('Say where the title goes, with {mark}', { mark: '{title}' }) : t('Not an address') };
 };
-
-const showWhole = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 
 // --- What it is called --------------------------------------------------------------
 

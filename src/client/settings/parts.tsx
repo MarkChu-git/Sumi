@@ -8,6 +8,8 @@ import { SetRow } from '../parts.tsx';
 import { Button, Menu, Pop, say, Switch, type MenuItem } from '../ui/ui.tsx';
 
 export const failed = (): void => void say(t('That did not work, try again'), { bad: true });
+/** For what comes up at the foot of a page, and is only there once. */
+export const showWhole = (element: HTMLElement | null): void => element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 
 export function SwitchRow({ name, icon, on, onChange }: { name: string; icon?: IconName; on: boolean; onChange: (on: boolean) => void }) {
   return <SetRow name={name} icon={icon}><Switch label={name} on={on} onChange={onChange} /></SetRow>;

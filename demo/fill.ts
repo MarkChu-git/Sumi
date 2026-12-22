@@ -12,7 +12,7 @@ import { takeBlock } from '../src/shared/blocks/file.ts';
 import { bodyId, dayOf, MAIN, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
-import { AGENT, AGENT_DOES, ANSWERS, fortyDays, GUEST, MORE_AGENTS, OWNER_HERE, SETTINGS_HERE, SONGS, SPACES, TAGS } from './library.ts';
+import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, fortyDays, GUEST, MORE_AGENTS, OWNER_HERE, SETTINGS_HERE, SONGS, SPACES, TAGS } from './library.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
 
@@ -161,6 +161,9 @@ export async function fill(app: App): Promise<void> {
   // --- What others did ----------------------------------------------------------------
 
   for (const { by, name, arguments: given } of AGENT_DOES) await ask(name, given, by);
+  auth.allowAgent(helpers.get(AGENT)!.id, { asks: ['publish', 'delete', 'manage'] });
+  helpers.set(AGENT, auth.agent(helpers.get(AGENT)!.id)!);
+  for (const { name, arguments: given } of AGENT_ASKS) await ask(name, given);
   for (const { post, quote, text } of ANSWERS) {
     const first = store.list('remark').find((remark) => remark.post === post && remark.quote === quote)!;
     put('remark', `${first.id}-answer`, { post, body: first.body, parent: first.id, text });

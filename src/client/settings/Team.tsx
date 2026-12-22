@@ -18,7 +18,7 @@ import { Reach } from '../Reach.tsx';
 import { useSpaces } from '../spaces.tsx';
 import { sure } from '../ui/Over.tsx';
 import { ago, Button, say, Unfold } from '../ui/ui.tsx';
-import { failed } from './parts.tsx';
+import { failed, showWhole } from './parts.tsx';
 
 // --- One of them ----------------------------------------------------------------------
 
@@ -67,7 +67,7 @@ function One({ agent, listens, open, onOpen, onChange, onRemove }: { agent: Agen
         <div id={inside} className="set-fold">
           <Row name={t('Edit posts')} icon="pencil"><Tabs label={t('Edit posts')} value={rights.write} options={EDITS} onChange={(write) => change({ write })} /></Row>
           {THINGS.map(([id, name, icon]) => <Row key={id} name={name} icon={icon}><Tabs label={name} value={rights[id]} options={WAYS} onChange={(how) => change({ [id]: how })} /></Row>)}
-          {spaces.length > 1 && <Row name={t('Spaces')} icon="grid"><Reach rooms={spaces} value={agent.spaces} onChange={(some) => onChange({ spaces: some })} /></Row>}
+          {spaces.length > 1 && <Row name={t('Spaces')} icon="grid"><Reach kind="plain" rooms={spaces} value={agent.spaces} onChange={(some) => onChange({ spaces: some })} /></Row>}
           <div className="set-row set-end"><Button className="set-off" onClick={onRemove}>{t('Disconnect')}</Button></div>
         </div>
       </Unfold>
@@ -78,7 +78,7 @@ function One({ agent, listens, open, onOpen, onChange, onRemove }: { agent: Agen
 // --- Letting one in -----------------------------------------------------------------------
 
 /** For a program that cannot open a browser: a key goes with the address. */
-function Connect({ onAdded }: { onAdded: (id: string) => void }) {
+function Connect({ onAdded }: { onAdded: () => void }) {
   const { library } = useWorld();
   const address = `${library.origin}/mcp`;
   const [name, setName] = React.useState<string | null>(null);
@@ -86,7 +86,7 @@ function Connect({ onAdded }: { onAdded: (id: string) => void }) {
   const add = (event: React.FormEvent) => {
     event.preventDefault();
     // It writes, and asks before anything goes out. More can be allowed once it is there.
-    api.addAgent(name!, 'write').then(({ key: made, agent }) => { setKey(made); setName(null); onAdded(agent.id); }, () => say(t('The name is taken'), { bad: true }));
+    api.addAgent(name!, 'write').then(({ key: made }) => { setKey(made); setName(null); onAdded(); }, () => say(t('The name is taken'), { bad: true }));
   };
   return (
     <Group name={t('Connect an agent')}>
@@ -105,7 +105,7 @@ function Connect({ onAdded }: { onAdded: (id: string) => void }) {
         </form>
       )}
       {key && (
-        <div className="set-key">
+        <div className="set-key" ref={showWhole}>
           <p>{t('The key is shown only once')}</p>
           <Copied name={t('Key')} text={key} />
           <div><Button kind="main" onClick={() => setKey(null)}>{t('Done')}</Button></div>
@@ -151,7 +151,7 @@ export function Team() {
           </ul>
         </Group>
       )}
-      <Connect onAdded={(id) => { setOpen(id); askAgain(ask.agents); }} />
+      <Connect onAdded={() => askAgain(ask.agents)} />
     </>
   );
 }

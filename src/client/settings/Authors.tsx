@@ -13,7 +13,7 @@ import { FacePicker, Portrait } from '../face/FacePicker.tsx';
 import { usePosts, useSettings, useWorld } from '../library.tsx';
 import { Area, Group, Line } from '../parts.tsx';
 import { sure } from '../ui/Over.tsx';
-import { Button, Menu, Pop } from '../ui/ui.tsx';
+import { Button, Menu, Pop, type MenuItem } from '../ui/ui.tsx';
 import { failed } from './parts.tsx';
 
 export const newAuthor = (as?: { id: string; name: string }): Author =>
@@ -24,7 +24,9 @@ export const linkCheck = (text: string): { good: string } | { bad: string } => {
   return !url || (/^https?:/iu.test(url) && URL.canParse(url)) ? { good: url } : { bad: t('Not an address') };
 };
 
-function Writer({ author, first, onChange, menu }: { author: Author; first: boolean; onChange: (set: Partial<Author>) => void; menu: (close: () => void) => React.ReactNode }) {
+function Writer({ author, first, onChange, items }: { author: Author; first: boolean; onChange: (set: Partial<Author>) => void; items: MenuItem[] }) {
+  /** A line for it is there once there is something to put in it. */
+  const [linking, setLinking] = React.useState(false);
   const { data: me } = useQuery(ask.me);
   const { library } = useWorld();
   const look = authorLook(author, library.faces ?? {});
@@ -40,10 +42,12 @@ function Writer({ author, first, onChange, menu }: { author: Author; first: bool
       <div className="writer-text">
         <Line label={t('Name')} placeholder={t('Name')} value={author.name} autoFocus={!author.name} onSave={(name) => onChange({ name: name.slice(0, 80) })} />
         <Area label={t('About')} placeholder={t('About')} value={author.bio} onChange={(bio) => onChange({ bio: bio.slice(0, 500) })} />
-        <Line label={t('Link')} placeholder={t('Link')} value={author.url} check={linkCheck} onSave={(url) => onChange({ url })} />
+        {(author.url || linking) && <Line label={t('Link')} placeholder="https://" value={author.url} autoFocus={linking} check={linkCheck} onSave={(url) => onChange({ url })} onLeave={() => setLinking(false)} />}
       </div>
       {first && <span className="set-aside">{t('Default')}</span>}
-      <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>{menu}</Pop>
+      <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+        {(close) => <Menu onDone={close} items={[...(author.url ? [] : [{ id: 'link', label: t('Add link'), icon: 'link' as const, run: () => setLinking(true) }]), ...items]} />}
+      </Pop>
     </li>
   );
 }
@@ -88,15 +92,10 @@ export function Authors() {
               author={author}
               first={index === 0 && authors.length > 1}
               onChange={(set) => save(authors.map((other) => (other.id === author.id ? { ...other, ...set } : other)))}
-              menu={(close) => (
-                <Menu
-                  onDone={close}
-                  items={[
-                    ...(index ? [{ id: 'first', label: t('Make default'), icon: 'check' as const, run: () => save([author, ...authors.filter(({ id }) => id !== author.id)]) }] : []),
-                    { id: 'remove', label: t('Remove'), icon: 'trash', danger: true, apart: index > 0, run: () => void remove(author) },
-                  ]}
-                />
-              )}
+              items={[
+                ...(index ? [{ id: 'first', label: t('Make default'), icon: 'check' as const, run: () => save([author, ...authors.filter(({ id }) => id !== author.id)]) }] : []),
+                { id: 'remove', label: t('Remove'), icon: 'trash', danger: true, apart: true, run: () => void remove(author) },
+              ]}
             />
           ))}
         </ul>
