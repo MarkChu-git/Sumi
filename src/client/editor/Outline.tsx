@@ -6,7 +6,7 @@ import { t } from '../../shared/words.ts';
 
 interface Heading { pos: number; level: number; text: string }
 
-/** Short strokes at the edge, one per heading; the names come out on hover. */
+/** Short strokes at the edge, one per heading, close together. The names lie over them once the pointer or the keyboard is there. */
 export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLElement | null }) {
   const headings = useEditorState({
     editor,
@@ -19,6 +19,13 @@ export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLEl
     },
   });
   const [active, setActive] = React.useState(-1);
+  const names = React.useRef<HTMLUListElement>(null);
+  /** A long list opens at the part being read. */
+  const show = () => {
+    const list = names.current;
+    const row = list?.children[active] as HTMLElement | undefined;
+    if (list && row) list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+  };
 
   React.useEffect(() => {
     if (!scroller) return;
@@ -46,9 +53,13 @@ export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLEl
   const top = Math.min(...headings.map((heading) => heading.level));
   return (
     <nav className="outline" aria-label={t('Outline')}>
-      <ul>
+      <div className="outline-in" onPointerEnter={show} onFocus={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) show(); }}>
+      <div className="outline-marks" aria-hidden="true">
+        {headings.map((heading, index) => <i key={`${index}-${heading.level}`} style={{ '--depth': Math.min(2, heading.level - top) } as React.CSSProperties} data-on={index === active || undefined} />)}
+      </div>
+      <ul ref={names}>
         {headings.map((heading, index) => (
-          <li key={`${index}-${heading.level}`} style={{ '--depth': heading.level - top } as React.CSSProperties}>
+          <li key={`${index}-${heading.level}`} style={{ '--depth': Math.min(3, heading.level - top) } as React.CSSProperties}>
             <button
               type="button"
               aria-current={index === active || undefined}
@@ -64,6 +75,7 @@ export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLEl
           </li>
         ))}
       </ul>
+      </div>
     </nav>
   );
 }

@@ -12,6 +12,7 @@ import { ask, NoPhotos } from './answers.ts';
 import { Icon } from './icons.tsx';
 import { Button, composing, Dialog, useLatest } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
+import { Img } from './ui/Img.tsx';
 
 const TYPED_MS = 600;
 const ADDRESS = /^https?:\/\/[^\s/]+\/\S+$/iu;
@@ -203,7 +204,7 @@ function Wall({ photos, dim, scroller, onEnd, onUp, onPick }: {
         {photos.map((photo) => (
           <li key={photo.src} style={{ '--ratio': photo.w / photo.h } as React.CSSProperties}>
             <button type="button" aria-label={`${photo.alt || t('Picture')}，${photo.by.name}`} style={{ background: photo.color }} onClick={() => onPick(photo)}>
-              <img src={atWidth(photo.src, 480)} alt="" loading="lazy" decoding="async" draggable={false} />
+              <Img src={atWidth(photo.src, 480)} alt="" loading="lazy" decoding="async" draggable={false} />
             </button>
             <a href={photo.by.url} target="_blank" rel="noreferrer" tabIndex={-1}>{photo.by.name}</a>
           </li>
