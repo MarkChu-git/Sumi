@@ -1,11 +1,12 @@
 // What agents changed and the owner has not looked at yet. Each edit is kept
 // with the state it was made on, so it can be taken back on its own: whatever
-// the owner wrote before, after or in between stays.
+// the owner wrote before, after or in between stays. What each of several agents
+// did can be looked at, kept and taken back without the others' too.
 
 import * as Y from 'yjs';
 
 import { bring } from '../shared/merge.ts';
-import type { Post, Unread } from '../shared/model.ts';
+import type { Part, Post, Unread } from '../shared/model.ts';
 import type { Store } from './store.ts';
 
 interface Row { id: number; post: string; body: string | null; before: Uint8Array | null; data: Uint8Array | null; fields: string | null; by: string; at: string }
@@ -14,11 +15,16 @@ type FieldChange = Record<string, { from: unknown; to: unknown }>;
 const AGENT = 'agent';
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+/** What a field is without this one change to it. A tag or a word that came since stays. */
+const less = (key: string, value: unknown, { from, to }: { from: unknown; to: unknown }): unknown => bring({ [key]: to }, { [key]: from }, { [key]: value }, () => true).set[key];
+
 export class UnreadEdits {
   constructor(private store: Store) {}
 
-  private rows(post: string): Row[] {
-    return this.store.db.query<Row, [string]>('SELECT * FROM agent_edits WHERE post = ? ORDER BY id').all(post);
+  /** `by`: only this agent's. */
+  private rows(post: string, by?: string): Row[] {
+    const rows = this.store.db.query<Row, [string]>('SELECT * FROM agent_edits WHERE post = ? ORDER BY id').all(post);
+    return by === undefined ? rows : rows.filter((row) => row.by === by);
   }
 
   private tell(post: string): void {
@@ -49,9 +55,20 @@ export class UnreadEdits {
     this.tell(before.id);
   }
 
-  /** The text as it would stand had no agent touched it since the owner last looked. */
-  without(post: string, body: string): Y.Doc | null {
-    const rows = this.rows(post).filter((row) => row.body === body);
+  /** What each did, in the order they began. */
+  parts(post: string): Part[] {
+    return [...Map.groupBy(this.rows(post), ({ by }) => by)].map(([by, rows]) => {
+      const fields: FieldChange = {};
+      for (const row of rows) {
+        for (const [key, { from, to }] of Object.entries(row.fields ? (JSON.parse(row.fields) as FieldChange) : {})) fields[key] = { from: key in fields ? fields[key]!.from : from, to };
+      }
+      return { by, at: rows.at(-1)!.at, bodies: [...new Set(rows.flatMap((row) => row.body ?? []))], fields: Object.fromEntries(Object.entries(fields).filter(([, { from, to }]) => !same(from, to))) };
+    });
+  }
+
+  /** The text as it would stand had no agent, or not this one, touched it since the owner last looked. */
+  without(post: string, body: string, by?: string): Y.Doc | null {
+    const rows = this.rows(post, by).filter((row) => row.body === body);
     if (!rows.length) return null;
     const doc = new Y.Doc();
     // The same steps in the same order, so that Yjs can tell whose is whose.
@@ -67,24 +84,27 @@ export class UnreadEdits {
     return doc;
   }
 
-  keep(post: string): void {
-    if (this.store.db.query('DELETE FROM agent_edits WHERE post = ?').run(post).changes) this.tell(post);
+  keep(post: string, whose?: string): void {
+    const rows = this.rows(post, whose);
+    if (!rows.length) return;
+    this.store.db.transaction(() => { for (const { id } of rows) this.store.db.query('DELETE FROM agent_edits WHERE id = ?').run(id); })();
+    this.tell(post);
   }
 
-  takeBack(post: string, by = 'owner'): void {
-    const rows = this.rows(post);
+  takeBack(post: string, by = 'owner', whose?: string): void {
+    const rows = this.rows(post, whose);
     if (!rows.length) return;
     for (const body of new Set(rows.flatMap((row) => row.body ?? []))) {
       const now = Y.encodeStateVectorFromUpdate(this.store.body(body).state);
-      this.store.write(body, Y.encodeStateAsUpdate(this.without(post, body)!, now), by);
+      this.store.write(body, Y.encodeStateAsUpdate(this.without(post, body, whose)!, now), by);
     }
+    if (whose !== undefined) this.passOn(post, rows);
     const record = this.store.get('post', post) as unknown as Record<string, unknown> | null;
     const back: Record<string, unknown> = {};
     // Newest first, so a field changed twice ends where it began.
     for (const row of record ? rows.reverse() : []) {
       for (const [key, { from, to }] of Object.entries(row.fields ? (JSON.parse(row.fields) as FieldChange) : {})) {
-        // Only what the agent did to it: a tag or a word the owner put there since stays.
-        back[key] = bring({ [key]: to }, { [key]: from }, { [key]: back[key] ?? record![key] }, () => true).set[key];
+        back[key] = less(key, back[key] ?? record![key], { from, to });
       }
     }
     for (const key of Object.keys(back)) if (same(back[key], record![key])) delete back[key];
@@ -96,6 +116,19 @@ export class UnreadEdits {
       if (!stays.some((key) => key in back)) break;
       for (const key of stays) delete back[key];
     }
-    this.keep(post);
+    this.keep(post, whose);
+  }
+
+  /** Whoever came after them went on from what is taken back now. Their part is told, and later taken back, as if it had not been there. */
+  private passOn(post: string, gone: Row[]): void {
+    const before: FieldChange[] = [];
+    for (const row of this.rows(post)) {
+      if (!row.fields) continue;
+      const change = JSON.parse(row.fields) as FieldChange;
+      if (gone.some(({ id }) => id === row.id)) { before.unshift(change); continue; }
+      const passed = Object.fromEntries(Object.entries(change).map(([key, { from, to }]) => [key, before.reduce((step, one) => (one[key] ? { from: less(key, step.from, one[key]), to: less(key, step.to, one[key]) } : step), { from, to })] as const).filter(([, { from, to }]) => !same(from, to)));
+      if (!Object.keys(passed).length) this.store.db.query('DELETE FROM agent_edits WHERE id = ?').run(row.id);
+      else if (!same(change, passed)) this.store.db.query('UPDATE agent_edits SET fields = ? WHERE id = ?').run(JSON.stringify(passed), row.id);
+    }
   }
 }

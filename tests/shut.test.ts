@@ -115,3 +115,43 @@ test('what one person kept here is not sent in the name of the next', async () =
   expect(await tab.sync.unsent()).toBe(true);
   void browser;
 });
+
+test('one post alone, taken back while its writer was away', async () => {
+  const { at, owner, shared, other, post, browser } = await two();
+  const beside = owner.sync.createPost({ title: 'Beside it', space: shared });
+  const kept = owner.sync.createPost({ title: 'Still theirs', space: other });
+  await until(() => at.store.get('post', beside) && at.store.get('post', kept), 'the other posts');
+  const li = await at.invite({ may: 'write', spaces: [other] });
+  await li.lend(post, 'write');
+  const theirs = browser(li);
+  const tab = await theirs.open();
+  await until(() => tab.sync.posts.length, 'the posts');
+  expect(tab.sync.posts.map(({ title }) => title).sort()).toEqual(['Plan', 'Still theirs']);
+  const doc = await tab.text(post);
+  await until(() => words(doc) === 'first', 'the text');
+  write(doc, 'theirs');
+  await until(() => at.text(post) === 'first|theirs', 'their words');
+  await settled(tab);
+  theirs.goOffline();
+  write(doc, 'too late');
+  await Bun.sleep(100);
+  await li.lend(post, null);
+  theirs.goOnline();
+  for (let i = 0; i < 100 && !(await shut(tab)).length; i += 1) await Bun.sleep(20);
+  expect(await shut(tab)).toEqual(['Plan: first|theirs|too late']);
+  expect(tab.sync.posts.map(({ title }) => title)).toEqual(['Still theirs']);
+  expect(at.text(post)).toBe('first|theirs');
+});
+
+test('somebody let out altogether can still save what was never sent', async () => {
+  const { at, post, mei, hers, tab } = await two();
+  hers.goOffline();
+  write(await tab.text(post), 'too late');
+  await Bun.sleep(100);
+  await mei.remove();
+  hers.goOnline();
+  await Bun.sleep(300);
+  expect((await tab.sync.unsentTexts()).map(({ title, doc }) => `${title}: ${words(doc)}`)).toEqual(['Plan: first|too late']);
+  expect(await tab.sync.unsent()).toBe(true);
+  expect(at.text(post)).toBe('first');
+});

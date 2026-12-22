@@ -872,15 +872,17 @@ export class Agents {
       },
       {
         name: 'undo_changes',
-        description: 'Takes back everything agents changed in a post since the owner last looked, and nothing the owner wrote.',
+        description: 'Takes back everything agents changed in a post since the owner last looked, and nothing the owner wrote. With by, only what that one did.',
         needs: 'write',
-        properties: { post: POST },
+        properties: { post: POST, by: { type: 'string', description: 'The name of one agent, yours or another. What the others changed stays.' } },
         required: ['post'],
         run: (input) => {
           const post = this.post(input, agent);
-          if (!post.unread) throw new Mistake('There is nothing to take back.');
-          this.unread.takeBack(post.id, agent.name);
-          return { taken_back: { by: post.unread.by, fields: post.unread.fields, texts: post.unread.bodies.length } };
+          const whose = input.by === undefined || input.by === null ? undefined : String(input.by);
+          const parts = this.unread.parts(post.id).filter(({ by }) => whose === undefined || by === whose);
+          if (!parts.length) throw new Mistake(whose !== undefined && post.unread ? `There is nothing of ${whose}'s to take back, only of ${post.unread.by.join(' and ')}.` : 'There is nothing to take back.');
+          this.unread.takeBack(post.id, agent.name, whose);
+          return { taken_back: { by: parts.map(({ by }) => by), fields: [...new Set(parts.flatMap(({ fields }) => Object.keys(fields)))], texts: new Set(parts.flatMap(({ bodies }) => bodies)).size } };
         },
       },
       ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), wear: this.wear, change: this.change }, agent),
