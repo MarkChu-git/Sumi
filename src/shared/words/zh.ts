@@ -640,6 +640,7 @@ export const zh = {
   'Imported {n} post|Imported {n} posts': '导入了 {n} 篇',
   '{n} translation|{n} translations': '{n} 篇译文',
   'Skipped: {names}': '跳过：{names}',
+  'New address: {names}': '换了地址：{names}',
   'Download': '下载',
   'Sign out?': '退出登录？',
   '{n} more': '还有 {n} 个',
