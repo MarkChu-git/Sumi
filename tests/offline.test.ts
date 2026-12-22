@@ -144,6 +144,84 @@ test('a title changed right after another tab was heard keeps the word that one 
   expect(at.store.get('post', id).title).toBe('Mine One theirs');
 });
 
+test('a post that was deleted and brought back while its text is open is all there without a line', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [one, two] = [await mine.open(), await mine.open()];
+  const id = await begin(one);
+  await until(() => two.sync.posts.length === 1);
+  await two.text(id);
+  await settled(two);
+  at.store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'delete', set: {}, at: new Date().toISOString() });
+  await until(() => [one, two].every(({ sync }) => !sync.posts.length), 'both to hear that it is gone');
+  mine.goOffline();
+  await quiet();
+  at.store.restore(id, 'owner');
+  mine.goOnline();
+  await until(() => [one, two].every(({ sync }) => sync.posts.length === 1), 'both to have it back');
+  await settled(one, two);
+  mine.goOffline();
+  write(await one.text(id), 'offline');
+  await quiet();
+  one.kill();
+  two.kill();
+  expect(words(await (await mine.open()).text(id))).toBe('first|offline');
+});
+
+test('a tab that hears late that a post was deleted and came back leaves the text to the others', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [one, two] = [await mine.open(), await mine.open()];
+  const id = await begin(one);
+  await until(() => two.sync.posts.length === 1 && two.sync.copies().get(id) !== undefined, 'the text to be there as well');
+  // No answer to what this one asks for on its next line ever comes.
+  (two.sync as unknown as { hearBody(): void }).hearBody = () => undefined;
+  two.cut();
+  at.store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'delete', set: {}, at: new Date().toISOString() });
+  at.store.restore(id, 'owner');
+  await until(() => two.sync.status === 'offline', 'the line to be down');
+  await until(() => two.sync.status !== 'offline', 'the next line');
+  await quiet();
+  mine.goOffline();
+  write(await one.text(id), 'offline');
+  await quiet();
+  one.kill();
+  two.kill();
+  expect(words(await (await mine.open()).text(id))).toBe('first|offline');
+});
+
+test('a title that one tab goes on with stands once, though another sent the first half of it', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [one, two] = [await mine.open(), await mine.open()];
+  const id = await begin(one, 'A');
+  await until(() => two.sync.posts.length === 1);
+  mine.goOffline();
+  await quiet();
+  const inside = ({ sync }: Tab) => sync as unknown as { recall?(): Promise<void>; connect?(now?: boolean): void; sendPending?(): void };
+  one.sync.update('post', id, { title: 'A tale' });
+  await until(() => two.sync.posts[0]!.title === 'A tale', 'the other tab to show it');
+  // One goes on with it. The other has a line first, and has not heard of that.
+  inside(two).recall = async () => undefined;
+  inside(one).connect = () => undefined;
+  one.sync.update('post', id, { title: 'A tale of rain' });
+  await quiet();
+  mine.goOnline();
+  await until(() => at.store.get('post', id).title === 'A tale', 'the first half to be there');
+  at.store.set('post', id, { title: 'Once, A tale' }, 'owner');
+  // What this one has is still on its way, and its writer goes on from what they see.
+  inside(one).sendPending = () => undefined;
+  delete inside(one).connect;
+  inside(one).connect!(true);
+  await until(() => one.sync.posts[0]!.title.startsWith('Once'), 'the first tab to hear of that');
+  expect(one.sync.posts[0]!.title).toBe('Once, A tale of rain');
+  one.sync.update('post', id, { title: 'Once, A tale of rain, twice' });
+  delete inside(one).sendPending;
+  inside(one).sendPending!();
+  await settled(one);
+  expect(at.store.get('post', id).title).toBe('Once, A tale of rain, twice');
+});
+
 test('writing offline in a post that was deleted elsewhere brings it back', async () => {
   const at = await place();
   const [mine, other] = [browser(at), browser(at)];

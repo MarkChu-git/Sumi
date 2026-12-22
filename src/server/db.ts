@@ -413,8 +413,9 @@ const SINCE: Record<string, Record<string, string>> = {
   people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT', places: 'TEXT', agents: 'INTEGER NOT NULL DEFAULT 0', met: 'INTEGER NOT NULL DEFAULT 1' },
   agents: { spaces: 'TEXT', without: 'TEXT', asks: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
-  // What the change took the place of, and what its writer sent where it came to something else.
-  log: { was: 'TEXT', sent: 'TEXT' },
+  // What the change took the place of, what its writer sent where it came to something else, and what they had where that was something else.
+  log: { was: 'TEXT', sent: 'TEXT', had: 'TEXT' },
+  late: { was: 'TEXT', had: 'TEXT' },
   // Who wrote in a text last, and when.
   bodies: { by: 'TEXT', at: 'TEXT' },
   body_updates: { by: 'TEXT', at: 'TEXT' },
