@@ -1,6 +1,6 @@
 # Writing
 
-The page shows what you write: the text, its title, its cover and its authors. Tags, date, address and the rest are in the **Properties** on the right, folded away until you press `⌘.`.
+The page shows what you write: the text, its title, its cover and its authors. Tags, date, address and the rest are in the **Properties** on the right, folded away until you press `⌘.`, or open them from the `⋯` menu on a phone.
 
 ## Put something in
 
