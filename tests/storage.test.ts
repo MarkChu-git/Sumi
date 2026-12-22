@@ -154,6 +154,44 @@ test('files move in and out again, and an address in a text stays what it was', 
   expect(db.query('SELECT * FROM buckets').all()).toEqual([]);
 });
 
+test('one looks at what takes the room, and goes back to a bucket from before', async () => {
+  const { files, keep, there } = room();
+  for (const [size, type] of [[10, 'image/png'], [20, 'image/avif'], [300, 'video/mp4'], [40, 'audio/mpeg']] as const) address(await keep(bytes(size), type));
+  expect(files.storage()).toMatchObject({ files: 4, bytes: 370, kinds: { image: 30, video: 300, audio: 40, other: 0 }, buckets: [], bucket: null });
+  for (const prefix of ['none', 'first', 'second']) {
+    await files.connect({ ...good, prefix });
+    if (prefix !== 'none') address(await keep(bytes(1), 'image/png'));
+  }
+  const known = () => files.storage().buckets;
+  expect(known().map(({ prefix, used }) => [prefix, used])).toEqual([['none/', false], ['first/', false], ['second/', true]]);
+  expect(JSON.stringify(known())).not.toContain(good.secret);
+  expect(await files.use(known()[1]!.id)).toBeNull();
+  // One that has nothing in it is not remembered longer than it is used, nor the key to it.
+  expect(known().map(({ prefix, used }) => [prefix, used])).toEqual([['first/', true], ['second/', false]]);
+  address(await keep(bytes(1), 'image/png'));
+  expect(there()).toHaveLength(4);
+  files.leave();
+  expect(known().map(({ used }) => used)).toEqual([false, false]);
+  expect(await files.use('nowhere')).toBeUndefined();
+  // One that does not answer any more is not put to use.
+  if (real) return;
+  down = true;
+  expect(await files.use(known()[0]!.id)).not.toBeNull();
+  down = false;
+  expect(files.storage().bucket).toBeNull();
+});
+
+test('a bucket of the server itself is one of those to choose from', async () => {
+  const { files, keep } = room({ region: REGION, ...good, prefix: 'set' });
+  expect(files.storage()).toMatchObject({ bucket: { prefix: 'set/', fixed: true }, buckets: [{ prefix: 'set/', used: true }] });
+  await files.connect({ ...good, prefix: 'mine' });
+  address(await keep(bytes(1), 'image/png'));
+  const { buckets } = files.storage();
+  expect(buckets.map(({ prefix, used }) => [prefix, used])).toEqual([['set/', false], ['mine/', true]]);
+  expect(await files.use(buckets[0]!.id)).toBeNull();
+  expect(files.storage()).toMatchObject({ bucket: { prefix: 'set/', fixed: true }, buckets: [{ used: true }, { used: false }] });
+});
+
 test('a database older than its files finds them again', async () => {
   const one = room();
   await one.files.connect({ ...good, prefix: 'three' });

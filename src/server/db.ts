@@ -262,6 +262,12 @@ CREATE TABLE IF NOT EXISTS links (
   expires_at INTEGER NOT NULL
 ) STRICT;
 
+/* How each of them likes it here: shared/prefs.ts. */
+CREATE TABLE IF NOT EXISTS prefs (
+  person TEXT PRIMARY KEY,
+  kept TEXT NOT NULL
+) STRICT;
+
 /* Ways to look at a post that is not out yet. */
 CREATE TABLE IF NOT EXISTS drafts (
   hash TEXT PRIMARY KEY,
@@ -286,6 +292,22 @@ CREATE TABLE IF NOT EXISTS agents (
   spaces TEXT,
   created_at TEXT NOT NULL,
   seen_at TEXT
+) STRICT;
+
+/* What an agent asked to do and waits for the owner's word, and what came of it. */
+CREATE TABLE IF NOT EXISTS wants (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL,
+  tool TEXT NOT NULL,
+  input TEXT NOT NULL,
+  /* The one it is about, if it is about one. */
+  post TEXT,
+  at INTEGER NOT NULL,
+  /* waits, doing, done, failed or no */
+  state TEXT NOT NULL DEFAULT 'waits',
+  said TEXT,
+  said_at INTEGER,
+  heard_at INTEGER
 ) STRICT;
 
 /* Where an agent wants to be told of something, and how far it has been told. */
@@ -327,12 +349,13 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
 
 /** What a table made by an earlier version lacks. */
 const SINCE: Record<string, Record<string, string>> = {
-  about: { home: 'TEXT' },
+  // How often the whole of it is copied, and how many copies stay.
+  about: { home: 'TEXT', copies: 'TEXT' },
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
   links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
   people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT', places: 'TEXT', agents: 'INTEGER NOT NULL DEFAULT 0', met: 'INTEGER NOT NULL DEFAULT 1' },
-  agents: { spaces: 'TEXT', without: 'TEXT' },
+  agents: { spaces: 'TEXT', without: 'TEXT', asks: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
   // What the change took the place of, and what its writer sent where it came to something else.
   log: { was: 'TEXT', sent: 'TEXT' },

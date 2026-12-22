@@ -10,6 +10,7 @@ import { openTo } from './spaces.tsx';
 import { allows, languageName, titleOf, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
+import { prefer, prefs } from './prefs.ts';
 import { go, to, useRoute } from './route.ts';
 import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
 import { KEYS } from './shortcuts.ts';
@@ -59,7 +60,7 @@ export function Command({ onClose }: { onClose: () => void }) {
     ...DOCS.map(([doc, label, name], index): Act => ({ id: `doc:${doc}`, name: index ? name : 'book', label: index ? `${t('Docs')} › ${label}` : t('Docs'), words: 'docs manual help wendang bangzhu', run: () => go(to.doc(doc)) })).slice(0, words ? undefined : 1),
     { id: 'shortcuts', keys: KEYS.guide, name: 'keyboard', label: t('Shortcuts'), words: 'shortcuts keyboard kuaijiejian', run: openShortcuts },
     ...findSettings(world, query).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
-    ...FONT_NAMES.filter(([font]) => font !== settings.font && allows(world, 'manage', 'all')).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => sync.set({ font }) })),
+    ...FONT_NAMES.filter(([font]) => font !== (prefs().font ?? settings.font)).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => prefer({ font }) })),
     { id: 'light', name: 'sun', label: t('Light'), words: 'light theme qianse', run: () => setTheme('light') },
     { id: 'dark', name: 'moon', label: t('Dark'), words: 'dark theme shense', run: () => setTheme('dark') },
   ];

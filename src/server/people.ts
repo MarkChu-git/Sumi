@@ -186,7 +186,7 @@ export class People {
     return post ? { kind: 'post', name: post.title.trim() } : { kind: 'space', name: this.store.get('space', only)!.name };
   }
 
-  private add(name: string, address: string, { may: level, without, spaces }: Required<Leave>): string {
+  private add(name: string, address: string, { may: level, without, spaces }: Omit<Required<Leave>, 'asks'>): string {
     const id = newPerson();
     this.store.db.query('INSERT INTO people (id, name, email, created_at, may, without, spaces, let_in, avatar, met) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)')
       .run(id, name, address || id, new Date().toISOString(), level, without.length ? JSON.stringify(without) : null, spaces && JSON.stringify(spaces), this.store.last(), newLook(this.auth.looks()));

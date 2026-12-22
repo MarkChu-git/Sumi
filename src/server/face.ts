@@ -56,18 +56,18 @@ const plain = (text: string | null | undefined, most: number) => [...(text ?? ''
   }).replace(/\s+/gu, ' ').trim()].slice(0, most).join('');
 
 /** No more of it than its head can be long. */
-async function begin(response: Response): Promise<Uint8Array> {
+async function begin(response: Response, limit = LIMIT): Promise<Uint8Array> {
   const parts: Uint8Array[] = [];
   let size = 0;
   const reader = response.body?.getReader();
-  while (reader && size < LIMIT) {
+  while (reader && size < limit) {
     const { done, value } = await reader.read();
     if (done) break;
     parts.push(value);
     size += value.length;
   }
   void reader?.cancel().catch(() => undefined);
-  return Buffer.concat(parts).subarray(0, LIMIT);
+  return Buffer.concat(parts).subarray(0, limit);
 }
 
 function lettersOf(bytes: Uint8Array, type: string): string {
@@ -80,6 +80,7 @@ export async function readFace(html: string, address: string): Promise<LinkFace>
   const said: Record<string, string> = {};
   const icons: { href: string; rank: number }[] = [];
   let title = '';
+  let titles = 0;
   const page = new HTMLRewriter()
     .on('meta', { element(meta) {
       const name = (meta.getAttribute('property') ?? meta.getAttribute('name') ?? '').toLowerCase();
@@ -91,7 +92,8 @@ export async function readFace(html: string, address: string): Promise<LinkFace>
       if (/\bapple-touch-icon\b/u.test(rel)) icons.push({ href: link.getAttribute('href')!, rank: 1 });
       else if (/\bicon\b/u.test(rel) && !/mask/u.test(rel)) icons.push({ href: link.getAttribute('href')!, rank: 0 });
     } })
-    .on('head > title', { text(part) { title += part.text; } });
+    // Not every page writes its head out. Later ones are of the drawings in it.
+    .on('title', { element() { titles += 1; }, text(part) { if (titles === 1) title += part.text; } });
   await page.transform(new Response(html, { headers: { 'Content-Type': 'text/html;charset=utf-8' } })).text();
   const whole = (href: string | undefined) => {
     const url = href ? URL.parse(plain(href, 2000), address) : null;
@@ -136,4 +138,50 @@ export async function faceOf(address: string): Promise<LinkFace | null> {
     // A page that does not answer has no face.
     return null;
   }
+}
+
+// --- A whole site ----------------------------------------------------------------
+
+/** All its posts may be in it, with every word. */
+const FEED_LIMIT = 16 * 1024 * 1024;
+/** Where one lies that no page names. */
+const USUAL_FEEDS = ['/rss.xml', '/feed.xml', '/index.xml', '/atom.xml', '/feed'];
+const isFeed = (text: string) => /<(?:rss|feed|rdf:RDF)\b/u.test(text.slice(0, 2000));
+
+export interface SiteFace { address: string; name: string; icon: string; /** What it is built with, where it says so. */ generator: string; /** The posts it gives to readers of feeds, as it wrote them down. */ feed: string | null }
+
+export async function readSite(html: string, address: string): Promise<Omit<SiteFace, 'feed' | 'address'> & { feeds: string[] }> {
+  const feeds: string[] = [];
+  let generator = '';
+  const page = new HTMLRewriter()
+    .on('meta[name=generator]', { element(meta) { generator ||= plain(meta.getAttribute('content'), 60); } })
+    .on('link[rel][href]', { element(link) {
+      if (!/\balternate\b/iu.test(link.getAttribute('rel')!) || !/^application\/(?:rss|atom)\+xml/iu.test(link.getAttribute('type') ?? '')) return;
+      const at = URL.parse(plain(link.getAttribute('href'), 2000), address);
+      // WordPress names one of the comments too.
+      if (at && !/comments?\/feed|\/comments\b/iu.test(at.pathname)) feeds.push(at.href);
+    } });
+  await page.transform(new Response(html, { headers: { 'Content-Type': 'text/html;charset=utf-8' } })).text();
+  const { site, title, icon } = await readFace(html, address);
+  // "Astro v5.1.2" goes by its name.
+  return { name: site || title.split(/\s+[|–—·-]\s+/u)[0]!, icon, generator: generator.replace(/[\s/]+v?\d.*$/u, '').replace(/\s*\(.*$/u, ''), feeds };
+}
+
+/** Looks a site over that somebody has already, to take it in here. Null where nobody answers. */
+export async function siteAt(given: string, get: typeof fetchOut = fetchOut): Promise<SiteFace | null> {
+  const signal = AbortSignal.timeout(TIMEOUT * 3);
+  const ask = async (at: string, accept: string) => {
+    const found = await get(at, signal, { Accept: accept, 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8' }).catch(() => null);
+    return found?.response.ok ? found : null;
+  };
+  const found = await ask(given, 'text/html,application/xhtml+xml');
+  if (!found || !/html/iu.test(found.response.headers.get('content-type') ?? '')) return null;
+  const { feeds, ...about } = await readSite(lettersOf(await begin(found.response), found.response.headers.get('content-type')!), found.at);
+  let feed: string | null = null;
+  for (const at of [...new Set([...feeds.slice(0, 2), ...feeds.length ? [] : USUAL_FEEDS.map((path) => new URL(path, found.at).href)])]) {
+    const came = await ask(at, 'application/rss+xml,application/atom+xml,application/xml,text/xml');
+    const text = came && lettersOf(await begin(came.response, FEED_LIMIT).catch(() => new Uint8Array()), came.response.headers.get('content-type') ?? '');
+    if (text && isFeed(text)) { feed = text; break; }
+  }
+  return { address: new URL(found.at).origin, ...about, feed };
 }

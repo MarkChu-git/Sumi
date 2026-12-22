@@ -7,6 +7,7 @@ import type { Ability, Permission } from '../shared/may.ts';
 import { t, titled } from '../shared/words.ts';
 import { api } from './api.ts';
 import type { World } from './library.tsx';
+import { prefs } from './prefs.ts';
 import { allows, publicUrl, titleOf } from './library.tsx';
 import { addressOf, go, openPost, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
@@ -24,8 +25,9 @@ export function newPost(world: World, set: Partial<PostFields> = {}): void {
   if (!allows(world, 'write', set.space ?? MAIN)) return;
   const { lang, langs } = newLangs(sync.settings);
   const kind = sync.spaces.find((space) => space.id === (set.space ?? MAIN))?.kind;
+  const author = sync.settings.authors.find(({ id }) => id === prefs().author);
   // A note comes in the one language it is written in.
-  go(to.post(sync.createPost({ lang, ...(kind === 'notes' ? { langs: [], order: lastIn(world, set.space!, set.under) } : { langs }), ...set })));
+  go(to.post(sync.createPost({ lang, ...(kind === 'notes' ? { langs: [], order: lastIn(world, set.space!, set.under) } : { langs, ...(author ? { authors: [author.id] } : {}) }), ...set })));
 }
 
 export function archive({ sync }: World, post: Post): void {

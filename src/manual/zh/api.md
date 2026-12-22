@@ -14,7 +14,7 @@
 
 ## 用自己的页面显示草稿
 
-不设置的话，预览会借用一篇已发布文章的页面，找到正文的位置，把草稿放进去。在正文最后放一个带 `data-inkstone-release` 的元素，就一定找得到。还没有已发布的文章时，用的是自带的阅读页。想让草稿和网站上显示得完全一样，把显示草稿的页面填到设置、对接、**草稿预览页**：`https://example.com/draft/{key}/{lang}`。第一个网站也可以[在外面设置](#在外面设置)。
+不设置的话，预览会借用一篇已发布文章的页面，找到正文的位置，把草稿放进去。在正文最后放一个带 `data-inkstone-release` 的元素，就一定找得到。还没有已发布的文章时，用的是自带的阅读页。想让草稿和网站上显示得完全一样，把显示草稿的页面填到设置、网站、**草稿预览**：`https://example.com/draft/{key}/{lang}`。第一个网站也可以[在外面设置](#在外面设置)。
 
 这个页面请求 `GET /api/site/drafts/{key}`，带上 `Authorization: Bearer <站点密钥>`，得到 `{ "post": … }`，格式和已发布的文章一样，照常显示就行。一个 key 只能打开一篇文章，12 小时内有效。这个页面不要缓存，不要让搜索引擎收录，并且要允许你的 Inkstone 把它放进框里。
 
@@ -45,7 +45,7 @@ parent.postMessage('inkstone:ready', editor);
 <div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}">…</div>
 ```
 
-有些模块你的网站有自己的样子，可以让它们按写下时的原文送来，比如 `<p>[!eatery name="Ah Po" score=4]</p>`，再由网站来画。在设置的对接里列出它们，或者写在请求里：
+有些模块你的网站有自己的样子，可以让它们按写下时的原文送来，比如 `<p>[!eatery name="Ah Po" score=4]</p>`，再由网站来画。在设置的网站里列出它们，或者写在请求里：
 
 | 请求 | 得到什么 |
 | --- | --- |
@@ -115,7 +115,7 @@ body {
 
 ## 分享时的图片
 
-没有封面的文章，分享链接时也有图片，由 [OGIS](https://github.com/bunizao/ogis) 画。样式在设置的对接里选。这个服务会收到标题、摘要、作者、第一个标签、日期，还有你的名字、标志和强调色；你查看草稿的分享卡片时也会。默认是 `https://og.tuuhub.com`，可以在**分享图服务**里换成自己的，清空就不用图片。
+没有封面的文章，分享链接时也有图片，由 [OGIS](https://github.com/bunizao/ogis) 画。样式在设置的网站里选。这个服务会收到标题、摘要、作者、第一个标签、日期，还有你的名字、标志和强调色；你查看草稿的分享卡片时也会。默认是 `https://og.tuuhub.com`，可以在**全部样式**的**绘制服务**里换成自己的，关掉**分享图**就不用图片。
 
 OGIS 的其他选项可以写在地址里：`https://og.example.com/api/og?pixelFont=zpix`。
 
@@ -129,7 +129,7 @@ OGIS 的其他选项可以写在地址里：`https://og.example.com/api/og?pixel
 
 ## 文件开头的几行
 
-用 Markdown 文件做的网站，文件开头的几行由 Inkstone 按模板写，在设置、对接、**仓库**里。没有内容的那一行会省掉。
+用 Markdown 文件做的网站，文件开头的几行由 Inkstone 按模板写，在设置、网站、**仓库**里。没有内容的那一行会省掉。
 
 ```yaml
 title: {title}
