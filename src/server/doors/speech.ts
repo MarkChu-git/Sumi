@@ -3,6 +3,7 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
 import { isBody, langsOf, OWNER, postOfBody, type Post } from '../../shared/model.ts';
+import { may, mayAt, type Permission } from '../../shared/may.ts';
 import { MAKERS, type Maker, type Reading } from '../../shared/speech.ts';
 import type { House } from '../app.ts';
 import { TRY_LIMIT, type PartChange } from '../speech/index.ts';
@@ -13,15 +14,22 @@ const TEXT = '/speech/of/:body';
 
 export const speech = ({ store, speech, releases }: House) => {
   const textOf = (body: string): { post: Post; lang: string } => { const post = store.get('post', postOfBody(body))!; return { post, lang: body.split(':')[1] ?? post.lang }; };
-  /** One they may not see is answered as one that is not there. */
-  const seen: MiddlewareHandler<Env, '/speech/of/:body'> = async (c, next) => {
+  /** One they may not see is answered as one that is not there. What they may elsewhere says nothing of this one. */
+  const at = (need: Permission): MiddlewareHandler<Env, '/speech/of/:body'> => async (c, next) => {
     const body = c.req.param('body');
     if (!isBody(body) || !c.get('sight').post(postOfBody(body))) return no(404);
     const { post, lang } = textOf(body);
+    if (!mayAt(c.get('me'), need, post)) return no(403, 'may');
     return langsOf(post).includes(lang) ? next() : no(404);
   };
   const reading = (body: string): Reading => { const { post, lang } = textOf(body); return { ...speech.reading(post, lang), readers: releases.heard(post, lang) }; };
-  const settings = async (c: Context<Env>) => { await speech.lookAround(); return json(speech.settings(c.get('me').id === OWNER)); };
+  const settings = async (c: Context<Env>) => {
+    await speech.lookAround();
+    const me = c.get('me');
+    const all = speech.settings(me.id === OWNER);
+    // What was tried and spent is for whoever runs it.
+    return json(may(me, 'manage') && me.spaces === null ? all : { ...all, tries: [], spent: { seconds: 0, cost: 0 } });
+  };
   /** In the public demo there is nothing to be had. */
   const on: MiddlewareHandler<Env> = async (_, next) => (speech.off ? no(403, 'demo') : next());
 
@@ -47,15 +55,15 @@ export const speech = ({ store, speech, releases }: House) => {
     })
     .delete('/speech/tries/:id', runs, on, (c) => { speech.dropTry(Number(c.req.param('id'))); return done(); })
 
-    .get(TEXT, writes, seen, ({ req }) => json(reading(req.param('body'))))
-    .patch(TEXT, writes, seen, on, async (c) => {
+    .get(TEXT, writes, at('write'), ({ req }) => json(reading(req.param('body'))))
+    .patch(TEXT, writes, at('write'), on, async (c) => {
       const body = c.req.param('body');
       const { post, lang } = textOf(body);
       const bad = speech.change(post, lang, await sent<{ voice: unknown; style: unknown; part: PartChange }>(c));
       return bad ? no(bad === 'gone' ? 409 : 400, bad) : json(reading(body));
     })
     // Making costs money, so it takes what publishing does. It goes on by itself; ask again to see how far it is.
-    .post(TEXT, publishes, seen, on, async (c) => {
+    .post(TEXT, publishes, at('publish'), on, async (c) => {
       const body = c.req.param('body');
       const { post, lang } = textOf(body);
       const { only, again } = await sent<{ only: number[]; again: boolean }>(c);
@@ -64,9 +72,5 @@ export const speech = ({ store, speech, releases }: House) => {
         .then(() => speech.gather(store.get('post', post.id) ?? post, lang)).catch((error: unknown) => console.error('speech', error));
       return json(reading(body));
     })
-    .post('/speech/out/:body', publishes, async (c) => {
-      const body = c.req.param('body');
-      if (!isBody(body) || !c.get('sight').post(postOfBody(body))) return no(404);
-      return json({ ok: await releases.sound(postOfBody(body)) });
-    });
+    .post('/speech/out/:body', publishes, at('publish'), async (c) => json({ ok: await releases.sound(postOfBody(c.req.param('body'))) }));
 };

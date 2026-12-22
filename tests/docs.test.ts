@@ -31,8 +31,8 @@ describe('the manual', () => {
 
   test('a question mark finds its heading in both languages', () => {
     const at = (tongue: string) => readDoc(source(tongue, 'notes.md')).parts.map((part) => part.at);
-    expect(at('en')).toContain(placeOf('Share a note'));
-    expect(at('zh')).toContain(placeOf(zh['Share a note']));
+    expect(at('en')).toContain(placeOf('Share by link'));
+    expect(at('zh')).toContain(placeOf(zh['Share by link']));
   });
 
   test('a page as it is shown', () => {

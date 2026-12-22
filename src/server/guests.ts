@@ -34,7 +34,7 @@ export class Guests {
   /** Opens a note to whoever has its link, or shuts it. Opened again it has another. */
   share(id: string, open: boolean, remarks: boolean | undefined, by: string): Shared | null | undefined {
     const post = this.store.get('post', id);
-    if (!post || this.store.kindOf(post) !== 'notes') return undefined;
+    if (!post) return undefined;
     const now = post.shared;
     const next = open ? { key: now?.key ?? secret().slice(0, 20), at: now?.at ?? new Date().toISOString(), remarks: remarks ?? now?.remarks ?? true } : null;
     if (JSON.stringify(next) !== JSON.stringify(now)) this.store.set('post', id, { shared: next }, by);
@@ -42,7 +42,7 @@ export class Guests {
   }
 
   note(key: string): Post | null {
-    return this.store.list('post').find((post) => post.shared?.key === key && !post.archivedAt && this.store.kindOf(post) === 'notes') ?? null;
+    return this.store.list('post').find((post) => post.shared?.key === key && !post.archivedAt) ?? null;
   }
 
   // --- Who it is --------------------------------------------------------------------
