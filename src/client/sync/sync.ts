@@ -32,6 +32,7 @@ export type Trouble = 'unkept' | 'old' | 'stuck';
 export type Turned = { what: 'revived'; post: string } | { what: 'both'; body: string } | { what: 'aside' } | { what: 'address'; post: string; slug: string } | { what: 'shut' };
 /** Makes a text that two sides wrote fit together again, inside the change that brought them together. `lost`: not without leaving something out. */
 export type Mend = (doc: Y.Doc) => { mended: boolean; lost: boolean };
+interface Held { model: ModelName; ids: string[]; take: () => void }
 type FromTab = { body: string; data: Uint8Array } | { pending: true };
 
 export type Status = 'starting' | 'offline' | 'sending' | 'synced' | 'signed-out';
@@ -93,6 +94,7 @@ export class Sync {
 
   private base: Record<ModelName, Map<string, AnyRecord>> = { post: new Map(), tag: new Map(), release: new Map(), settings: new Map(), remark: new Map(), space: new Map(), block: new Map() };
   private pending: PendingTx[] = [];
+  private holds: Held[] = [];
   private inFlight = new Set<string>();
   private lastSync = 0;
   /** Which library this is a copy of. */
@@ -248,6 +250,12 @@ export class Sync {
   get settings(): SettingsFields { return this.list('settings')[0] ?? NEW_SETTINGS; }
 
   private overlay(model: ModelName): AnyRecord[] {
+    const all = this.laidOver(model);
+    const gone = this.holds.filter((hold) => hold.model === model).flatMap(({ ids }) => ids);
+    return gone.length ? all.filter(({ id }) => !gone.includes(id)) : all;
+  }
+
+  private laidOver(model: ModelName): AnyRecord[] {
     const mine = this.pending.filter(({ tx }) => tx.model === model);
     if (!mine.length) return [...this.base[model].values()];
     const records = new Map(this.base[model]);
@@ -321,7 +329,36 @@ export class Sync {
     this.add(model, id, 'delete', {});
   }
 
+  /**
+   * Out of sight, and not gone yet: `take` is what takes them away for good. It
+   * runs once, with `done`, when the page is left, or when something new of the
+   * same kind is made, which may want the name. `back` says whether there was
+   * still time.
+   */
+  hold(model: Writable, ids: string[], take: () => void): { done: () => void; back: () => boolean } {
+    const hold = { model, ids, take };
+    this.holds.push(hold);
+    this.changed(model);
+    return {
+      done: () => this.takeHeld(hold),
+      back: () => {
+        if (!this.holds.includes(hold)) return false;
+        this.holds = this.holds.filter((other) => other !== hold);
+        this.changed(model);
+        return true;
+      },
+    };
+  }
+
+  private takeHeld(hold: Held): void {
+    if (!this.holds.includes(hold)) return;
+    this.holds = this.holds.filter((other) => other !== hold);
+    hold.take();
+    this.changed(hold.model);
+  }
+
   private add(model: Writable, record: string, op: Tx['op'], set: Fields, was?: Fields): void {
+    if (op === 'create') for (const hold of this.holds.filter((other) => other.model === model)) this.takeHeld(hold);
     const at = new Date().toISOString();
     const last = this.pending.findLast(({ tx }) => tx.model === model && tx.record === record);
     let entry: PendingTx;
@@ -1260,6 +1297,7 @@ export class Sync {
   }
 
   private flush(): void {
+    for (const hold of this.holds) this.takeHeld(hold);
     this.sendPending();
     for (const [body, text] of this.texts) this.sendText(body, text);
   }

@@ -449,7 +449,7 @@ export function Picker({ choices, query, onQuery, onPick, placeholder, note, onB
         aria-controls={listId}
         aria-activedescendant={choices.length ? `${listId}-${at}` : undefined}
         spellCheck={false}
-        autoComplete="off"
+        autoComplete="off" data-1p-ignore=""
         onChange={(event) => onQuery(event.target.value)}
         onKeyDown={(event) => {
           if (composing(event)) return;
@@ -518,7 +518,7 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
 
 // --- A line at the bottom that says what just happened -----------------------------
 
-interface Note { id: number; text: string; bad?: boolean; action?: { label: string; run: () => void } }
+interface Note { id: number; text: string; bad?: boolean; icon?: IconName; action?: { label: string; run: () => void }; /** Once it is gone, however it went. */ onGone?: () => void; /** It is on its way out. */ leaving?: boolean }
 let notes: Note[] = [];
 let count = 0;
 const noteListeners = new Set<() => void>();
@@ -527,21 +527,43 @@ const setNotes = (next: Note[]) => {
   for (const listener of noteListeners) listener();
 };
 
-export function say(text: string, more: Omit<Note, 'id' | 'text'> = {}): void {
-  const note = { id: ++count, text, ...more };
-  setNotes([...notes.slice(-2), note]);
-  window.setTimeout(() => setNotes(notes.filter((other) => other !== note)), more.bad || more.action ? 8000 : 3000);
+const timers = new Map<number, number>();
+const lasting = (note: Note) => (note.bad || note.action ? 8000 : 3000);
+
+/** Off the screen, and only once. */
+function hush(id: number): void {
+  const note = notes.find((other) => other.id === id);
+  if (!note || note.leaving) return;
+  window.clearTimeout(timers.get(id));
+  timers.delete(id);
+  setNotes(notes.map((other) => (other === note ? { ...note, leaving: true } : other)));
+  window.setTimeout(() => setNotes(notes.filter((other) => other.id !== id)), still() ? 0 : 140);
+  note.onGone?.();
 }
+const wait = (note: Note, ms: number) => { window.clearTimeout(timers.get(note.id)); timers.set(note.id, window.setTimeout(() => hush(note.id), ms)); };
+
+/** Says it, and hands back how to stop. */
+export function say(text: string, more: Omit<Note, 'id' | 'text' | 'leaving'> = {}): () => void {
+  const note = { id: ++count, text, ...more };
+  setNotes([...notes, note]);
+  wait(note, lasting(note));
+  notes.filter((other) => !other.leaving).slice(0, -3).forEach((other) => hush(other.id));
+  return () => hush(note.id);
+}
+/** Nobody loses a notice they are reaching for. */
+const stay = () => { for (const timer of timers.values()) window.clearTimeout(timer); };
+const goOn = () => { for (const note of notes) if (!note.leaving) wait(note, lasting(note) / 2); };
 
 export function Notes() {
   const shown = React.useSyncExternalStore((listener) => { noteListeners.add(listener); return () => noteListeners.delete(listener); }, () => notes);
   return (
-    <div className="notes" role="status" aria-live="polite">
+    <div className="notes" role="status" aria-live="polite" onPointerEnter={stay} onPointerLeave={goOn} onFocus={stay} onBlur={goOn}>
       {shown.map((note) => (
-        <p key={note.id} data-bad={note.bad || undefined}>
-          {note.text}
-          {note.action && <button type="button" onClick={() => { note.action!.run(); setNotes(notes.filter((other) => other !== note)); }}>{note.action.label}</button>}
-        </p>
+        <div key={note.id} className="note" data-bad={note.bad || undefined} data-leaving={note.leaving || undefined} inert={note.leaving}>
+          {(note.icon ?? note.bad) && <Icon name={note.icon ?? 'warn'} />}
+          <p>{note.text}</p>
+          {note.action && <button type="button" onClick={() => { note.action!.run(); hush(note.id); }}>{note.action.label}</button>}
+        </div>
       ))}
     </div>
   );

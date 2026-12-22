@@ -50,7 +50,7 @@ function Invite({ onClose, onMade }: { onClose: () => void; onMade: (id: string)
         </div>
       ) : (
         <form className="invite" onSubmit={make} noValidate>
-          <label>{t('Email')}<input className="field" type="email" inputMode="email" autoComplete="off" autoFocus spellCheck={false} aria-invalid={wrong ? true : undefined} value={email} onChange={(event) => { setWrong(''); setEmail(event.target.value); }} /></label>
+          <label>{t('Email')}<input className="field" type="email" inputMode="email" autoComplete="off" data-1p-ignore="" autoFocus spellCheck={false} aria-invalid={wrong ? true : undefined} value={email} onChange={(event) => { setWrong(''); setEmail(event.target.value); }} /></label>
           {wrong && <p role="alert">{wrong}</p>}
           <Levels value={level} names={PERSON_MAY} onChange={setLevel} />
           {spaces.length > 1 && <div className="invite-reach"><span>{t('Spaces')}</span><Reach rooms={spaces} value={reach} onChange={setReach} /></div>}

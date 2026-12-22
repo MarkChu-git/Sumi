@@ -20,7 +20,8 @@ import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor } from './settings.ts';
 import { drag, dragging, moveTo, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, turn, useFolds, useSpaces, type Where } from './spaces.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
-import { Button, composing, Keys, Menu, Pop, say, type MenuItem, Unfold } from './ui/ui.tsx';
+import { Button, composing, Keys, Menu, Pop, say, type MenuItem, Unfold, useTip } from './ui/ui.tsx';
+import { remove } from './undo.ts';
 
 const Row = ({ to: place, icon, name, count, current }: { to: Place; icon?: IconName; name: string; count?: number; current?: boolean }) => (
   <Link to={place} className="side-row" aria-current={current ? 'page' : undefined}>
@@ -170,7 +171,7 @@ function Group({ space, naming, onName, onShare }: { space: Space; naming: boole
     ...(index >= 0 && index < others.length - 1 ? [{ id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: () => swap(others[index + 1]!) }] satisfies MenuItem[] : []),
     ...(space.id === MAIN ? [] : [{
       id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: mine.length > 0, hint: mine.length ? t('Not empty') : undefined,
-      run: () => { if (at) go(to.shelf()); sync.remove('space', space.id); },
+      run: () => { if (at) go(to.shelf()); remove(sync, 'space', space.id); },
     }] satisfies MenuItem[]),
   ] satisfies MenuItem[] as MenuItem[]).filter(({ id }) => id === 'see' || (id === 'new' ? allows(world, 'write', space.id) : id === 'share' ? world.library.owner : runs));
   const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) void moveTo(world, post, space); }, () => 'in');
@@ -242,7 +243,7 @@ function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
         aria-label={t('Name')}
         maxLength={80}
         spellCheck={false}
-        autoComplete="off"
+        autoComplete="off" data-1p-ignore=""
         aria-invalid={bad ? true : undefined}
         onFocus={(event) => event.target.select()}
         onChange={() => setBad(null)}
@@ -316,27 +317,29 @@ function Library({ onHide }: { onHide: () => void }) {
       {shared && <ShareSpace space={shared} onClose={() => setSharing(null)} />}
       <Status />
       {library.demo && <OwnCopy hours={library.demo.hours} />}
-      <ul className="side-foot">
-        <li>
-          <Pop label={t('Help')} placement="top-start" button={(props) => <button type="button" className="side-row" {...props}><Icon name="help" /><span className="row-label">{t('Help')}</span></button>}>
-            {(close) => (
-              <Menu
-                onDone={close}
-                items={[
-                  { id: 'docs', label: t('Docs'), icon: 'book', run: () => go(to.doc()) },
-                  { id: 'writing', label: t('Writing help'), icon: 'text', keys: KEYS.help, run: openHelp },
-                  { id: 'shortcuts', label: t('Shortcuts'), icon: 'keyboard', keys: KEYS.guide, run: openShortcuts },
-                ]}
-              />
-            )}
-          </Pop>
-        </li>
-        <li><Row to={to.settings()} icon="gear" name={t('Settings')} /></li>
-        {me && <li><Link to={to.settings('account')} className="side-row side-me">{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={22} /> : <Face of={first!} size={22} />}<span className="row-label">{me.name}</span></Link></li>}
-      </ul>
+      <div className="side-foot">
+        {me && <Link to={to.settings('account')} className="side-row side-me">{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={22} /> : <Face of={first!} size={22} />}<span className="row-label">{me.name}</span></Link>}
+        <Button icon="github" label="GitHub" onClick={() => void window.open(HOME, '_blank', 'noopener')} />
+        <Pop label={t('Help')} placement="top-end" button={(props) => <Button icon="help" label={t('Help')} {...props} />}>
+          {(close) => (
+            <Menu
+              onDone={close}
+              items={[
+                { id: 'docs', label: t('Docs'), icon: 'book', run: () => go(to.doc()) },
+                { id: 'writing', label: t('Writing help'), icon: 'text', keys: KEYS.help, run: openHelp },
+                { id: 'shortcuts', label: t('Shortcuts'), icon: 'keyboard', keys: KEYS.guide, run: openShortcuts },
+              ]}
+            />
+          )}
+        </Pop>
+        <Button icon="gear" label={t('Settings')} onClick={() => go(to.settings())} />
+      </div>
     </>
   );
 }
+
+/** Where the code of this is. */
+const HOME = 'https://github.com/TuuHub/inkstone';
 
 // Saving is a matter of course. Only what is not as it should be is said.
 const STATUS = { starting: '', offline: t('Offline'), sending: '', synced: '', 'signed-out': t('Signed out') };
@@ -350,6 +353,7 @@ function Status() {
 /** Of a demo, which every visitor has to themselves. */
 function OwnCopy({ hours }: { hours: number }) {
   const { sync } = useWorld();
+  const { props, tip } = useTip(t('A copy of your own, deleted once you are away for {n} hour|A copy of your own, deleted once you are away for {n} hours', { n: hours }));
   const again = async () => {
     if (!await sure(t('Start over?'), t('Start over'), t('What you wrote here will be deleted'))) return;
     await api.dropDemo().then(() => sync.signOut()).then(() => {
@@ -359,8 +363,9 @@ function OwnCopy({ hours }: { hours: number }) {
   };
   return (
     <div className="side-demo">
-      <p>{t('A copy of your own, deleted once you are away for {n} hour|A copy of your own, deleted once you are away for {n} hours', { n: hours })}</p>
-      <button type="button" onClick={() => void again()}>{t('Start over')}</button>
+      <Icon name="clock" size={14} />
+      <p {...props}>{t('Demo, kept {n} hour|Demo, kept {n} hours', { n: hours })}</p>{tip}
+      <Button icon="again" label={t('Start over')} onClick={() => void again()} />
     </div>
   );
 }
@@ -384,7 +389,7 @@ function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
           placeholder={t('Search settings')}
           aria-label={t('Search settings')}
           spellCheck={false}
-          autoComplete="off"
+          autoComplete="off" data-1p-ignore=""
           onChange={(event) => { setQuery(event.target.value); setActive(0); }}
           onKeyDown={(event) => {
             if (composing(event)) return;

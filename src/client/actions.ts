@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { below, bodyId, isLent, langsOf, MAIN, newLangs, type Post, type PostFields } from '../shared/model.ts';
+import { below, isLent, MAIN, newLangs, type Post, type PostFields } from '../shared/model.ts';
 import type { Ability, Permission } from '../shared/may.ts';
 import { t, titled } from '../shared/words.ts';
 import { api } from './api.ts';
@@ -14,6 +14,7 @@ import { isNote, lastIn, moveTo, openTo, SpaceIcon, spaceName } from './spaces.t
 import { deferItems, stageItems } from './stage.tsx';
 import { sure } from './ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
+import { remove } from './undo.ts';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 
@@ -29,7 +30,7 @@ export function newPost(world: World, set: Partial<PostFields> = {}): void {
 
 export function archive({ sync }: World, post: Post): void {
   sync.update('post', post.id, { archivedAt: new Date().toISOString() });
-  say(t('Archived'), { action: { label: t('Undo'), run: () => sync.update('post', post.id, { archivedAt: null }) } });
+  say(t('Archived'), { icon: 'archive', action: { label: t('Undo'), run: () => sync.update('post', post.id, { archivedAt: null }) } });
 }
 
 export async function copyUrl(world: World, post: Post, lang?: string): Promise<void> {
@@ -43,19 +44,11 @@ export async function takeDown(post: Post): Promise<void> {
   await api.unpublish(post.id).then(() => say(t('Unpublished')), failed);
 }
 
-/** Nothing was ever written in it, so there is nothing to ask about. */
-const isBlank = ({ glimpses }: World, post: Post) =>
-  !post.live && langsOf(post).every((lang) => !(lang === post.lang ? post.title : post[`title:${lang}`]) && glimpses.seen[bodyId(post, lang)]?.words === 0 && !glimpses.seen[bodyId(post, lang)]?.picture);
-
 export async function removePost(world: World, post: Post): Promise<void> {
   const { sync } = world;
-  // The server takes those along with it.
-  const inside = below(sync.posts, post.id).length;
-  if (inside || !isBlank(world, post)) {
-    const title = titled(titleOf(post));
-    if (!await sure(post.live ? t('Unpublish and delete {title}?', { title }) : t('Delete {title}?', { title }), t('Delete'), inside ? t('{n} note under it goes too|{n} notes under it go too', { n: inside }) : t('It cannot be brought back'))) return;
-  }
   if (post.live) {
+    // Readers lose the page at once. Undo brings the post back, as a draft.
+    if (!await sure(t('Unpublish and delete {title}?', { title: titled(titleOf(post)) }), t('Delete'), t('Readers can no longer open it'))) return;
     try {
       await api.unpublish(post.id);
       // The server keeps what readers can still see; it has to say first that they cannot.
@@ -68,9 +61,15 @@ export async function removePost(world: World, post: Post): Promise<void> {
       return;
     }
   }
-  if (openPost() === post.id) go(post.under ? to.post(post.under) : to.shelf('all', post.space));
-  sync.remove('post', post.id);
-  say(t('Deleted'));
+  const here = openPost() === post.id;
+  if (here) go(post.under ? to.post(post.under) : to.shelf('all', post.space));
+  // The server takes those under it along.
+  const along = below(sync.posts, post.id).map(({ id }) => id);
+  remove(sync, 'post', post.id, {
+    along,
+    said: along.length ? t('Deleted, with {n} note under it|Deleted, with {n} notes under it', { n: along.length }) : undefined,
+    back: () => { if (here) go(to.post(post.id)); },
+  });
 }
 
 /** Hands a file over that was made in the page. */
