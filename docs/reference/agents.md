@@ -30,6 +30,10 @@ stays too, even when it sends the whole text back. Where you both changed the
 same paragraph yours stands, and what the agent wanted waits beside it as a
 suggestion. One without permission to publish can ask you to.
 
+One that may do everything can also have posts [read out](../en/speech.md), which
+costs you money at the speech service. The others can prepare how a post is read.
+None of them sees the API token or can change the service.
+
 ## Ask it something
 
 A comment in the margin is put to one agent, or to none. Under it you see

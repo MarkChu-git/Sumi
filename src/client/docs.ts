@@ -12,7 +12,7 @@ import type { IconName } from './icons.tsx';
 export const SHELF: { name: Words; docs: [id: string, name: Words | 'Next.js' | 'Astro' | 'Hugo' | 'Hexo' | 'MCP', icon: IconName][] }[] = [
   { name: 'Writing', docs: [['start', 'Getting started', 'home'], ['write', 'Writing', 'pencil'], ['publish', 'Publishing', 'upload'], ['notes', 'Notes and spaces', 'book']] },
   { name: 'Your site', docs: [['nextjs', 'Next.js', 'globe'], ['astro', 'Astro', 'globe'], ['hugo', 'Hugo', 'globe'], ['hexo', 'Hexo', 'globe']] },
-  { name: 'Settings', docs: [['account', 'Sign-in', 'key'], ['people', 'People', 'people'], ['blocks', 'Blocks', 'block'], ['sites', 'Connection', 'link'], ['agents', 'MCP', 'bot'], ['storage', 'Storage', 'disk'], ['transfer', 'Import and export', 'swap']] },
+  { name: 'Settings', docs: [['account', 'Sign-in', 'key'], ['people', 'People', 'people'], ['blocks', 'Blocks', 'block'], ['speech', 'Speech', 'wave'], ['sites', 'Connection', 'link'], ['agents', 'MCP', 'bot'], ['storage', 'Storage', 'disk'], ['transfer', 'Import and export', 'swap']] },
   { name: 'Server', docs: [['install', 'Installing it', 'lower'], ['server', 'Running it', 'device']] },
 ];
 

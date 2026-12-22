@@ -121,7 +121,7 @@ const NOTES = /\[\^[^\]]+\]/gu;
 const HARD = '\n';
 
 const line = (node: ProseMirrorNode): string => node.textBetween(0, node.content.size, HARD, (leaf) => (leaf.type.name === 'hardBreak' ? HARD : ''));
-const clean = (said: string): string => said.replace(NOTES, '').replace(/\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Extended_Pictographic}]*/gu, '').replace(/[^\S\n]+/gu, ' ').replace(/ ?\n\s*/gu, '\n').trim();
+const clean = (said: string): string => said.replace(NOTES, '').replace(/\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Extended_Pictographic}]*/gu, '').replace(/[^\S\n]+/gu, ' ').replace(/(?<=[。，、！？；：》」』）]) /gu, '').replace(/ ?\n\s*/gu, '\n').trim();
 
 function saidOf(node: ProseMirrorNode, reads: Reads): string {
   switch (node.type.name) {

@@ -55,6 +55,9 @@ export const ask = {
   people: queryOptions({ queryKey: ['people'], queryFn: api.people }),
   agents: queryOptions({ queryKey: ['agents'], queryFn: api.agents }),
   sites: queryOptions({ queryKey: ['sites'], queryFn: api.sites }),
+  speech: queryOptions({ queryKey: ['speech'], queryFn: api.speech }),
+  /** Again and again while something is made. */
+  reading: (body: string) => queryOptions({ queryKey: ['reading', body], queryFn: () => api.reading(body), refetchInterval: ({ state }) => (state.data?.making ? 1000 : false) }),
   /** Again and again while files move, to say how far along they are. */
   storage: queryOptions({ queryKey: ['storage'], queryFn: api.storage, refetchInterval: ({ state }) => (state.data?.moving ? 1000 : false) }),
   oldLooks: (block: string) => queryOptions({ queryKey: ['old looks', block], queryFn: () => api.oldLooks(block) }),

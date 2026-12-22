@@ -12,7 +12,7 @@ import { Icon, type IconName } from './icons.tsx';
 import { useLastRelease, useNews } from './library.tsx';
 import type { Shelf } from './route.ts';
 import { pictureUrl } from './sync/files.ts';
-import { Button, say } from './ui/ui.tsx';
+import { Button, Menu, Pop, say } from './ui/ui.tsx';
 
 export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
   const { openSide } = useShell();
@@ -259,11 +259,17 @@ export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; 
 // --- Rows of settings ------------------------------------------------------------
 
 /** A group of rows; named only where a page has more than one. */
-export const Group = ({ name, children }: { name?: string; children: React.ReactNode }) => (
-  <section className="set" data-name={name}>{name && <h2>{name}</h2>}{children}</section>
+export const Group = ({ name, more, children }: { name?: string; /** Beside the name. */ more?: React.ReactNode; children: React.ReactNode }) => (
+  <section className="set" data-name={name}>{more ? <div className="set-top"><h2>{name}</h2>{more}</div> : name && <h2>{name}</h2>}{children}</section>
 );
-export const SetRow = ({ name, children }: { name: string; children: React.ReactNode }) => (
-  <div className="set-row" data-name={name}><span>{name}</span><div>{children}</div></div>
+export const SetRow = ({ name, icon, children }: { name: string; icon?: IconName; children: React.ReactNode }) => (
+  <div className="set-row" data-name={name}>{icon && <Icon name={icon} />}<span>{name}</span><div>{children}</div></div>
+);
+/** One of several, listed when it is pressed. */
+export const Choose = <Id extends string>({ label, value, options, onChange }: { label: string; value: Id; options: [Id, string][]; onChange: (id: Id) => void }) => (
+  <Pop label={label} placement="bottom-end" button={(props) => <Button className="choose" aria-label={label} {...props}><span>{options.find(([id]) => id === value)?.[1] ?? value}</span><Icon name="down" size={12} /></Button>}>
+    {(close) => <Menu onDone={close} items={options.map(([id, name]) => ({ id: id || 'none', label: name, checked: id === value, run: () => onChange(id) }))} />}
+  </Pop>
 );
 
 /** In place of what the server was asked and did not say. Without a network it comes by itself later. */
