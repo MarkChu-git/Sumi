@@ -22,6 +22,10 @@ bun run build
 
 `bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. Run it after a change to sync.
 
+## A release
+
+A tag such as `v1.2.0` on main builds the image for x86 and ARM and puts it up as `ghcr.io/tuuhub/inkstone`, also as `latest`. One with a hyphen, such as `v1.2.0-beta.1`, stays out of `latest`. To try the image from here: `docker build -t ghcr.io/tuuhub/inkstone .`, then `docker compose up -d`.
+
 ## Where things are
 
 | | |
