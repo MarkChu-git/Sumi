@@ -817,7 +817,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 
 /* The door: the stone on the left, what it asks on the right. When it opens, the
    stone goes to the logo's place and the page behind it shows. */
-.door { position: fixed; z-index: 70; inset: 0; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; overflow: hidden auto; background: var(--ground); }
+.door { position: fixed; z-index: 70; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; overflow: hidden auto; background: var(--ground); }
 .door-brand { position: absolute; top: 24px; left: 28px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
 .door-tongue { position: absolute; z-index: 1; top: 20px; right: 24px; font-size: 14px; }
 .door-tongue button[aria-pressed='true'] { background: none; }
@@ -847,17 +847,30 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .door-ask > div { order: 2; }
 .door-ask > :is(.door-less, .door-less ~ p:not([role])) { order: 3; }
 .door-ask [role='alert'] { order: 1; color: var(--danger); font-size: 14px; }
+/* The maker's row, as on their other sites. */
+.maker { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 0 28px; padding: 16px 0 max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }
+.maker a { display: flex; align-items: center; gap: 12px; color: inherit; }
+.maker svg { flex: none; width: 40px; height: 40px; }
+.maker path { stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.maker .maker-dots { stroke-width: 0.56; stroke-linecap: round; vector-effect: none; opacity: 0.2; color: var(--ink); }
+.maker .maker-frame { opacity: 0.45; color: var(--ink); }
+.maker .maker-wave { fill: var(--ground); color: var(--ink); transition: fill 300ms; }
+.maker b { color: var(--ink); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; transition: text-decoration-color var(--quick); }
+@media (hover: hover) { .maker a:hover .maker-wave { fill: var(--ink); } .maker a:hover b { text-decoration-color: currentColor; } }
 .door[data-open] { background: transparent; pointer-events: none; transition: background-color 450ms 750ms; }
-.door[data-open] :is(.door-ask, .door-brand, .door-tongue) { opacity: 0; animation: none; transition: opacity 250ms; }
+.door[data-open] :is(.door-ask, .door-brand, .door-tongue, .maker) { opacity: 0; animation: none; transition: opacity 250ms; }
 .door[data-open] .stone { transition: transform 950ms 450ms cubic-bezier(0.55, 0, 0.12, 1), opacity 500ms 450ms; }
 @media (max-width: 860px) {
-  .door { grid-template-columns: 100%; align-content: start; padding: calc(52px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom)); }
+  .door { grid-template: auto 1fr auto / 100%; align-items: start; padding: calc(52px + env(safe-area-inset-top)) 24px 0; }
   .door-tongue { top: calc(12px + env(safe-area-inset-top)); right: 14px; }
   .door-brand { top: calc(18px + env(safe-area-inset-top)); left: 20px; }
+  .maker { margin: 16px 0 0; }
+  .maker p { display: none; }
   .stone { width: min(304px, 40dvh); }
   .door-ask { justify-self: center; width: 100%; max-width: 400px; margin: 0; }
   .door-ask h1 { font-size: 25px; line-height: 34px; }
 }
+@media (min-width: 861px) and (max-height: 600px) { .door-ask { padding-top: 60px; } }
 @media (prefers-reduced-motion: reduce) { .door-ask { animation: none; } }
 .login { display: grid; gap: 14px; justify-items: center; align-content: center; min-height: 100dvh; padding: 24px; color: var(--ink-2); text-align: center; }
 .login h1 { font-size: 20px; font-weight: 600; color: var(--ink); }
