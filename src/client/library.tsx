@@ -10,7 +10,7 @@ import * as Y from 'yjs';
 import type { BlockFields } from '../shared/blocks/define.ts';
 import { blocksOf } from '../shared/blocks/draw.ts';
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
-import { addressOf, bodyId, dayOf, hasNews, inLang, isPerson, langsOf, MAIN, OWNER, type Block, type Post, type Release, type SettingsFields, type Space, type Tag } from '../shared/model.ts';
+import { addressOf, bodyId, dayOf, hasNews, inLang, isPerson, langsOf, MAIN, NEW_SPACE, OWNER, type Block, type Post, type Release, type SettingsFields, type Space, type SpaceFields, type Tag } from '../shared/model.ts';
 import { may, type Ability, type Permission } from '../shared/may.ts';
 import type { AgentState } from '../shared/protocol.ts';
 import { markupOf } from '../shared/text/html.ts';
@@ -116,8 +116,10 @@ export function useKnows(doc: Y.Doc | undefined): boolean {
 }
 export const usePost = (id: string) => usePosts().find((post) => post.id === id);
 
-/** What a post is there for. One whose space is not known here stays in. */
-export const useKind = (post: Post | undefined): Space['kind'] => useSpaces().find((space) => space.id === post?.space)?.kind ?? 'notes';
+export const roomOf = ({ sync }: World, post: Post): SpaceFields => sync.spaces.find((space) => space.id === post.space) ?? NEW_SPACE;
+/** What a post is there for, and how it is kept. One whose space is not known here stays in. */
+export const useRoom = (post: Post | undefined): SpaceFields => useSpaces().find((space) => space.id === post?.space) ?? NEW_SPACE;
+export const useKind = (post: Post | undefined): Space['kind'] => useRoom(post).kind;
 
 /** What whoever is at this screen may do. `whole`: only somebody who is let into every space may. */
 export function allows({ library, guest }: World, need: Permission | Ability, whole = false): boolean {

@@ -30,6 +30,8 @@ interface Front extends Partial<Omit<Post, 'tags' | 'authors'>> {
   unfilled?: string[];
   /** Whether a link to the note is out. */
   open?: boolean;
+  /** When it was begun, where that is told by nothing else. */
+  at?: string;
   /** For how many days from now it is put off. */
   deferFor?: number;
 }
@@ -131,13 +133,13 @@ export async function fill(app: App): Promise<void> {
     return { ...json, ...(json.attrs ? { attrs: { ...json.attrs, ...attrs } } : {}), ...(json.content ? { content: json.content.map(sized) } : {}) };
   };
 
-  // Notes from the top down: one lies under another only once that is there.
+  // From the top down: one lies under another only once that is there.
   const depth = ({ front }: DemoPost): number => { const above = front.under && posts.find((post) => post.front.id === front.under); return above ? 1 + depth(above) : 0; };
   for (const { slug, folder, front, text, others } of posts.sort((a, b) => depth(a) - depth(b))) {
-    const { id, cover, coverAlt, coverCaption, tags = [], authors = [], open, unfilled = [], deferFor, ...fields } = front;
+    const { id, cover, coverAlt, coverCaption, tags = [], authors = [], open, unfilled = [], deferFor, at: begun, ...fields } = front;
     const by = cover ? CREDITS[cover] : undefined;
     const site = SPACES[folder]?.set.kind !== 'notes';
-    const at = fields.publishedAt ?? '2026-06-20T09:00:00+08:00';
+    const at = begun ?? fields.publishedAt ?? '2026-06-20T09:00:00+08:00';
     const langs = Object.keys(others);
     put('post', id!, {
       ...fields, ...(deferFor === undefined ? {} : { deferred: dayOf(new Date(Date.now() + deferFor * 24 * 60 * 60_000)) }), ...(site ? { slug } : {}), space: SPACES[folder]?.id ?? MAIN, langs,

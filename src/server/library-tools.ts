@@ -4,7 +4,7 @@
 import { CARD_SERVICE, CARD_THEMES, readCard } from '../shared/card.ts';
 import { largest, pixelsOf, shapeOf } from '../shared/crop.ts';
 import { authorLook } from '../shared/face/address.ts';
-import { below, MAIN, OWNER, slugify, type Author, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
+import { below, hasSteps, isByHand, MAIN, OWNER, slugify, type Author, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
 import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { Agent } from './auth.ts';
@@ -92,14 +92,14 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
     return { address: home?.post ?? address, translation: home?.translation ?? translation, draft: sites.draft(id) ?? '' };
   };
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
   });
 
   const tools: Tool[] = [
     {
       name: 'list_spaces',
-      description: 'Where things are kept. A site\'s space holds drafts and what readers have; a space for notes is the owner\'s own and never goes out.',
+      description: 'Where things are kept. A site\'s space holds drafts and what readers have; what is in a space for notes stays here.',
       needs: 'read',
       properties: {},
       run: () => ({ spaces: store.list('space').filter((space) => sees(agent, space.id)).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt)).map(describe) }),
@@ -110,7 +110,8 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
       needs: 'manage',
       properties: {
         space: string('The one to change: its id or name. A new one when left out.'), name: string('What it is called.'), icon: string('One emoji, or empty.'),
-        kind: string('For a new one. It stays what it is.', { enum: ['notes', 'site'] }), address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. Empty for pages of this server.'),
+        kind: string('site: what is in it goes out to readers once it is published. notes: it stays here. Changing it publishes nothing, and is refused while readers have something from it. The first space is always a site.', { enum: ['notes', 'site'] }),
+        sort: string('date: the latest first. hand: in an order of their own, and under one another, as in a book or a manual. What lies under another is kept while it goes by date.', { enum: ['date', 'hand'] }), steps: flag('Whether what is being written there says how far along it is (stage of set_post).'), address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. Empty for pages of this server.'),
         translation: string('For a site: the same for a translation, with {lang} in it too.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
         card: string(`For a site: the service that draws the picture shared links show for a post without a cover. The address of an OGIS, or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang} or {ts} where wanted. ${CARD_SERVICE} when never set. Empty for none.`),
         card_theme: string(`For a site with an OGIS: the look, one of ${CARD_THEMES.map(([id]) => id).join(', ')}.`),
@@ -148,7 +149,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
       },
       run: async (input) => {
         const { id, kind } = spaceOf(store, input.space ?? MAIN, agent);
-        if (kind !== 'site') throw new Mistake('That is a space for notes. Those never go out.');
+        if (kind !== 'site') throw new Mistake('What is in that space does not go out. kind of save_space changes that.');
         if (input.hook !== undefined) {
           const hook = String(input.hook).trim();
           // What only this machine can reach is the owner's to point at.

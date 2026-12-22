@@ -23,7 +23,7 @@ export function Share({ post }: { post: Post }) {
     <Pop label={t('Share')} placement="bottom-end" className="lend" button={(props) => <Button aria-pressed={Boolean(shared)} {...props}>{shared ? t('Shared') : t('Share')}</Button>}>
       {(close) => (
         <>
-          <div className="lend-row"><span className="lend-what">{t('Anyone with the link can read it')}<Ask of="notes" at={t('Share a note')} onOpen={close} /></span><Switch label={t('Anyone with the link can read it')} on={Boolean(shared)} onChange={(on) => set(on)} /></div>
+          <div className="lend-row"><span className="lend-what">{t('Anyone with the link can read it')}<Ask of="notes" at={t('Share a page')} onOpen={close} /></span><Switch label={t('Anyone with the link can read it')} on={Boolean(shared)} onChange={(on) => set(on)} /></div>
           {address && (
             <>
               <div className="lend-link">
@@ -31,7 +31,7 @@ export function Share({ post }: { post: Post }) {
                 <Button onClick={() => void navigator.clipboard.writeText(address).then(() => say(t('Copied')))}>{t('Copy')}</Button>
               </div>
               <div className="lend-row"><span>{t('They can comment')}</span><Switch label={t('They can comment')} on={shared.remarks} onChange={(on) => set(true, on)} /></div>
-              {below(posts, post.id).length > 0 && <p>{t('Notes under it are not included')}</p>}
+              {below(posts, post.id).length > 0 && <p>{t('Pages under it are not included')}</p>}
             </>
           )}
         </>

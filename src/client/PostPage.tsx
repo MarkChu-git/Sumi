@@ -3,7 +3,7 @@ import { Selection } from '@tiptap/pm/state';
 import * as React from 'react';
 
 import type { Issue } from '../shared/checks.ts';
-import { authorsOf, bodyId, inLang, langField, langsOf, type Post } from '../shared/model.ts';
+import { authorsOf, bodyId, inLang, isByHand, langField, langsOf, tellsState, type Post } from '../shared/model.ts';
 import type { Caret } from '../shared/protocol.ts';
 import { t } from '../shared/words.ts';
 import { openAt, postMenu, takePublishing, takeThread, takeTitling } from './actions.ts';
@@ -13,7 +13,7 @@ import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from './icons.tsx';
 import {
-  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKind, usePost, usePosts, usePresence, useReading, useSettings, useStatus, useKnows, useOthers, useText, useTrouble, useWorld, type Reading,
+  isMe, languageName, nameOf, ownName, titleOf, useAllows, usePost, usePosts, usePresence, useReading, useRoom, useSettings, useStatus, useKnows, useOthers, useText, useTrouble, useWorld, type Reading,
 } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
@@ -88,7 +88,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const title = React.useRef<HTMLTextAreaElement>(null);
   const main = lang === post.lang;
   // A note has no readers, so there is nothing to put out or to look at.
-  const note = useKind(post) === 'notes';
+  const room = useRoom(post);
+  const note = room.kind === 'notes';
   const panelOpen = narrow ? sheet === 'panel' : side === 'panel';
   // The demo spends nobody's money.
   const read = writes && !world.library.demo;
@@ -218,7 +219,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   return (
     <>
       <Head sideOpen={sideOpen}>
-        {note ? <Path post={post} /> : <Languages post={post} lang={lang} reading={reading} />}
+        {(note || (post.under && isByHand(room))) && <Path post={post} />}
+        {!note && <Languages post={post} lang={lang} reading={reading} />}
         <span className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled}>{titleOf(post, lang)}</span>
         <Around post={post} sideOpen={sideOpen} />
         {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
@@ -256,7 +258,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             />
             <p className="meta">
               {!note && <Byline post={post} fixed={!writes} />}
-              {!note && !post.live && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} />}
+              {!post.live && tellsState(room) && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} />}
               <span>{lengthOf(info?.words ?? 0, lang)}</span>
               <Saved post={post} onHistory={() => setHistory(true)} />
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
@@ -309,7 +311,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   );
 }
 
-/** What a note lies under, up to its space. */
+/** What it lies under, up to its space. */
 function Path({ post }: { post: Post }) {
   const posts = usePosts();
   const space = useSpaces().find(({ id }) => id === post.space);

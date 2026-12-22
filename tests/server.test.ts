@@ -739,8 +739,16 @@ test('an agent can do whatever the owner does here, except to let others in', as
   expect((await tool('list_posts', { space: '工作', under: '' })).data.posts).toMatchObject([{ id: note.id, kind: 'note', space: '工作', notes_under: 1 }]);
   expect((await tool('list_posts', { status: 'draft', query: '备份' })).data.posts).toEqual([]);
   expect((await tool('read_post', { post: note.id })).data).not.toHaveProperty('slug');
-  expect((await tool('publish_post', { post: note.id })).error).toContain('never go out');
+  expect((await tool('publish_post', { post: note.id })).error).toContain('does not go out');
   expect((await tool('set_post', { post: note.id, under: inner.id })).error).toContain('not under itself');
+  // What a space is for is changed in place.
+  expect(opened).toMatchObject({ sort: 'hand', steps: false });
+  expect((await tool('set_post', { post: note.id, stage: 'ready' })).error).toContain('does not say how far');
+  expect((await tool('save_space', { space: '工作', kind: 'site', steps: true })).data).toMatchObject({ kind: 'site', sort: 'hand', steps: true });
+  expect((await tool('set_post', { post: note.id, stage: 'ready' })).data).toMatchObject({ kind: 'post', status: 'draft', stage: 'ready', under: null, notes_under: 1 });
+  expect((await tool('list_posts', { space: '工作', stage: 'ready' })).data.posts.map((entry: { id: string }) => entry.id)).toEqual([note.id]);
+  expect((await tool('save_space', { space: '工作', kind: 'notes', steps: false })).data).toMatchObject({ kind: 'notes', sort: 'hand', steps: false });
+  expect((await tool('save_space', { space: 'default', kind: 'notes' })).error).toContain('first space');
   expect((await tool('delete', { space: '工作' })).error).toContain('still holds');
 
   // Into the site it is a draft, and what lay under it stays.
@@ -751,7 +759,8 @@ test('an agent can do whatever the owner does here, except to let others in', as
 
   // How far along it is, and out of the way for a while.
   const inShelf = async (status: string, more = {}) => ((await tool('list_posts', { status, ...more })).data.posts as { id: string }[]).some(({ id }) => id === note.id);
-  expect((await tool('set_post', { post: inner.id, stage: 'ready' })).error).toContain('Only a draft');
+  expect((await tool('set_post', { post: inner.id, stage: 'ready' })).error).toContain('does not say how far');
+  expect((await tool('set_post', { post: inner.id, deferred: 'someday' })).error).toContain('Only a draft');
   expect((await tool('set_post', { post: note.id, stage: 'done' })).error).toContain('stage');
   expect((await tool('set_post', { post: note.id, stage: 'revising', deferred: '2999-01-01' })).data).toMatchObject({ status: 'deferred', stage: 'revising', deferred: '2999-01-01' });
   expect([await inShelf('deferred'), await inShelf('draft'), await inShelf('draft', { stage: 'revising' })]).toEqual([true, false, false]);
@@ -930,6 +939,20 @@ test('each site has its own address, hook and key, and reads only what is its ow
   expect((await ask(`releases/${release}`, 'secret', { method: 'POST', body: '{"state":"failed"}' })).status).toBe(404);
   expect((await ask(`releases/${release}`, key, { method: 'POST', body: '{"state":"failed"}' })).status).toBe(200);
 
+  // Put in order by hand, a site hears of the order, and of what lies under what among those that are out.
+  const { data: chapter } = await tool('create_post', { title: 'Between', space: '第二站', slug: 'between' });
+  store.set('space', 'space-second', { sort: 'hand' }, by);
+  const { data: inside } = await tool('create_post', { title: '里面', under: chapter.id, slug: 'inside', excerpt: '里面。', markdown: '里面。' });
+  const { data: before } = await tool('create_post', { title: '前面', space: '第二站', order: -1, slug: 'before', excerpt: '前面。', markdown: '前面。' });
+  await tool('set_post', { post: chapter.id, under: id });
+  for (const { id: one } of [inside, before]) expect(await (await post(`/api/posts/${one}/publish`)).json()).toHaveProperty('release');
+  expect((await read('posts', key)).posts).toMatchObject([{ id: before.id, under: '' }, { id, under: '' }, { id: inside.id, under: id }]);
+  expect(await (await call('/read/~space-second')).text()).toMatch(/前面<\/a><\/li><li><a[^>]*>另一处<\/a><ul><li><a[^>]*>里面/u);
+  store.set('space', 'space-second', { sort: 'date' }, by);
+  expect((await read('posts', key)).posts[0]).not.toHaveProperty('under');
+  for (const one of [inside, before]) await tool('unpublish_post', { post: one.id });
+  for (const one of [inside, chapter, before]) { await tool('set_post', { post: one.id, archived: true }); await tool('delete', { post: one.id }); }
+
   store.set('space', 'space-second', { address: 'https://second.example/{slug}', draft: 'https://second.example/draft/{key}/{lang}' }, by);
   const { url } = (await (await post(`/api/posts/${id}/draft`)).json()) as { url: string };
   expect(url).toStartWith('https://second.example/draft/');
@@ -944,7 +967,7 @@ test('each site has its own address, hook and key, and reads only what is its ow
   expect(data).toMatchObject({ name: '第二站', address: 'https://second.example/{slug}', key: true, reads_from: `${origin}/api/site/posts` });
   expect((await ask('posts', key)).status).toBe(200);
   expect((await ask('posts', data.new_key)).status).toBe(200);
-  expect((await tool('connect_site', { space: '公开笔记' })).error).toContain('never go out');
+  expect((await tool('connect_site', { space: '公开笔记' })).error).toContain('does not go out');
   expect((await tool('connect_site', { space: '第二站', hook: '' })).data).toMatchObject({ hook: null });
   await tool('unpublish_post', { post: first.id });
   await tool('unpublish_post', { post: id });

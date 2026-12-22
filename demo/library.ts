@@ -16,7 +16,9 @@ export const OWNER_HERE = { name: '阿檐', email: 'yan@example.com', avatar: 'c
 /** By the folder their posts are in. */
 export const SPACES: Record<string, { id: string; set: Partial<SpaceFields> }> = {
   notes: { id: 'demo-notes', set: { name: '笔记', icon: '🌧️', kind: 'notes', order: 1 } },
-  gauge: { id: 'demo-gauge', set: { name: 'The Gauge', icon: '🪣', kind: 'site', order: 2 } },
+  diary: { id: 'demo-diary', set: { name: '日记', kind: 'notes', sort: 'date', order: 2 } },
+  gauge: { id: 'demo-gauge', set: { name: 'The Gauge', icon: '🪣', kind: 'site', order: 3 } },
+  manual: { id: 'demo-manual', set: { name: 'Gauge Manual', kind: 'site', sort: 'hand', order: 4 } },
 };
 
 export const TAGS: (TagFields & { slug: string })[] = [

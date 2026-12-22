@@ -1,28 +1,48 @@
-# Notes and spaces
+# Spaces
 
-A space holds either the posts of a site or notes. A draft is on its way out, a note never is, so the two are kept apart.
+A space keeps things of one sort together: a blog, a book, a diary. What it is for can change at any time.
 
 ## Open a space
 
-**New space**, at the end of the sidebar. Begin its name with an emoji and that becomes its icon. Double-click a name to change it.
+**New space**, at the end of the sidebar. What you choose there is only where it begins:
 
-## Notes inside notes
+| | Goes out | Order | Writing status |
+| --- | --- | --- | --- |
+| Blog | To readers | By date | Yes |
+| Docs | To readers | By hand | Yes |
+| Book | No | By hand | Yes |
+| Notes | No | By hand | No |
+| Diary | No | By date | No |
 
-The + beside a note makes one under it. Drag notes to reorder them, or onto one another to put them inside.
+Begin its name with an emoji and that becomes its icon. Double-click a name to change it.
 
-## Turn a note into a post
+## Change what it is for
 
-Move it into your site's space: drag it there, or press `M`. It becomes a draft.
+A right click on a space, or the dots at the top right of its page:
 
-## Share a note
+- **Publish to**: a website, or nowhere. When a space begins to go out, everything in it is a draft, nothing is published by itself, and links you shared stop working. To keep a space in here again, unpublish its posts first. The first site always goes out.
+- **Sort**: by date, or by hand. Back to dates and what lay under something is still remembered, for when you sort by hand again.
+- **Writing status**: whether each says [how far along it is](publish.md#how-far-along-it-is).
 
-Open the note and press **Share**. Whoever has the link can read it, without an account.
+## Sort by hand
 
-- They see the note as it is now, with every change you make later.
-- Notes under it are not included.
+Drag one to where it belongs, or onto another to put it inside. The + beside a title makes a page under it. The page of the space shows the whole of it with its numbers, 1, 1.1, 1.2, and **Move up** and **Move down** are in the menu of each.
+
+Readers get a site in this order too.
+
+## Move something to another space
+
+Drag it there, or press `M`. What lies under it comes along if that space is sorted by hand too. In a space that goes out it becomes a draft.
+
+## Share a page
+
+In a space that stays in here, open a page and press **Share**. Whoever has the link can read it, without an account.
+
+- They see the page as it is now, with every change you make later.
+- Pages under it are not included.
 - With **They can comment** on, they can write in the margin under a name they type. Nobody checks that name.
-- Switch sharing off and the link leads nowhere. Switched on again, the note gets a new link.
+- Switch sharing off and the link leads nowhere. Switched on again, the page gets a new link.
 
 ## Delete a space
 
-It has to be empty first. Move its notes elsewhere or delete them. The first site cannot be deleted.
+It has to be empty first. Move what is in it elsewhere or delete it. The first site cannot be deleted.

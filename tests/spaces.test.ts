@@ -29,10 +29,9 @@ test('a library begins with one site, and what it holds is there', () => {
   expect(store.kindOf(store.get('post', 'plain-post')!)).toBe('site');
 });
 
-test('a space is named by whoever opens it, stays what it is, and goes when it is empty', () => {
+test('a space is named by whoever opens it, and goes when it is empty', () => {
   const { store, tx } = shelf();
   expect(tx('space', 'update', MAIN, { name: '博客', icon: '🪨' })).toBe('done');
-  expect(tx('space', 'update', NOTES, { kind: 'site' })).toBe('kind');
   expect(tx('space', 'delete', MAIN)).toBe('main');
   expect(tx('space', 'delete', NOTES)).toBe('full');
   expect(tx('space', 'delete', OTHER)).toBe('done');
@@ -54,7 +53,7 @@ test('notes lie under one another, and never in a ring', () => {
   expect(where('lost-one')).toBe(`${MAIN}/`);
 });
 
-test('a note moves with all that lies under it, but alone into a site', () => {
+test('a note moves with all that lies under it, but alone to where nothing lies under another', () => {
   const { store, tx, where } = shelf();
   store.set('post', 'backup', { shared: { key: 'k', at: '', remarks: true } });
   expect(tx('post', 'update', 'backup', { space: OTHER })).toBe('done');
@@ -70,6 +69,67 @@ test('a note moves with all that lies under it, but alone into a site', () => {
   // Readers have it, so it cannot slip away.
   store.set('post', 'backup', { live: { release: 'r', at: '', url: null, fields: {}, bodies: {} } });
   expect(tx('post', 'update', 'backup', { space: NOTES })).toBe('live');
+});
+
+test('what a space is for can change, and nothing goes out or is lost by it', () => {
+  const { store, tx, where } = shelf();
+  const space = () => { const { kind, sort, steps } = store.get('space', NOTES)!; return [kind, sort, steps]; };
+  expect(space()).toEqual(['notes', 'hand', false]);
+  store.set('post', 'server', { slug: 'about', shared: { key: 'k', at: '', remarks: true } });
+  store.set('post', 'domain', { slug: 'about' });
+  expect(tx('space', 'update', NOTES, { kind: 'site' })).toBe('done');
+  // Only what was asked for: they still lie as they were put.
+  expect(space()).toEqual(['site', 'hand', false]);
+  expect(['server', 'backup', 'restore', 'domain'].map(where)).toEqual([`${NOTES}/`, `${NOTES}/server`, `${NOTES}/backup`, `${NOTES}/server`]);
+  expect(store.get('post', 'server')).toMatchObject({ live: null, status: 'draft', shared: null });
+  expect(new Set(['server', 'domain'].map((id) => store.get('post', id)!.slug))).toEqual(new Set(['about', 'about-2']));
+
+  // By date nothing lies under another, and back by hand all of it does again.
+  expect(tx('space', 'update', NOTES, { sort: 'date' })).toBe('done');
+  expect(tx('post', 'update', 'domain', { under: 'backup' })).toBe('under');
+  expect(tx('space', 'update', NOTES, { sort: 'hand', steps: true })).toBe('done');
+  expect(tx('post', 'update', 'domain', { under: 'backup' })).toBe('done');
+
+  // What readers have is not taken from them on the side.
+  store.set('post', 'restore', { live: { release: 'r', at: '', url: null, fields: {}, bodies: {} } });
+  expect(tx('space', 'update', NOTES, { kind: 'notes' })).toBe('live');
+  expect(tx('post', 'update', 'backup', { space: OTHER })).toBe('live');
+  store.set('post', 'restore', { live: null, asked: { by: 'Quill', at: '', note: '' } });
+  expect(tx('space', 'update', NOTES, { kind: 'notes' })).toBe('done');
+  expect(space()).toEqual(['notes', 'hand', true]);
+  expect(store.get('post', 'restore')!.asked).toBeNull();
+  // The first one is the site everything here was set up for.
+  expect(tx('space', 'update', MAIN, { kind: 'notes' })).toBe('main');
+  expect(tx('space', 'update', MAIN, { sort: 'hand' })).toBe('done');
+  expect(tx('space', 'update', MAIN, { kind: 'shop' })).toBe('kind');
+});
+
+test('into a site that is put in order by hand, a note goes with all that lies under it', () => {
+  const { store, tx, where } = shelf();
+  tx('space', 'create', 'space-docs', { kind: 'site', sort: 'hand' });
+  expect(store.get('space', 'space-docs')).toMatchObject({ sort: 'hand', steps: true });
+  store.set('post', 'restore', { slug: 'x', shared: { key: 'k', at: '', remarks: true } });
+  store.set('post', 'backup', { slug: 'x' });
+  expect(tx('post', 'update', 'backup', { space: 'space-docs' })).toBe('done');
+  expect(['backup', 'restore'].map(where)).toEqual(['space-docs/', 'space-docs/backup']);
+  expect(['backup', 'restore'].map((id) => store.get('post', id)!.slug)).toEqual(['x', 'x-2']);
+  expect(store.get('post', 'restore')!.shared).toBeNull();
+  // A space from before there was a choice goes by what it is for.
+  store.db.query("UPDATE records SET fields = json_remove(fields, '$.sort', '$.steps') WHERE model = 'space'").run();
+  expect(tx('post', 'update', 'domain', { under: '' })).toBe('done');
+  expect(tx('post', 'update', 'domain', { under: 'server' })).toBe('done');
+  expect(tx('post', 'update', 'restore', { under: '' })).toBe('done');
+  expect(tx('post', 'update', 'restore', { under: 'backup' })).toBe('under');
+});
+
+test('to be put elsewhere among the others is no work on it', async () => {
+  const { store, tx } = shelf();
+  const at = store.get('post', 'domain')!.updatedAt;
+  await Bun.sleep(3);
+  expect(tx('post', 'update', 'domain', { under: '', order: 1 })).toBe('done');
+  expect(store.get('post', 'domain')).toMatchObject({ under: '', order: 1, updatedAt: at });
+  expect(tx('post', 'update', 'domain', { order: 2, title: 'names' })).toBe('done');
+  expect(store.get('post', 'domain')!.updatedAt).not.toBe(at);
 });
 
 test('a note is deleted with what lies under it', () => {

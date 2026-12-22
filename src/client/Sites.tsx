@@ -139,7 +139,7 @@ export function Sites() {
       {sites.map((space) => (
         <Site key={space.id} space={space} named={sites.length > 1} links={links.data?.find((link) => link.space === space.id)} onLinks={() => askAgain(ask.sites)} />
       ))}
-      <div className="set-more"><Button icon="plus" kind="plain" onClick={() => openSpace(world, 'site')}>{t('Add site')}</Button></div>
+      <div className="set-more"><Button icon="plus" kind="plain" onClick={() => openSpace(world, t('Site@kind'), { kind: 'site' })}>{t('Add site')}</Button></div>
     </div>
   );
 }

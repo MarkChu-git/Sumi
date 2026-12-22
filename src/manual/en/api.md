@@ -10,6 +10,8 @@ Your site does three things:
 2. **Says which version it shows.** Put the post's `release` in the page: `<meta name="inkstone-release" content="…">`. Inkstone looks for it to know that a version is live.
 3. **Checks who calls**, if the hook is more than a deploy button: the `X-Inkstone-Signature` header is `sha256=` and the HMAC-SHA256 of the body under the site key.
 
+The list comes with the latest first. In a space that is [sorted by hand](notes.md#sort-by-hand) it comes in that order, and `under` is the `id` of the post one lies under. A new order alone does not call the hook: the site has it from its next build.
+
 A site that builds itself can report a failed build to `POST /api/site/releases/{release}` with `{ "state": "failed", "error": "…" }`.
 
 ## Show a draft on your own page

@@ -10,6 +10,8 @@
 2. **说明显示的是哪一版。** 把文章的 `release` 写进网页：`<meta name="inkstone-release" content="…">`。Inkstone 靠它判断这一版有没有上线。
 3. **核对是谁在调用。** 部署钩子不只是触发部署时才需要：请求头 `X-Inkstone-Signature` 是 `sha256=` 加上用站点密钥对请求正文算出的 HMAC-SHA256。
 
+列表里最新的在前。如果空间是[自己排的](notes.md#自己排)，就按排好的顺序给，`under` 是上一层那篇的 `id`。只改顺序不会调用部署钩子，网站下次构建时才会拿到新的顺序。
+
 需要构建的网站，构建失败时可以告诉 Inkstone：`POST /api/site/releases/{release}`，内容是 `{ "state": "failed", "error": "…" }`。
 
 ## 用自己的页面显示草稿

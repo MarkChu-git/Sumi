@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { authorsOf, MAIN, type Post, type Space } from '../shared/model.ts';
+import { authorsOf, hasSteps, isByHand, MAIN, type Post, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { api } from './api.ts';
@@ -12,15 +12,15 @@ import { allows, homeUrl, titleOf, usePosts, useSettings, useStatus, useToday, u
 import { TROUBLE } from './trouble.ts';
 import { Logo } from './Marks.tsx';
 import { inShort, useNeeds } from './Waiting.tsx';
-import { Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx';
+import { byDay, Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor } from './settings.ts';
-import { drag, dragging, moveTo, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, turn, useFolds, useSpaces, type Where } from './spaces.tsx';
+import { newLabel, spaceMenu } from './SpaceMenu.ts';
+import { byHeight, drag, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, turn, useDrop, useFolds, useNamed, useSpaces } from './spaces.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
-import { Button, composing, Keys, Menu, Pop, say, type MenuItem, Unfold, useTip } from './ui/ui.tsx';
-import { remove } from './undo.ts';
+import { Button, composing, Keys, Menu, Pop, say, Unfold, useTip } from './ui/ui.tsx';
 
 const Row = ({ to: place, icon, name, count, current }: { to: Place; icon?: IconName; name: string; count?: number; current?: boolean }) => (
   <Link to={place} className="side-row" aria-current={current ? 'page' : undefined}>
@@ -30,38 +30,12 @@ const Row = ({ to: place, icon, name, count, current }: { to: Place; icon?: Icon
   </Link>
 );
 
-/** What is being dragged can go here: `where` says how, if it may. */
-function useDrop(onDrop: (id: string, where: Where) => void, whereAt: (event: React.DragEvent) => Where) {
-  const [where, setWhere] = React.useState<Where | null>(null);
-  return {
-    'data-drop': where ?? undefined,
-    onDragOver: (event: React.DragEvent) => {
-      if (!dragging()) return;
-      event.preventDefault();
-      setWhere(whereAt(event));
-    },
-    onDragLeave: () => setWhere(null),
-    onDrop: (event: React.DragEvent) => {
-      const id = dragging();
-      setWhere(null);
-      if (!id) return;
-      event.preventDefault();
-      onDrop(id, whereAt(event));
-    },
-  };
-}
-const byHeight = (event: React.DragEvent): Where => {
-  const { top, height } = event.currentTarget.getBoundingClientRect();
-  const at = (event.clientY - top) / height;
-  return at < 0.28 ? 'before' : at > 0.72 ? 'after' : 'in';
-};
-
 /** This many at the top of a space, or in a list of posts, and the rest a click away. */
 const AT_MOST = 24;
 const MOST_LISTED = 12;
 const More = ({ n, to: place }: { n: number; to: Place }) => (n > 0 ? <li><Link to={place} className="side-row side-others"><span className="row-label">{t('{n} more', { n })}</span></Link></li> : null);
 
-/** One post or note by its title. */
+/** One by its title. */
 function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
   const route = useRoute();
   const needs = useNeeds();
@@ -76,7 +50,7 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
   );
 }
 
-/** Part of a site's posts. It leads to the list, and the arrow shows the titles right here. */
+/** Part of what is in a space. It leads to the list, and the arrow shows the titles right here. */
 function List({ space, shelf, posts, current }: { space: Space; shelf: Shelf; posts: Post[]; current: boolean }) {
   const world = useWorld();
   const key = `${space.id}:${shelf}`;
@@ -89,7 +63,7 @@ function List({ space, shelf, posts, current }: { space: Space; shelf: Shelf; po
       </div>
       <Unfold open={open}>
         <ul>
-          {inOrder(posts).slice(0, MOST_LISTED).map((post) => (
+          {inOrder(posts, hasSteps(space)).slice(0, MOST_LISTED).map((post) => (
             <li key={post.id} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
               <Titled post={post}><PostDot post={post} /></Titled>
             </li>
@@ -101,20 +75,21 @@ function List({ space, shelf, posts, current }: { space: Space; shelf: Shelf; po
   );
 }
 
-function Notes({ space, under = '' }: { space: Space; under?: string }) {
+/** What somebody put in order, the way it lies there. */
+function Tree({ space, under = '' }: { space: Space; under?: string }) {
   const posts = usePosts();
-  const notes = notesIn(posts, space.id, under);
-  if (!notes.length) return null;
-  const some = under ? notes : notes.slice(0, AT_MOST);
+  const here = notesIn(posts, space.id, under);
+  if (!here.length) return null;
+  const some = under ? here : here.slice(0, AT_MOST);
   return (
     <ul>
-      {some.map((post) => <Note key={post.id} post={post} space={space} />)}
-      <More n={notes.length - some.length} to={to.shelf('all', space.id)} />
+      {some.map((post) => <Branch key={post.id} post={post} space={space} />)}
+      <More n={here.length - some.length} to={to.shelf('all', space.id)} />
     </ul>
   );
 }
 
-function Note({ post, space }: { post: Post; space: Space }) {
+function Branch({ post, space }: { post: Post; space: Space }) {
   const world = useWorld();
   const posts = usePosts();
   const open = useFolds().has(post.id);
@@ -123,12 +98,31 @@ function Note({ post, space }: { post: Post; space: Space }) {
   return (
     <li>
       <div className="side-note" {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))} {...drop}>
-        <Titled post={post}><Icon name="posts" /></Titled>
+        <Titled post={post}><PostDot post={post} /></Titled>
         {inside && <Fold open={open} always onTurn={() => turn([post.id])} />}
-        {allows(world, 'write') && <Button icon="plus" label={t('New note under it')} shortcut={KEYS.under} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />}
+        {allows(world, 'write') && <Button icon="plus" label={t('New page under it')} shortcut={KEYS.under} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />}
       </div>
-      {inside && <Unfold open={open}><Notes space={space} under={post.id} /></Unfold>}
+      {inside && <Unfold open={open}><Tree space={space} under={post.id} /></Unfold>}
     </li>
+  );
+}
+
+/** What stays in here by its day: the latest of it, without a step in between. */
+function Latest({ space, posts }: { space: Space; posts: Post[] }) {
+  const world = useWorld();
+  const mine = byDay(posts.filter((post) => !post.archivedAt));
+  if (!mine.length) return null;
+  return (
+    <ul>
+      {mine.slice(0, MOST_LISTED).map((post) => (
+        <li key={post.id}>
+          <div className="side-note" {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
+            <Titled post={post}><PostDot post={post} /></Titled>
+          </div>
+        </li>
+      ))}
+      <More n={mine.length - MOST_LISTED} to={to.shelf('all', space.id)} />
+    </ul>
   );
 }
 
@@ -136,59 +130,39 @@ const Fold = ({ open, always, onTurn }: { open: boolean; always?: boolean; onTur
   <button type="button" className="side-fold" data-always={always || undefined} aria-expanded={open} aria-label={open ? t('Collapse') : t('Expand')} onClick={onTurn}><Icon name="right" size={12} /></button>
 );
 
-/** A space, and the states its posts can be in or the notes it holds. */
-function Group({ space, naming, onName }: { space: Space; naming: boolean; onName: (id: string | null) => void }) {
+/** A space, and what is in it: by its order, or by the states its posts can be in. */
+function Group({ space }: { space: Space }) {
   const world = useWorld();
-  const { sync } = world;
   const route = useRoute();
   const posts = usePosts();
   const needs = useNeeds();
-  const spaces = useSpaces();
   const folded = useFolds().has(space.id);
+  const naming = useNamed() === space.id;
   const mine = posts.filter((post) => post.space === space.id);
-  const notes = space.kind === 'notes';
   const today = useToday();
   const at = route.page === 'posts' && route.space === space.id ? route.shelf : null;
   const within = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) : inShelf(shelf, post, today)));
   // The rare ones only where there is something in them.
-  const shelves = shelvesOf(space.kind).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length);
-  const label = notes ? t('New note') : t('New post');
-  const begin = () => newPost(world, { space: space.id });
-  const others = spaces.filter(({ id }) => id !== MAIN);
-  const index = others.indexOf(space);
-  const swap = (with_: Space) => { others.map((other) => (other === space ? with_ : other === with_ ? space : other)).forEach((other, order) => { if (other.order !== order + 1) sync.update('space', other.id, { order: order + 1 }); }); };
-  const runs = allows(world, 'manage', true);
-  const items = ([
-    { id: 'new', label, icon: 'plus', keys: KEYS.create, run: begin },
-    { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: () => onName(space.id) },
-    ...(notes ? [] : [
-      { id: 'see', label: t('View site'), icon: 'globe', keys: KEYS.page, apart: true, run: () => void window.open(homeUrl(world.library, space), '_blank', 'noopener') },
-      { id: 'connect', label: t('Connection'), icon: 'link', run: () => go(to.settings('sites')) },
-    ] satisfies MenuItem[]),
-    ...(index > 0 ? [{ id: 'up', label: t('Move up'), icon: 'up', apart: true, run: () => swap(others[index - 1]!) }] satisfies MenuItem[] : []),
-    ...(index >= 0 && index < others.length - 1 ? [{ id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: () => swap(others[index + 1]!) }] satisfies MenuItem[] : []),
-    ...(space.id === MAIN ? [] : [{
-      id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: mine.length > 0, hint: mine.length ? t('Not empty') : undefined,
-      run: () => { if (at) go(to.shelf()); remove(sync, 'space', space.id); },
-    }] satisfies MenuItem[]),
-  ] satisfies MenuItem[] as MenuItem[]).filter(({ id }) => id === 'see' || (id === 'new' ? allows(world, 'write') : runs));
+  const shelves = shelvesOf(space).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length);
+  const items = spaceMenu(world, space, { left: at !== null });
   const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) moveTo(world, post, space); }, () => 'in');
+  const titles = isByHand(space) ? <Tree space={space} /> : space.kind === 'notes' && <Latest space={space} posts={mine} />;
   return (
     <li className="side-group">
       <div className="side-space" {...rowKeys(() => items, spaceName(space))} onContextMenu={(event) => openMenu(event, items, spaceName(space))} {...drop}>
-        {naming ? <Naming space={space} onDone={() => onName(null)} /> : (
+        {naming ? <Naming space={space} onDone={() => nameSpace(null)} /> : (
           <>
-            <Link to={to.shelf('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => { if (runs) onName(space.id); }} draggable={false}>
+            <Link to={to.shelf('all', space.id)} className="side-row" aria-current={at === 'all' ? 'page' : undefined} onDoubleClick={() => { if (allows(world, 'manage', true)) nameSpace(space.id); }} draggable={false}>
               <SpaceIcon space={space} /><span className="row-label">{spaceName(space)}</span>
             </Link>
             <Fold open={!folded} onTurn={() => turn([space.id])} />
-            {allows(world, 'write') && <Button icon="plus" label={label} onClick={begin} />}
+            {allows(world, 'write') && <Button icon="plus" label={newLabel(space)} onClick={() => newPost(world, { space: space.id })} />}
           </>
         )}
       </div>
       <Unfold open={!folded}>
-        {notes && <Notes space={space} />}
-        {shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <List key={shelf} space={space} shelf={shelf} posts={within(shelf)} current={at === shelf} />)}</ul>}
+        {titles}
+        {shelves.length > 0 && <ul className={titles ? 'side-rest' : undefined}>{shelves.map((shelf) => <List key={shelf} space={space} shelf={shelf} posts={within(shelf)} current={at === shelf} />)}</ul>}
       </Unfold>
     </li>
   );
@@ -242,13 +216,11 @@ function Library({ onHide }: { onHide: () => void }) {
   const world = useWorld();
   const { library } = world;
   const posts = usePosts();
-  const [naming, setNaming] = React.useState<string | null>(null);
   const { openCommand, openHelp } = useShell();
   const route = useRoute();
   const settings = useSettings();
   const spaces = useSpaces();
-  const begin = (kind: Space['kind']) => setNaming(openSpace(world, kind));
-  // The way to the note that is open is open too.
+  // The way to the one that is open is open too.
   const open = route.page === 'post' ? route.id : null;
   React.useEffect(() => {
     const over: string[] = [];
@@ -268,16 +240,17 @@ function Library({ onHide }: { onHide: () => void }) {
       <button type="button" className="side-search" onClick={openCommand}><Icon name="search" /><span>{t('Search')}</span><Keys of={KEYS.commands} /></button>
       <div className="side-scroll">
         <ul>
-          {spaces.map((space) => <Group key={space.id} space={space} naming={naming === space.id} onName={setNaming} />)}
+          {spaces.map((space) => <Group key={space.id} space={space} />)}
           {allows(world, 'manage', true) && <li>
             <Pop label={t('New space')} placement="bottom-start" button={(props) => <button type="button" className="side-row side-new" {...props}><Icon name="plus" /><span className="row-label">{t('New space')}</span></button>}>
               {(close) => (
                 <Menu
                   onDone={close}
-                  items={[
-                    { id: 'notes', label: t('Notes'), icon: 'book', hint: t('Stays in here'), run: () => begin('notes') },
-                    { id: 'site', label: t('Site@kind'), icon: 'posts', hint: t('Goes out to readers'), run: () => begin('site') },
-                  ]}
+                  items={STARTS.map(({ id, name, icon, set }, index) => ({
+                    id, label: name, icon, apart: index > 0 && set.kind !== STARTS[index - 1]!.set.kind,
+                    hint: set.kind === 'site' ? t('Goes out to readers') : t('Stays in here'),
+                    run: () => nameSpace(openSpace(world, name, set)),
+                  }))}
                 />
               )}
             </Pop>
