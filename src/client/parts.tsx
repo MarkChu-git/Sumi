@@ -12,6 +12,7 @@ import { Icon, type IconName } from './icons.tsx';
 import { useLastRelease, useNews } from './library.tsx';
 import type { Shelf } from './route.ts';
 import { pictureUrl } from './sync/files.ts';
+import { Segments } from './ui/Segments.tsx';
 import { Button, say } from './ui/ui.tsx';
 
 export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
@@ -234,27 +235,14 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
   );
 }
 
-/** One of a few, all of them in sight. */
-export function Tabs<Id extends string>({ label, value, options, onChange, className = '' }: {
-  label: string;
-  value: Id | null;
-  options: [Id, string][];
-  onChange: (id: Id) => void;
-  className?: string;
-}) {
-  return (
-    <div className={`tabs ${className}`} role="group" aria-label={label}>
-      {options.map(([id, name]) => <button key={id} type="button" data-id={id} aria-pressed={value === id} onClick={() => onChange(id)}>{name}</button>)}
-    </div>
-  );
-}
+export { Segments as Tabs };
 
 export type Level = Permission;
 /** What an agent may do. */
 export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Everything@may') };
 /** None is lit when it is something in between. */
 export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; names?: Record<Level, string>; onChange: (level: Level) => void }) =>
-  <Tabs label={t('Permission')} className="levels" value={value} options={Object.entries(names) as [Level, string][]} onChange={onChange} />;
+  <Segments label={t('Permission')} className="levels" value={value} options={Object.entries(names) as [Level, string][]} onChange={onChange} />;
 
 // --- Rows of settings ------------------------------------------------------------
 
