@@ -23,6 +23,7 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 | `>` and a space | A quote |
 | three backticks | A code block |
 | `---` | A divider |
+| `==word==` | A highlight |
 
 A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning.
 

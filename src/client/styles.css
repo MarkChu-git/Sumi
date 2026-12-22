@@ -1303,6 +1303,8 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose blockquote { margin-inline: 0; padding-inline-start: 18px; border-inline-start: 2px solid var(--line-2); color: var(--ink-2); }
 .prose blockquote > p { margin: 0 0 0.6em; }
 .prose blockquote > p:last-child { margin: 0; }
+.prose u { text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.prose mark { padding: 0.08em 0.12em; border-radius: 3px; background: light-dark(#fbeeb4, #5a4b1c); color: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .prose code { padding: 0.12em 0.36em; border-radius: 5px; background: var(--hover); font: 0.875em var(--code); }
 .prose pre { padding: 14px 16px; border-radius: 10px; background: var(--hover); font: 13px/1.7 var(--code); font-variant-ligatures: none; tab-size: 2; overflow-x: auto; }
 /* Code runs on to the side, so that a line is a line and its number stands beside it. */
@@ -1670,7 +1672,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-bar button { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 14px; white-space: nowrap; }
 .ed-bar button:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 .ed-bar button[aria-pressed='true'] { background: var(--press); color: var(--ink); }
-.ed-bar :is(b, i, s) { font-weight: 600; }
+.ed-bar :is(b, i, u, s) { font-weight: 600; }
 .ed-bar button i { font-family: Georgia, serif; font-style: italic; }
 .ed-bar .ed-bar-kind { gap: 3px; }
 .ed-bar-kind .icon:last-child { color: var(--ink-3); }

@@ -55,6 +55,7 @@ Texts are Markdown on the way in and out. Read a post before you edit it. Prefer
 
 Writing notes:
 - The title is a field, not a heading. Headings in the text are ## to ####.
+- <u>…</u> underlines and <mark>…</mark> highlights. Both are for single words that need it.
 - Chinese needs no space around **bold**, links or code.
 ${music ? '- A song is a line of its own: [!music id=<Apple Music song id>]\n' : ''}- A picture is ![what it shows](address "caption"). Say what it shows.
 - Other blocks open with ::: and a name and close with a line of :::. What stands between is their text:

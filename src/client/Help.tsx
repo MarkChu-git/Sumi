@@ -21,6 +21,8 @@ const typed = (id: string, label: Words, how: string, words: string, icon: IconN
 const TYPED: Entry[] = [
   typed('bold', 'Bold', '**…**', 'bold strong jiacu cuti 粗体', 'B'),
   typed('italic', 'Italic', '*…*', 'italic emphasis xieti', 'I'),
+  typed('underline', 'Underline', '⌘U', 'underline xiahuaxian', 'U'),
+  typed('highlight', 'Highlight', '==…==', 'highlight mark gaoliang', 'highlighter'),
   typed('strike', 'Strikethrough', '~~…~~', 'strike delete shanchuxian', 'S'),
   typed('inline', 'Inline code', '`…`', 'code daima', 'code'),
   typed('link', 'Link', '⌘K', 'link url lianjie 网址', 'link'),

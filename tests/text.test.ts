@@ -17,6 +17,7 @@ describe('Markdown through Yjs and back', () => {
   test.each([
     '## 标题\n\n正文里有**重点：**后面不空格，*强调*和`代码`。',
     '- 一\n- 二\n  - 二之一\n\n1. 甲\n2. 乙',
+    '有<u>下划线</u>，也有<mark>高亮，**加粗**的</mark>，`<u>`是代码，==这个==不是',
     '> 引用的话\n\n---\n\n[链接](https://example.com/a) 后面',
     '![窗外](https://example.com/a.jpg "傍晚 {wide}")\n\n后面一段',
     '![海](https://example.com/a.jpg "摄影：[Ada](https://example.com/ada?a=1&b=2) / [Unsplash](https://unsplash.com/)")',
