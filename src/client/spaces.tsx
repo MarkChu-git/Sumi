@@ -1,14 +1,14 @@
-// Where things are kept: the sites that posts come out on, and the spaces for
-// notes that never do. The sidebar draws one group for each.
+// Where things are kept. Some of it goes out to a site and some stays, some is
+// sorted by date and some by hand. The sidebar draws one group for each space.
 
 import * as React from 'react';
 
-import { below, isLent, MAIN, type Post, type Space } from '../shared/model.ts';
+import { below, byPlace, hasSteps, isByHand, isLent, MAIN, type Post, type Space } from '../shared/model.ts';
 import { seesPost, seesSpace } from '../shared/may.ts';
 import { freeName, nameTaken } from '../shared/spaces.ts';
 import { listed, t, titled } from '../shared/words.ts';
 import { answers, ask } from './answers.ts';
-import { Icon } from './icons.tsx';
+import { Icon, type IconName } from './icons.tsx';
 import { allows, titleOf, useSpaces as useAll, type World } from './library.tsx';
 import { roomName } from './Reach.tsx';
 import type { Shelf } from './route.ts';
@@ -23,17 +23,29 @@ export const openTo = (world: World): Space[] => spacesOf(world).filter(({ id })
 
 /** One nobody named goes by what it is for. */
 export { roomName as spaceName };
-export const SpaceIcon = ({ space }: { space: Pick<Space, 'icon' | 'kind'> }) =>
-  (space.icon ? <span className="emoji" aria-hidden="true">{space.icon}</span> : <Icon name={space.kind === 'site' ? 'posts' : 'book'} />);
+type Manner = Pick<Space, 'kind' | 'sort' | 'steps'>;
+/** Without an emoji of its own, one is marked by what it is like. */
+const markOf = (space: Manner): IconName => (space.kind === 'site' ? isByHand(space) ? 'bullet' : 'posts' : !isByHand(space) ? 'calendar' : hasSteps(space) ? 'book' : 'note');
+export const SpaceIcon = ({ space }: { space: Manner & Pick<Space, 'icon'> }) =>
+  (space.icon ? <span className="emoji" aria-hidden="true">{space.icon}</span> : <Icon name={markOf(space)} />);
+
+/** What a new one can begin as. Nothing remembers it later: it is only the first setting of what can be set anyway. */
+export const STARTS: { id: string; name: string; icon: IconName; set: Manner }[] = ([
+  ['blog', t('Blog'), { kind: 'site', sort: 'date', steps: true }],
+  ['docs', t('Docs'), { kind: 'site', sort: 'hand', steps: true }],
+  ['book', t('Book'), { kind: 'notes', sort: 'hand', steps: true }],
+  ['notes', t('Notes'), { kind: 'notes', sort: 'hand', steps: false }],
+  ['diary', t('Diary'), { kind: 'notes', sort: 'date', steps: false }],
+] satisfies [string, string, Manner][]).map(([id, name, set]) => ({ id, name, icon: markOf(set), set }));
 
 export const isNote = ({ sync }: World, post: Post): boolean => sync.spaces.find((space) => space.id === post.space)?.kind === 'notes';
 
-/** What stands under a space's name, in this order. */
-export const shelvesOf = (kind: Space['kind']): Exclude<Shelf, 'all'>[] => (kind === 'site' ? ['waiting', 'drafts', 'deferred', 'published', 'unlisted', 'archived'] : ['archived']);
+/** What stands under a space's name, in this order. Where the titles stand there themselves, only what is not among them. */
+export const shelvesOf = (space: Manner): Exclude<Shelf, 'all'>[] => (space.kind === 'site' ? isByHand(space) ? ['waiting', 'archived'] : ['waiting', 'drafts', 'deferred', 'published', 'unlisted', 'archived'] : ['archived']);
 
-/** The notes right under another, or at the top of a space, as they are ordered. */
+/** Those right under another, or at the top of a space, as they are ordered. */
 export const notesIn = (posts: readonly Post[], space: string, under = ''): Post[] =>
-  posts.filter((post) => post.space === space && post.under === under && !post.archivedAt).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+  posts.filter((post) => post.space === space && post.under === under && !post.archivedAt).sort(byPlace);
 
 /** The place after everything that is there. */
 export const lastIn = ({ sync }: World, space: string, under = ''): number => (notesIn(sync.posts, space, under).at(-1)?.order ?? 0) + 1;
@@ -46,8 +58,17 @@ export function readName(text: string): { name: string; icon: string } {
 }
 
 /** A new one, last of all, by a name that is still free. */
-export function openSpace({ sync }: World, kind: Space['kind']): string {
-  return sync.createSpace({ kind, name: freeName(kind === 'site' ? t('Site@kind') : t('Notes'), sync.spaces), order: Math.max(0, ...sync.spaces.map(({ order }) => order)) + 1 });
+export function openSpace({ sync }: World, name: string, set: Manner): string {
+  return sync.createSpace({ ...set, name: freeName(name, sync.spaces), order: Math.max(0, ...sync.spaces.map(({ order }) => order)) + 1 });
+}
+
+/** The one whose name is being changed, in the sidebar. */
+let named: string | null = null;
+const namers = new Set<() => void>();
+export const useNamed = () => React.useSyncExternalStore((listener) => { namers.add(listener); return () => namers.delete(listener); }, () => named);
+export function nameSpace(id: string | null): void {
+  named = id;
+  for (const listener of namers) listener();
 }
 
 /** What is wrong with a name, if anything is. */
@@ -55,7 +76,7 @@ export const nameTrouble = ({ sync }: World, space: Space, name: string): string
 
 export type Where = 'before' | 'in' | 'after';
 
-/** Puts one beside another note or under it. Those around it are numbered anew. */
+/** Puts one beside another or under it. Those around it are numbered anew. */
 export async function place(world: World, id: string, target: Post, where: Where): Promise<void> {
   const { sync } = world;
   const post = sync.posts.find((other) => other.id === id);
@@ -73,19 +94,23 @@ export async function place(world: World, id: string, target: Post, where: Where
 async function isMeant(world: World, post: Post, space: string): Promise<boolean> {
   if (post.space === space || !world.library.owner) return true;
   const people = await answers.fetchQuery(ask.people).catch(() => []);
-  const moved = [post, ...below(world.sync.posts, post.id)];
+  const to = world.sync.spaces.find(({ id }) => id === space);
+  // What lies under it comes along only to where things lie under one another.
+  const moved = [post, ...(to && isByHand(to) ? below(world.sync.posts, post.id) : [])];
   const names = people.filter((person) => seesSpace(person, space) && moved.some((one) => !seesPost(person, one))).map(({ name, email }) => name || email);
   if (!names.length) return true;
-  const to = world.sync.spaces.find(({ id }) => id === space);
   return sure(t('Move to {name}?', { name: to ? roomName(to) : '' }), t('Move'), t('{names} can see {title} there', { names: listed(names), title: titled(titleOf(post)) }), t('Cancel'), 'main');
 }
 
 function mayGo(world: World, post: Post, space: string, target?: Post): boolean {
   const { sync } = world;
   if (!allows(world, 'write', post.space) || !allows(world, 'write', space)) return false;
-  if (target && (post.id === target.id || below(sync.posts, post.id).some((other) => other.id === target.id))) return false;
-  if (post.live) say(t('Unpublish first'), { bad: true });
-  return !post.live;
+  const inside = below(sync.posts, post.id);
+  if (target && (post.id === target.id || inside.some((other) => other.id === target.id))) return false;
+  // Within its space it goes wherever it likes. Readers have it from there, so that is where it stays.
+  const stays = post.space !== space && [post, ...inside].some(({ live }) => live);
+  if (stays) say(t('Unpublish first'), { bad: true });
+  return !stays;
 }
 
 /** Into another space, last there. */
@@ -120,6 +145,32 @@ export function turn(ids: string[], on?: boolean): void {
 /** The browser hides what is dragged until it is dropped, so it is kept here. */
 let dragged: string | null = null;
 export const drag = (event: React.DragEvent, post: Post) => { dragged = post.id; event.dataTransfer.effectAllowed = 'copyMove'; };
-export const dragging = () => dragged;
+const dragging = () => dragged;
 window.addEventListener('dragend', () => { dragged = null; });
 window.addEventListener('drop', () => { dragged = null; });
+
+/** What is being dragged can go here: `whereAt` says how, if it may. */
+export function useDrop(onDrop: (id: string, where: Where) => void, whereAt: (event: React.DragEvent) => Where) {
+  const [where, setWhere] = React.useState<Where | null>(null);
+  return {
+    'data-drop': where ?? undefined,
+    onDragOver: (event: React.DragEvent) => {
+      if (!dragging()) return;
+      event.preventDefault();
+      setWhere(whereAt(event));
+    },
+    onDragLeave: () => setWhere(null),
+    onDrop: (event: React.DragEvent) => {
+      const id = dragging();
+      setWhere(null);
+      if (!id) return;
+      event.preventDefault();
+      onDrop(id, whereAt(event));
+    },
+  };
+}
+export const byHeight = (event: React.DragEvent): Where => {
+  const { top, height } = event.currentTarget.getBoundingClientRect();
+  const at = (event.clientY - top) / height;
+  return at < 0.28 ? 'before' : at > 0.72 ? 'after' : 'in';
+};

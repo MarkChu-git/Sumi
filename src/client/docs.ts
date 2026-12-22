@@ -10,7 +10,7 @@ import type { IconName } from './icons.tsx';
 
 /** What there may be, in the order it is read. Those without a file are left out. */
 export const SHELF: { name: Words; docs: [id: string, name: Words | 'Next.js' | 'Astro' | 'Hugo' | 'Hexo', icon: IconName][] }[] = [
-  { name: 'Writing', docs: [['start', 'Getting started', 'home'], ['write', 'Writing', 'pencil'], ['publish', 'Publishing', 'upload'], ['notes', 'Notes and spaces', 'book']] },
+  { name: 'Writing', docs: [['start', 'Getting started', 'home'], ['write', 'Writing', 'pencil'], ['publish', 'Publishing', 'upload'], ['notes', 'Spaces', 'book']] },
   { name: 'Your site', docs: [['nextjs', 'Next.js', 'globe'], ['astro', 'Astro', 'globe'], ['hugo', 'Hugo', 'globe'], ['hexo', 'Hexo', 'globe'], ['api', 'Any other site', 'code']] },
   { name: 'Settings', docs: [['account', 'Account', 'user'], ['sites', 'Sites', 'globe'], ['blocks', 'Blocks', 'block'], ['speech', 'Speech', 'wave'], ['people', 'Members', 'people'], ['agents', 'Agents', 'bot'], ['storage', 'Storage', 'disk'], ['transfer', 'Import and export', 'swap']] },
   { name: 'Server', docs: [['install', 'Installing it', 'lower'], ['server', 'Running it', 'device']] },

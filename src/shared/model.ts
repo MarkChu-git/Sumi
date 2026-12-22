@@ -43,14 +43,19 @@ export interface Live {
 /**
  * Where things are kept. What is in a site's space is on its way to readers: a
  * draft, or out already. What is in a space for notes never leaves it, unless
- * the owner hands somebody a link.
+ * the owner hands somebody a link. All of this can change later, see spaces.ts.
  */
 export interface SpaceFields {
   /** Empty for the interface's own word for its kind. */
   name: string;
   /** An emoji, or nothing for the usual mark. */
   icon: string;
+  /** Whether what is in it goes out to readers, or stays. */
   kind: 'site' | 'notes';
+  /** The latest first, or as somebody puts them: then one can lie under another. Missing for what is usual for its kind, see `isByHand`. */
+  sort?: 'date' | 'hand';
+  /** Whether what is being written says how far along it is. Missing for what is usual for its kind, see `hasSteps`. */
+  steps?: boolean;
   /** The lowest first. */
   order: number;
   /** Where its posts end up: `https://example.com/blog/{slug}`, also with `{year}`, `{month}` and `{day}`. Empty for this server's own pages. */
@@ -70,6 +75,14 @@ export interface SpaceFields {
   /** What the site wants to know of a post besides, see fields.ts. */
   fields: BlockField[];
 }
+type Manner = Pick<SpaceFields, 'kind' | 'sort' | 'steps'>;
+/** Whether somebody puts them in order and under one another. */
+export const isByHand = ({ kind, sort }: Manner): boolean => (sort ? sort === 'hand' : kind === 'notes');
+export const hasSteps = ({ kind, steps }: Manner): boolean => steps ?? kind === 'site';
+/** Whether what is in it is somewhere on its way. Where nothing goes out and nobody says how far along it is, there is nothing to tell. */
+export const tellsState = (space: Manner): boolean => space.kind === 'site' || hasSteps(space);
+/** Putting something elsewhere among the others is no work on it, so it is not the latest for that. */
+export const onlyMoves = (set: object): boolean => { const keys = Object.keys(set); return keys.length > 0 && keys.every((key) => key === 'under' || key === 'order'); };
 /** The one that is always there: the site this server was set up for. */
 export const MAIN = 'default';
 /**
@@ -333,6 +346,9 @@ export const isDeferred = ({ deferred, live, archivedAt }: Deferrable, today = d
 /** Its day has come, and nobody has said yet what is to happen with it. */
 export const isBack = ({ deferred, live, archivedAt }: Deferrable, today = dayOf()): boolean => !live && !archivedAt && deferred !== '' && deferred <= today;
 
+/** As somebody put them beside one another. */
+export const byPlace = (a: Post, b: Post): number => a.order - b.order || a.createdAt.localeCompare(b.createdAt);
+
 /** Everything that lies under a note, however deep. */
 export function below(posts: readonly Post[], id: string): Post[] {
   const near = posts.filter((post) => post.under === id);
@@ -432,7 +448,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     own: text(5000),
   },
   tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields },
   block: BLOCK_CHECKS,
   settings: {
     name: (value) => text(80)(value) && value !== '',

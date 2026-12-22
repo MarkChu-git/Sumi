@@ -7,7 +7,7 @@ import { createHmac } from 'node:crypto';
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
 import { fieldsFor, fieldsOf, type FieldValue } from '../shared/fields.ts';
 import { authorLook } from '../shared/face/address.ts';
-import { addressOf, authorsOf, bodyId, hasNews, inLang, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { addressOf, authorsOf, bodyId, byPlace, hasNews, inLang, isByHand, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import { former, lead } from './addresses.ts';
 import type { Audio } from '../shared/speech.ts';
 import type { Placed, Shelf } from './blocks.ts';
@@ -60,6 +60,8 @@ export interface Published {
   texts: Record<string, PublishedText>;
   /** Titles, also in languages with no text yet. */
   titles: Record<string, string>;
+  /** In a list that somebody put in order: the id of the one it lies under, or nothing at the top. */
+  under?: string;
   /** What the site asks of its posts, by the names it gave. */
   fields?: Record<string, FieldValue>;
 }
@@ -435,10 +437,21 @@ export class Releases {
     }
   }
 
+  /** The latest first, or in the order they were put in, each right before what lies under it. */
   published(space = MAIN): Published[] {
-    return this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE space = ?').all(space)
+    const all = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE space = ?').all(space)
       .map((row) => this.withFormer(space, JSON.parse(row.content) as Published))
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+    const kept = this.store.get('space', space);
+    if (!kept || !isByHand(kept)) return all;
+    const out = new Map(all.map((post) => [post.id, post]));
+    const beside = Map.groupBy(this.store.list('post').filter((post) => post.space === space).sort(byPlace), ({ under }) => under);
+    // What is not out is passed over, and what lies under it moves up to what is.
+    const lay = (under: string, shown: string): Published[] => (beside.get(under) ?? []).flatMap(({ id }) => {
+      const post = out.get(id);
+      return [...(post ? [{ ...post, under: shown }] : []), ...lay(id, post ? id : shown)];
+    });
+    return lay('', '');
   }
 
   private withFormer(space: string, post: Published): Published {

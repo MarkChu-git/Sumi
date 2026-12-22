@@ -2,7 +2,7 @@
 
 import * as Y from 'yjs';
 
-import { below, ID, isBody, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, OWNER, postOfBody, readFields, SETTINGS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
+import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { bring, holds, pick } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
@@ -37,6 +37,11 @@ const LOGGED = 'sync, tx, model, record, op, fields, by';
 const toAction = ({ sync, tx, model, record, op, fields, by }: LogRow): SyncAction => ({ sync, tx, model, record, op, set: JSON.parse(fields) as Fields, by });
 /** How often its writer had gone on with a change before it was sent. */
 const partOf = (id: string) => Number(id.split('.')[1] ?? 0);
+
+/** How a space is sorted and whether it has steps, said outright. */
+const mannerOf = (space: Space) => ({ sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space) });
+/** Where a post stays nobody can ask to publish it. */
+const settle = ({ asked, due }: Post, goesOut: boolean): Fields => (goesOut ? {} : { ...(asked ? { asked: null } : {}), ...(due ? { due: null } : {}) });
 
 export interface VersionInfo { id: number; title: string; before: string; at: string }
 export class Store {
@@ -127,6 +132,10 @@ export class Store {
     return post.space === LENT.site ? 'site' : this.get('space', post.space)?.kind ?? 'notes';
   }
 
+  private isByHand(space: string): boolean {
+    return isByHand(this.get('space', space) ?? NEW_SPACE);
+  }
+
   postsBySlug(slug: string): Post[] {
     return this.db.query<Row, [string]>("SELECT * FROM records WHERE model = 'post' AND fields ->> 'slug' = ?").all(slug)
       .map((row) => toRecord(row) as unknown as Post).filter((post) => this.kindOf(post) === 'site');
@@ -164,10 +173,20 @@ export class Store {
     return this.db.query('SELECT 1 FROM records WHERE model = ? AND fields ->> ? = ? AND id <> ?').get(model, 'slug', slug, id) !== null;
   }
   /** This one, or with a number behind it when somebody was there first. */
-  private freeSlug(model: string, id: string, slug: string, space: string): string {
+  private freeSlug(model: string, id: string, slug: string, space: string, taken: ReadonlySet<string> = new Set()): string {
     let next = slug;
-    for (let number = 2; this.slugTaken(model, id, next, space); number += 1) next = `${slug.slice(0, 180)}-${number}`;
+    for (let number = 2; taken.has(next) || this.slugTaken(model, id, next, space); number += 1) next = `${slug.slice(0, 180)}-${number}`;
     return next;
+  }
+  /** The addresses of several that come to a site together, one after the other. */
+  private slugsFor(space: string): (post: Post) => Fields {
+    const taken = new Set<string>();
+    return ({ id, slug }) => {
+      if (!slug) return {};
+      const free = this.freeSlug('post', id, slug, space, taken);
+      taken.add(free);
+      return free === slug ? {} : { slug: free };
+    };
   }
 
   /** Tags by the ids they go by here: one that two made at once is one. */
@@ -234,7 +253,7 @@ export class Store {
         const fields: Fields = { ...NEW[tx.model], ...set, ...(tx.model === 'post' && by !== OWNER ? { madeBy: by } : {}), ...(tx.model === 'remark' ? { by } : {}) };
         if (tx.model === 'post') this.house(tx.record, fields as unknown as Post);
         // Two browsers may both have thought the name was free.
-        if (tx.model === 'space') fields.name = givenName(fields as unknown as Space, this.settings.languages[0]!, this.list('space'));
+        if (tx.model === 'space') Object.assign(fields, { name: givenName(fields as unknown as Space, this.settings.languages[0]!, this.list('space')), ...mannerOf(fields as unknown as Space) });
         if (typeof fields.slug === 'string') fields.slug = this.freeSlug(tx.model, tx.record, fields.slug, String(fields.space));
         this.db.query('INSERT INTO records (model, id, fields, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
           .run(tx.model, tx.record, JSON.stringify(fields), made, made);
@@ -252,6 +271,11 @@ export class Store {
         const moved = this.move(record as Post, set, by);
         if ('refused' in moved) return moved;
         along.push(...moved.along);
+      }
+      if (tx.model === 'space' && 'kind' in set && set.kind !== (record as Space).kind) {
+        // It is sorted, and its steps are said, as they were.
+        Object.assign(set, { ...mannerOf(record as Space), ...set });
+        along.push(...this.turn(tx.record, set.kind === 'site', by));
       }
       const space = String(set.space ?? (record as Partial<Post>).space);
       if (typeof set.slug === 'string') set.slug = this.freeSlug(tx.model, tx.record, set.slug, space);
@@ -291,10 +315,12 @@ export class Store {
         set.name = givenName({ ...space, name: set.name }, this.settings.languages[0]!, this.list('space').filter(({ id }) => id !== space.id));
       }
     }
-    // What is in it was put there as one or the other.
-    if (op === 'update') return 'kind' in set && space && set.kind !== space.kind ? 'kind' : null;
-    if (op !== 'delete' || !space) return null;
+    if (op === 'create' || !space) return null;
+    if (op === 'update' && !('kind' in set && set.kind !== space.kind)) return null;
+    // The first is the site all of this was set up for.
     if (space.id === MAIN) return 'main';
+    // Nothing is taken from readers by the way.
+    if (op === 'update') return this.list('post').some((post) => post.space === space.id && post.live) ? 'live' : null;
     return this.list('post').some((post) => post.space === space.id) ? 'full' : null;
   }
 
@@ -310,10 +336,19 @@ export class Store {
     return null;
   }
 
+  /** What is in a space goes out from now on, or stays. Nothing is published by it: what stood there is a draft. */
+  private turn(space: string, goesOut: boolean, by: string): SyncAction[] {
+    const slug = this.slugsFor(space);
+    return this.list('post').filter((post) => post.space === space).flatMap((post) => {
+      const set = { ...settle(post, goesOut), ...(goesOut ? slug(post) : {}) };
+      return Object.keys(set).length ? [this.change('post', post.id, set, by, null)] : [];
+    });
+  }
+
   private canLieUnder(id: string, under: string, space: string): boolean {
     if (!under) return true;
     const above = this.get('post', under);
-    return this.kindOf({ space }) === 'notes' && above?.space === space && under !== id && !below(this.list('post'), id).some((post) => post.id === under);
+    return this.isByHand(space) && above?.space === space && under !== id && !below(this.list('post'), id).some((post) => post.id === under);
   }
 
   /** One begun offline is taken in even if the place it was meant for is gone. */
@@ -327,15 +362,14 @@ export class Store {
     const space = String(set.space ?? post.space);
     if (space === post.space) return 'under' in set && !this.canLieUnder(post.id, String(set.under), space) ? { refused: 'under' } : { along: [] };
     if (!this.get('space', space)) return { refused: 'space' };
-    if (post.live) return { refused: 'live' };
+    const inside = this.isByHand(space) ? below(this.list('post'), post.id) : [];
+    if ([post, ...inside].some(({ live }) => live)) return { refused: 'live' };
     if (!('under' in set) || !this.canLieUnder(post.id, String(set.under), space)) set.under = '';
-    if (this.kindOf({ space }) === 'notes') {
-      if (post.asked) set.asked = null;
-      return { along: below(this.list('post'), post.id).map(({ id }) => this.change('post', id, { space }, by, null)) };
-    }
-    // On its way to readers now. What lay under it stays in, one step higher.
-    if (post.shared) set.shared = null;
-    if (!('slug' in set) && this.slugTaken('post', post.id, post.slug, space)) set.slug = this.freeSlug('post', post.id, post.slug, space);
+    const goesOut = this.kindOf({ space }) === 'site';
+    const slug = goesOut ? this.slugsFor(space) : () => ({});
+    Object.assign(set, settle(post, goesOut), slug({ ...post, ...set } as Post));
+    if (this.isByHand(space)) return { along: inside.map((one) => this.change('post', one.id, { space, ...settle(one, goesOut), ...slug(one) }, by, null)) };
+    // Nothing lies under another there. What lay under it stays behind, one step higher.
     return { along: this.list('post').filter(({ under }) => under === post.id).map(({ id }) => this.change('post', id, { under: post.under }, by, null)) };
   }
 
@@ -362,7 +396,7 @@ export class Store {
   private change(model: ModelName, id: string, set: Fields, by: string, tx: string | null, sent?: Fields): SyncAction {
     const row = this.db.query<Row, [string, string]>('SELECT * FROM records WHERE model = ? AND id = ?').get(model, id)!;
     // The server's own notes on a post are not a change to it.
-    const at = by === 'server' ? row.updated_at : this.now().toISOString();
+    const at = by === 'server' || (model === 'post' && onlyMoves(set)) ? row.updated_at : this.now().toISOString();
     this.db.query('UPDATE records SET fields = ?, updated_at = ? WHERE model = ? AND id = ?')
       .run(JSON.stringify({ ...(JSON.parse(row.fields) as Fields), ...set }), at, model, id);
     return this.log('update', model, id, { ...set, updatedAt: at }, by, tx, pick(toRecord(row), Object.keys(set).filter((key) => isField(model, key))), sent);

@@ -11,7 +11,7 @@ Under **Settings, Data**, press where your posts come from and choose the file, 
 | Markdown | Files, or a zip of a folder with its pictures: Hugo, Hexo, Jekyll, Obsidian, Notion |
 | HTML | Pages, or a zip of them, such as Medium's |
 
-Galleries, videos, captions and the like become blocks you can edit. Dates, tags and covers come along. In a space for notes, folders become notes inside notes.
+Galleries, videos, captions and the like become blocks you can edit. Dates, tags and covers come along. In a space that is not published, folders become pages inside pages.
 
 ## Keep the old site up
 
