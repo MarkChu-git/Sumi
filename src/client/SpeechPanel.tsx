@@ -51,8 +51,8 @@ export function SpeechPanel({ post, lang, editor }: { post: Post; lang: string; 
   const setup = useQuery(ask.speech);
   const reading = asked.data;
   const choice = setup.data?.choice;
-  const makes = useAllows('publish');
-  const manages = useAllows('manage', true);
+  const makes = useAllows('publish', post);
+  const manages = useAllows('manage', 'all');
   const [open, setOpen] = React.useState<number | null>(null);
   const [styled, setStyled] = React.useState(false);
   /** Pressed to be heard, and not made yet. */
