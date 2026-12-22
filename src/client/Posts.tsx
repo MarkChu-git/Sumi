@@ -71,8 +71,10 @@ export function Entry({ far = false, ...told }: Told & { /** Too far down to be 
   React.useEffect(() => (near ? undefined : nearing(row.current!, () => setNear(true))), [near]);
   const { post, glimpse, diary } = told;
   const opening = post.excerpt || glimpse?.opening || '';
+  // Its text is still on the way here: the line is kept free for how it begins.
+  const unread = !opening && !glimpse;
   // What will be there makes its height.
-  const like = near ? undefined : [opening && 'opening', post.tags.length > 0 && 'tags', (post.shareImage || glimpse?.picture) && 'cover'].filter(Boolean).join(' ');
+  const like = near ? undefined : [(opening || unread) && 'opening', post.tags.length > 0 && 'tags', (post.shareImage || glimpse?.picture) && 'cover'].filter(Boolean).join(' ');
   return (
     <li ref={row} className="entry" data-far={like} draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
       {near && <Day date={diary ? post.createdAt : dateOf(post)} diary={diary} />}
@@ -83,7 +85,7 @@ export function Entry({ far = false, ...told }: Told & { /** Too far down to be 
           {post.visibility === 'page' && <span className="entry-mark" title={t('Page')}><Icon name="file" size={14} /></span>}
           {post.visibility === 'unlisted' && <span className="entry-mark" title={t('Unlisted')}><Icon name="hidden" size={14} /></span>}
         </h3>
-        <p className="entry-opening" lang={post.lang}>{opening}</p>
+        <p className="entry-opening" data-unread={unread || undefined} lang={post.lang}>{opening}</p>
       </div>
       {near && <Rest {...told} />}
     </li>
