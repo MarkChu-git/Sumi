@@ -11,6 +11,7 @@ const isWhole = (html: string) => /<(?:p|h[1-6]|ul|ol|pre|blockquote|figure|img)
 
 const within = (item: Element, name: string) => [...item.children].find((child) => child.localName === name && (!child.namespaceURI || !/purl\.org|itunes|media/u.test(child.namespaceURI)));
 const said = (item: Element, name: string) => within(item, name)?.textContent.trim() ?? '';
+const more = (item: Element, space: string, name: string) => [...item.children].filter((child) => child.namespaceURI === space && child.localName === name).map((child) => child.textContent.trim());
 const plain = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent.replace(/\s+/gu, ' ').trim();
 
 /** The way to the page of an entry, of the several an Atom feed may name. */
@@ -31,13 +32,13 @@ export function readFeed(text: string, home: string): Shelf {
   const posts = [...page.querySelectorAll('item, entry')].flatMap((item): Incoming[] => {
     const atom = item.localName === 'entry';
     const about = said(item, atom ? 'summary' : 'description');
-    const whole = item.getElementsByTagNameNS(CONTENT, 'encoded')[0]?.textContent ?? (atom ? said(item, 'content') : '');
+    const whole = more(item, CONTENT, 'encoded')[0] ?? (atom ? said(item, 'content') : '');
     const html = whole || (isWhole(about) ? about : '');
     const title = plain(said(item, 'title'));
     const address = pageOf(item, home);
     if (!title || !address) return [];
-    const publishedAt = dateOf(said(item, 'pubDate') || said(item, 'published') || said(item, 'updated') || item.getElementsByTagNameNS(DC, 'date')[0]?.textContent);
-    const by = atom ? [...item.children].filter(({ localName }) => localName === 'author').map((author) => said(author, 'name')) : [...item.getElementsByTagNameNS(DC, 'creator')].map((author) => author.textContent.trim());
+    const publishedAt = dateOf(said(item, 'pubDate') || said(item, 'published') || said(item, 'updated') || more(item, DC, 'date')[0]);
+    const by = atom ? [...item.children].filter(({ localName }) => localName === 'author').map((author) => said(author, 'name')) : more(item, DC, 'creator');
     const tags = [...new Set([...item.children].filter(({ localName }) => localName === 'category').map((tag) => (tag.getAttribute('label') ?? tag.getAttribute('term') ?? tag.textContent).trim()).filter(Boolean))];
     return [{
       ...BLANK, title, slug: lastOf(address), address, publishedAt, live: publishedAt !== null, authors: by.filter(Boolean),

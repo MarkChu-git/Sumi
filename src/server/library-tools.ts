@@ -312,6 +312,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
       needs: 'manage',
       properties: Object.fromEntries(Object.entries(LIKES).map(([name, [, about]]) => [name, about])),
       run: (input) => {
+        if (agent.spaces !== null) throw new Mistake('This is for all the owner sees here, and you may only work in some spaces of it.');
         const wrong = prefer(Object.fromEntries(Object.entries(input).map(([name, value]) => [LIKES[name]![0], value])));
         if (wrong) throw new Mistake(`${wrong}.`);
         const now = likes();

@@ -149,7 +149,7 @@ test('two browsers agree, a change sent twice counts once', async () => {
 
   const late = connect(1);
   await late.hello();
-  expect(late.heard[0]).toMatchObject({ type: 'since' });
+  expect(late.heard.map(({ type }) => type).slice(0, 2)).toEqual(['prefs', 'since']);
   for (const one of [a, b, late]) one.socket.close();
 });
 
@@ -892,7 +892,7 @@ test('each site has its own address, hook and key, and reads only what is its ow
   expect((await patch('space-second', 'javascript:alert(1)')).status).toBe(400);
   expect((await patch('space-open', `${elsewhere}/hook`)).status).toBe(404);
   // The address of a hook is not told in full again.
-  expect(await (await patch('space-second', `${elsewhere}/second/a-long-secret-9f3K`)).json()).toMatchObject({ hook: `localhost:${site.port}/…9f3K`, own: { hook: true } });
+  expect(await (await patch('space-second', `${elsewhere}/second/a-long-secret-9f3K`)).json()).toMatchObject({ hook: `localhost:${site.port}`, own: { hook: true } });
 
   const { key } = (await (await post('/api/sites/space-second/key')).json()) as { key: string };
   expect(await links()).toMatchObject({ key: true, own: { key: true } });

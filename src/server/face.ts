@@ -80,6 +80,7 @@ export async function readFace(html: string, address: string): Promise<LinkFace>
   const said: Record<string, string> = {};
   const icons: { href: string; rank: number }[] = [];
   let title = '';
+  let titles = 0;
   const page = new HTMLRewriter()
     .on('meta', { element(meta) {
       const name = (meta.getAttribute('property') ?? meta.getAttribute('name') ?? '').toLowerCase();
@@ -91,7 +92,8 @@ export async function readFace(html: string, address: string): Promise<LinkFace>
       if (/\bapple-touch-icon\b/u.test(rel)) icons.push({ href: link.getAttribute('href')!, rank: 1 });
       else if (/\bicon\b/u.test(rel) && !/mask/u.test(rel)) icons.push({ href: link.getAttribute('href')!, rank: 0 });
     } })
-    .on('head > title', { text(part) { title += part.text; } });
+    // Not every page writes its head out. Later ones are of the drawings in it.
+    .on('title', { element() { titles += 1; }, text(part) { if (titles === 1) title += part.text; } });
   await page.transform(new Response(html, { headers: { 'Content-Type': 'text/html;charset=utf-8' } })).text();
   const whole = (href: string | undefined) => {
     const url = href ? URL.parse(plain(href, 2000), address) : null;
