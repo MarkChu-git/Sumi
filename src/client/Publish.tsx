@@ -9,6 +9,7 @@ import { Ask } from './Docs.tsx';
 import { Icon } from './icons.tsx';
 import { languageName, publicUrl, useLastRelease, usePosts, useStatus, useWorld, type Reading } from './library.tsx';
 import { Dot, STATE_NAMES, useStanding } from './parts.tsx';
+import { Faces, inShort, needItems, useNeeds, type Seeing } from './Waiting.tsx';
 import { Button, moment, Pop, say } from './ui/ui.tsx';
 
 export function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) => void }) {
@@ -50,10 +51,25 @@ function Progress({ post }: { post: Post }) {
   );
 }
 
-export function Publish({ post, reading, open, onOpen, onIssue }: {
+/** What somebody still waits for here. It stops nothing, and is good to know before it goes out. */
+function Still({ post, seeing, onDone }: { post: Post; seeing: Seeing; onDone: () => void }) {
+  const needs = (useNeeds().get(post.id) ?? []).filter(({ kind }) => kind === 'answer' || kind === 'changes');
+  const items = needs.flatMap((need) => needItems(post, [need], seeing).map((item) => (need.kind === 'changes' ? { ...item, icon: <Faces of={need.by} />, label: inShort(need) } : item)));
+  if (!items.length) return null;
+  return (
+    <ul className="issues still scroll">
+      {items.map(({ id, icon, label, hint, run }) => (
+        <li key={id}><button type="button" onClick={() => { onDone(); run?.(); }}>{typeof icon === 'string' ? <Icon name={icon} size={14} /> : icon}<span>{label}</span><small>{hint}</small></button></li>
+      ))}
+    </ul>
+  );
+}
+
+export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
   post: Post;
   reading: Reading;
   open: boolean;
+  seeing: Seeing;
   onOpen: (open: boolean) => void;
   onIssue: (issue: Issue) => void;
 }) {
@@ -131,6 +147,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
                 {langs.length > 1 && `${listed(langs.map(languageName))} · `}{post.live ? t('Replaces what is live now') : post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it')}
               </p>
               {issues.length > 0 && <Issues issues={issues} onIssue={onIssue} />}
+              <Still post={post} seeing={seeing} onDone={close} />
               <div className="publish-foot">
                 {post.live && <Button className="take-down" disabled={busy || status === 'offline'} onClick={() => { close(); void takeDown(post); }}>{t('Unpublish')}</Button>}
                 <Button kind="main" disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => void publish()}>

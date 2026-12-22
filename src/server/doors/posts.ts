@@ -10,6 +10,8 @@ import { done, json, no, publishes, reads, sent, writes, type Env } from './door
 
 /** Which version it is, where that is asked for and not a text. */
 const VERSION = '/versions/:version{[0-9]+}';
+/** Whose, where it is about one of several. What makes no name is nobody's, rather than everybody's. */
+const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
 export const posts = ({ store, texts, releases, drafts, exports, guests, unread, agents }: House) => {
   /** One they may not see is answered as one that is not there. */
@@ -43,14 +45,15 @@ export const posts = ({ store, texts, releases, drafts, exports, guests, unread,
       const address = drafts.open(id, String(lang ?? store.get('post', id)?.lang ?? ''));
       return address ? json({ url: address }) : no(404);
     })
-    // What agents changed that nobody has looked at yet: kept, taken back, or how it was without it.
-    .post('/posts/:id/keep', writes, seen, ({ req }) => { unread.keep(req.param('id')); return done(); })
-    .post('/posts/:id/take-back', writes, seen, (c) => { unread.takeBack(c.req.param('id'), c.get('me').id); return done(); })
+    // What agents changed that nobody has looked at yet, all of it or one agent's: kept, taken back, or how the text was without it.
+    .post('/posts/:id/keep', writes, seen, async (c) => { unread.keep(c.req.param('id'), one((await sent<{ by: string }>(c)).by)); return done(); })
+    .post('/posts/:id/take-back', writes, seen, async (c) => { unread.takeBack(c.req.param('id'), c.get('me').id, one((await sent<{ by: string }>(c)).by)); return done(); })
     .post('/posts/:id/without', reads, seen, async (c) => {
-      const { body } = await sent<{ body: string }>(c);
-      const doc = unread.without(c.req.param('id'), String(body ?? ''));
+      const { body, by } = await sent<{ body: string; by: string }>(c);
+      const doc = unread.without(c.req.param('id'), String(body ?? ''), one(by));
       return json({ doc: doc && texts.read(doc).toJSON() });
     })
+    .get('/posts/:id/parts', reads, seen, ({ req }) => json({ parts: unread.parts(req.param('id')) }))
     .post('/posts/:id/dismiss', writes, seen, (c) => { store.set('post', c.req.param('id'), { asked: null }, c.get('me').id); return done(); })
     .post('/releases/:id/retry', publishes, (c) => {
       const id = c.req.param('id');

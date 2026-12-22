@@ -1530,12 +1530,17 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .login-both .mark { width: 44px; height: 44px; font-size: 20px; }
 .login-both .mark i { width: 36px; height: 36px; }
 
-.issues { display: grid; margin: 0 -8px 8px; }
+.issues { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0 -8px 8px; }
 .issues button { display: flex; gap: 8px; width: 100%; padding: 5px 8px; border-radius: 7px; color: var(--ink-2); }
 .issues button:hover { background: var(--hover); }
 .issues .icon { margin-top: 3px; color: var(--warn); }
 .issues [data-level='stop'] { color: var(--danger); }
 .issues [data-level='stop'] .icon { color: inherit; }
+/* Words that wait for an answer and changes nobody looked at, before it goes out. */
+.still { max-height: 164px; }
+.still button { align-items: center; }
+.still button > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.still small { flex: none; color: var(--ink-3); font-size: 12px; }
 
 /* --- How it will look out there ------------------------------------------------------------------------------ */
 
@@ -1592,10 +1597,31 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .step-mark i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
 [data-state='now'] .step-mark i { width: 12px; height: 12px; border: 1.5px solid var(--line-2); border-top-color: var(--accent); background: none; animation: turn 800ms linear infinite; }
 
-.agent-bar { position: absolute; z-index: 20; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(560px, calc(100% - 24px)); padding: 10px 10px 10px 12px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise 180ms var(--ease); }
+.agent-bar { position: absolute; z-index: 20; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(640px, calc(100% - 24px)); padding: 10px 10px 10px 12px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise 180ms var(--ease); }
 .agent-said { flex: 1; min-width: 0; margin: 0 16px 0 7px; }
-.agent-said p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
-.agent-said p + p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 12px; line-height: 18px; font-weight: 450; color: var(--ink-3); white-space: normal; }
+.agent-said p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; font-weight: 550; }
+.agent-said p + p { font-size: 12px; line-height: 18px; font-weight: 450; color: var(--ink-3); }
+/* Open, it is the list of who changed what, with what is done about it below. */
+.agent-open { display: block; width: min(560px, calc(100% - 24px)); padding: 6px; }
+/* The change that is looked at is never below it. */
+:root:has(.agent-open) .spread { scroll-padding-bottom: calc(min(40vh, 320px) + 80px); }
+:root:has(.agent-open) .column { padding-bottom: calc(min(40vh, 320px) + 80px); }
+.parts { max-height: min(40vh, 320px); padding-bottom: 6px; }
+.parts li { border-radius: 8px; }
+.parts li[data-picked] { background: var(--hover); }
+.part { display: flex; align-items: center; }
+.part-who { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 34px; padding: 0 8px; border-radius: 8px; text-align: left; }
+.part-who[aria-pressed]:hover { background: var(--hover); }
+.part-who b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.part-who time { margin-left: auto; color: var(--ink-3); white-space: nowrap; }
+.part-count { display: flex; flex: none; gap: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.part-do { display: flex; flex: none; }
+.part-do .button { color: var(--ink-3); }
+.part-field { display: -webkit-box; overflow: hidden; margin: 0; padding: 0 12px 7px 34px; color: var(--ink-2); line-height: 20px; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.part-field > span { margin-right: 6px; color: var(--ink-3); }
+.part-field button { color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; }
+.part-foot { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+.part-foot .history-steps { margin: 0 auto 0 0; }
 
 /* --- Narrow screens, fingers, calm ------------------------------------------------------------------------------------ */
 
@@ -1829,6 +1855,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .set-sites .line input { margin: 0 -8px; width: calc(100% + 16px); text-align: start; }
   .agent-bar { flex-wrap: wrap; width: calc(100% - 24px); }
   .agent-said { flex: 1 0 calc(100% - 64px); margin-right: 0; }
+  .whose:has(> :nth-child(2)) + .agent-said { flex-basis: calc(100% - 116px); }
   .agent-bar .button:first-of-type { margin-left: auto; }
 }
 

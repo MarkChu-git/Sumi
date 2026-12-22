@@ -42,6 +42,7 @@ export const MORE_AGENTS = ['Puddle', 'Barometer', 'Eaves'];
 export const AGENT_DOES: { by?: string; name: string; arguments: Record<string, unknown> }[] = [
   // Out already, and changed since by somebody else than the owner.
   { name: 'edit_post', arguments: { post: 'demo-changed', edits: [{ find: 'On the third night I bought earplugs.', replace: 'On the third night I bought earplugs.\n\nOn the seventh I slept without them, and missed it when it stopped.' }] } },
+  { by: 'Puddle', name: 'edit_post', arguments: { post: 'demo-changed', edits: [{ find: 'to hear what everybody writes songs about', replace: 'to hear for myself what the songs are about' }] } },
   { by: 'Puddle', name: 'set_post', arguments: { post: 'demo-changed', excerpt: 'Four stars for sound, one for sleep, none for the gutter.' } },
   { by: 'Barometer', name: 'set_post', arguments: { post: 'demo-changed', tags: ['Tin roofs', 'Field notes'] } },
   { name: 'set_post', arguments: { post: 'demo-forty', excerpt: 'A log of a wet spring, a heading a day.' } },
