@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { bodyId, hasSteps, isBack, isByHand, isDeferred, isLent, tellsState, type Post, type Space } from '../shared/model.ts';
+import type { Prefs } from '../shared/prefs.ts';
 import { atWidth } from '../shared/pictures.ts';
 import { locale, t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
@@ -11,6 +12,7 @@ import { allows, titleOf, useGlimpses, usePosts, useRoom, useTags, useToday, use
 import { byNeed, type Need } from './needs.ts';
 import { Head } from './Head.tsx';
 import { byDay, dateOf, Dot, inOrder, inShelf, SHELF_NAMES, STATE_NAMES, useStanding, useStandingWords, type Standing } from './parts.tsx';
+import { usePrefs } from './prefs.ts';
 import { go, Link, to, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
@@ -21,6 +23,7 @@ import { Ink } from './ui/Ink.tsx';
 import { Button, Menu, moment, Pop } from './ui/ui.tsx';
 import { Img } from './ui/Img.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
+import { useWants, Wants } from './Wants.tsx';
 
 const inMonth = new Intl.DateTimeFormat(locale, { month: 'short' });
 const inWeek = new Intl.DateTimeFormat(locale, { weekday: 'short' });
@@ -41,7 +44,7 @@ function Cover({ src }: { src: string }) {
 }
 
 const STILL: ReadonlySet<Standing> = new Set(['writing', 'live', 'archived']);
-function Entry({ post, tags, glimpse, steps, needs, diary }: { post: Post; diary: boolean; tags: Map<string, string>; glimpse: Glimpse | undefined; steps: boolean; needs: Need[] }) {
+export function Entry({ post, tags, glimpse, steps, needs, diary = false }: { post: Post; diary?: boolean; tags: Map<string, string>; glimpse: Glimpse | undefined; steps: boolean; needs: Need[] }) {
   const world = useWorld();
   const standing = useStanding(post);
   const date = diary ? post.createdAt : dateOf(post);
@@ -77,24 +80,28 @@ function Entry({ post, tags, glimpse, steps, needs, diary }: { post: Post; diary
   );
 }
 
+/** What of each post is in the list, as whoever is here likes it: styles.css leaves the rest out. */
+export const howListed = ({ dense, covers, openings, tags }: Prefs) => ({ 'data-dense': dense || undefined, 'data-no-covers': !covers || undefined, 'data-no-openings': !openings || undefined, 'data-no-tags': !tags || undefined });
+
 /** Posts one under the other, by year once they are out. `space` and `shelf`: which part of it this is, when it is one. */
-export function Entries({ posts, space, shelf }: { posts: Post[]; space?: Space; shelf?: Shelf }) {
+export function Entries({ posts, space, shelf, named = false }: { posts: Post[]; space?: Space; shelf?: Shelf; /** There is more than posts in it. */ named?: boolean }) {
   const tags = useTags();
   const glimpses = useGlimpses();
   const names = React.useMemo(() => new Map(tags.map((tag) => [tag.id, tag.name])), [tags]);
   const needs = useNeeds();
   const staged = !space || hasSteps(space);
+  const urgent = shelf === 'waiting';
   // Drafts by how far along they are, where there is nothing but them.
   const steps = shelf === 'drafts' && staged;
   // A diary goes by the day something was begun, whatever was done to it since.
   const diary = space?.kind === 'notes' && !isByHand(space);
   // What waits for somebody comes with the most pressing first.
-  const groups = shelf === 'waiting' ? new Map([['', posts.toSorted(byNeed(needs))]]) : diary ? Map.groupBy(byDay(posts), monthOf) : Map.groupBy(inOrder(posts, staged), (post) => groupOf(post, steps));
+  const groups = urgent ? new Map(posts.length ? [[named ? t('Posts@site') : '', posts.toSorted(byNeed(needs))]] : []) : diary ? Map.groupBy(byDay(posts), monthOf) : Map.groupBy(inOrder(posts, staged), (post) => groupOf(post, steps));
   return (
     <>
       {[...groups].map(([name, list]) => (
         <section key={name}>
-          {name && (groups.size > 1 || diary || list[0]!.live) && <h2>{name}</h2>}
+          {name && (urgent || groups.size > 1 || diary || list[0]!.live) && <h2>{name}</h2>}
           <ul>{list.map((post) => <Entry key={post.id} post={post} diary={diary} tags={names} glimpse={glimpses[bodyId(post, post.lang)]} steps={steps} needs={needs.get(post.id) ?? []} />)}</ul>
         </section>
       ))}
@@ -104,14 +111,17 @@ export function Entries({ posts, space, shelf }: { posts: Post[]; space?: Space;
 
 export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Shelf; sideOpen: boolean }) {
   const world = useWorld();
+  const prefs = usePrefs();
   const space = useSpaces().find(({ id }) => id === at);
   const all = usePosts();
   // What was shared one by one is one list, whatever each is for.
   const posts = all.filter((post) => post.space === at || (isLent(at) && isLent(post.space)));
   const needs = useNeeds();
+  const wants = useWants(at);
   const today = useToday();
   const within = (id: Shelf) => (id === 'waiting' ? posts.filter((post) => needs.has(post.id)) : posts.filter((post) => inShelf(id, post, today)));
   const shown = within(shelf);
+  const asked = shelf === 'waiting' ? wants : [];
   const writes = allows(world, 'write', at);
   const begin = () => newPost(world, { space: at });
   if (!space) return <><Head sideOpen={sideOpen}>{null}</Head>{world.sync.status !== 'starting' && <div className="blank"><p>{t('Nothing here yet')}</p></div>}</>;
@@ -124,7 +134,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
         {sideOpen ? <h1 className="head-title">{shelf === 'all' ? name : SHELF_NAMES[shelf]}</h1> : (
           <div className="tabs" role="group" aria-label={spaceName(space)}>
             {(['all', ...shelvesOf(space)] as Shelf[]).map((id) => {
-              const count = within(id).length;
+              const count = within(id).length + (id === 'waiting' ? wants.length : 0);
               if (!count && id !== 'all' && id !== shelf) return null;
               return <button key={id} type="button" aria-pressed={shelf === id} onClick={() => go(to.shelf(id, at))}>{id === 'all' ? name : SHELF_NAMES[id]}<span className="tab-count">{count}</span></button>;
             })}
@@ -137,12 +147,17 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
         {!sideOpen && writes && <Button icon="compose" kind="plain" shortcut={KEYS.create} className="head-new" onClick={begin}>{newLabel(space)}</Button>}
       </Head>
       <div className="scroll">
-        {shown.length ? <div className="entries">{shelf === 'all' && isByHand(space) && tellsState(space) && !isLent(at) ? <Contents space={space} /> : <Entries posts={shown} space={space} shelf={shelf} />}</div> : (
+        {shown.length || asked.length ? (
+          <div className="entries" {...howListed(prefs)}>
+            <Wants wants={asked} />
+            {shelf === 'all' && isByHand(space) && tellsState(space) && !isLent(at) ? <Contents space={space} /> : <Entries posts={shown} space={space} shelf={shelf} named={asked.length > 0} />}
+          </div>
+        ) : (
           <div className="blank blank-ink">
             <Ink />
             <h2>{EMPTY[shelf] ?? t('Nothing here yet')}</h2>
             {writes && (shelf === 'all' || shelf === 'drafts') && <Button kind="main" onClick={begin}>{newLabel(space)}</Button>}
-            {space.kind === 'site' && writes && !posts.length && <Link to={to.settings('transfer')}>{t('Import')}</Link>}
+            {space.kind === 'site' && writes && !posts.length && <Link to={to.settings('data')}>{t('Import')}</Link>}
           </div>
         )}
       </div>

@@ -13,7 +13,8 @@ import * as Y from 'yjs';
 import type { BlockFields } from '../../shared/blocks/define.ts';
 import { seesPost, seesSpace } from '../../shared/may.ts';
 import { NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '../../shared/model.ts';
-import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx, type Whereabouts, type You } from '../../shared/protocol.ts';
+import type { Prefs } from '../../shared/prefs.ts';
+import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx, type Want, type Whereabouts, type You } from '../../shared/protocol.ts';
 import { bring, pick } from '../../shared/merge.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
@@ -34,6 +35,13 @@ export type Turned = { what: 'revived'; post: string } | { what: 'both'; body: s
 export type Mend = (doc: Y.Doc) => { mended: boolean; lost: boolean };
 interface Held { model: ModelName; ids: string[]; take: () => void }
 type FromTab = { body: string; data: Uint8Array } | { pending: true };
+
+/**
+ * Where what was written is by now. `saved`: with the server, all of it.
+ * `here`: on this browser's disk, waiting for a line. `offline`: no line, and
+ * nothing waits for one. `stuck` and `unkept`: see Trouble.
+ */
+export type Kept = 'saving' | 'saved' | 'offline' | 'here' | 'stuck' | 'unkept';
 
 export type Status = 'starting' | 'offline' | 'sending' | 'synced' | 'signed-out';
 
@@ -89,6 +97,8 @@ export class Sync {
   presence = new Map<string, Presence & { at: number }>();
   /** Who can answer in the margin, and who would hear of it now. */
   agents: AgentState[] = [];
+  /** What agents may only do with the owner's word, and wait for. */
+  wants: Want[] = [];
   /** Who the person at this screen is, by the server's last word. */
   you: You | null = null;
 
@@ -127,6 +137,7 @@ export class Sync {
   private shut = false;
   private left = new Set<string>();
   private heres = new Set<(here: Here) => void>();
+  private likes = new Set<(prefs: Prefs) => void>();
   private news = new Set<(turned: Turned) => void>();
   private tabs: BroadcastChannel;
 
@@ -161,6 +172,8 @@ export class Sync {
     for (const meta of bodies) sync.meta.set(meta.body, meta);
     sync.lastSync = last ?? 0;
     sync.disk.onTrouble = () => sync.changed();
+    // With a line it is the server's word that counts.
+    sync.disk.onWriting = () => { if (!sync.greeted) sync.changed(); };
     sync.tabs.onmessage = ({ data }) => sync.hearTab(data as FromTab);
     sync.connect();
     // The line that was there belongs to a network that may be gone.
@@ -176,6 +189,21 @@ export class Sync {
 
   get trouble(): Trouble | null {
     return this.disk.trouble ? 'unkept' : this.old ? 'old' : this.stuck.size ? 'stuck' : null;
+  }
+
+  get safety(): Kept {
+    const { trouble } = this;
+    const line = this.status !== 'offline' && this.status !== 'signed-out';
+    if (trouble === 'stuck') return 'stuck';
+    // What the browser does not take is safe all the same once the server has it.
+    if (trouble === 'unkept' && !(this.greeted && !this.stuck.size)) return 'unkept';
+    if (this.owes()) return line || this.disk.writing ? 'saving' : 'here';
+    return line ? 'saved' : 'offline';
+  }
+
+  /** Whether the server has yet to confirm something this tab knows of. */
+  private owes(): boolean {
+    return this.pending.length > 0 || [...this.texts.values()].some((text) => text.waiting.length > 0 || text.acked < text.sent) || [...this.meta.values()].some(isDirty);
   }
 
   /** Whether anything here is nowhere else yet, whichever tab wrote it. */
@@ -215,6 +243,11 @@ export class Sync {
     return () => this.news.delete(listener);
   }
   /** Somebody opened a text, moved in it or left it. */
+  /** The server says how whoever is here likes it. */
+  onPrefs(listener: (prefs: Prefs) => void): () => void {
+    this.likes.add(listener);
+    return () => this.likes.delete(listener);
+  }
   onHere(listener: (here: Here) => void): () => void {
     this.heres.add(listener);
     return () => this.heres.delete(listener);
@@ -270,9 +303,8 @@ export class Sync {
 
   private changed(...models: ModelName[]): void {
     for (const model of models) delete this.lists[model];
-    const busy = this.pending.length > 0 || [...this.texts.values()].some((text) => text.waiting.length > 0 || text.acked < text.sent) || [...this.meta.values()].some(isDirty);
     if (this.status !== 'signed-out' && this.status !== 'starting') {
-      this.status = !this.greeted ? 'offline' : busy ? 'sending' : 'synced';
+      this.status = !this.greeted ? 'offline' : this.owes() ? 'sending' : 'synced';
     }
     for (const listener of this.listeners) listener();
   }
@@ -1006,6 +1038,13 @@ export class Sync {
         break;
       case 'agents':
         this.agents = message.agents;
+        this.changed();
+        break;
+      case 'prefs':
+        for (const listener of this.likes) listener(message.prefs);
+        break;
+      case 'wants':
+        this.wants = message.wants;
         this.changed();
         break;
       case 'presence':

@@ -4,27 +4,14 @@ import * as React from 'react';
 
 import { MAIN } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
-import { usePosts, useReleases, useSettings, useStatus, useTags, useTrouble } from './library.tsx';
+import { useAlarm, useOffline, usePosts, useReleases, useSettings, useTags } from './library.tsx';
 import { SHELF_NAMES } from './parts.tsx';
 import { useRoute } from './route.ts';
 import { SECTION_NAMES } from './settings.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { callTab, signTab } from './tab.ts';
 import { useNeeds } from './Waiting.tsx';
-
-/** A line that drops and is back at once is no news. */
-const OFFLINE_AFTER_MS = 4000;
-
-function useOffline(): boolean {
-  const off = useStatus() === 'offline';
-  const [long, setLong] = React.useState(false);
-  React.useEffect(() => {
-    if (!off) { setLong(false); return undefined; }
-    const timer = window.setTimeout(() => setLong(true), OFFLINE_AFTER_MS);
-    return () => window.clearTimeout(timer);
-  }, [off]);
-  return off && long;
-}
+import { useWants } from './Wants.tsx';
 
 /** Whether something came up while another tab was looked at. What was there before is known. */
 function useCalls(now: string): boolean {
@@ -53,12 +40,13 @@ export function Tab() {
   const posts = usePosts();
   const releases = useReleases();
   const needs = useNeeds();
-  const trouble = useTrouble() !== null;
+  const wants = useWants();
+  const trouble = useAlarm() !== null;
   const offline = useOffline();
 
   const states = posts.flatMap(({ id, live }) => { const release = releases.find((one) => one.id === live?.release); return release ? [[id, release.state] as const] : []; });
   const going = states.some(([, state]) => state === 'sent');
-  const calls = useCalls([...needs.keys(), ...states.filter(([, state]) => state === 'failed' || state === 'late').map(([id]) => `${id}!`)].sort().join(' '));
+  const calls = useCalls([...needs.keys(), ...wants.map(({ id }) => id), ...states.filter(([, state]) => state === 'failed' || state === 'late').map(([id]) => `${id}!`)].sort().join(' '));
   React.useEffect(() => signTab(trouble ? 'trouble' : offline ? 'offline' : going ? 'going' : calls ? 'calls' : null), [trouble, offline, going, calls]);
 
   const space = route.page === 'posts' && route.space !== MAIN ? spaces.find(({ id }) => id === route.space) : undefined;

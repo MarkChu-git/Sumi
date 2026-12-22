@@ -41,7 +41,15 @@ A widget runs in a frame of its own: it can neither see nor change the page arou
 
 ## Another language
 
-Add a language to a post with `⌘K`, and write the two side by side. Which languages there are, and whether new posts start with them, is under **Settings, General**.
+Add a language to a post with `⌘K`, and write the two side by side. Which languages there are, and whether new posts start with them, is under **Settings, Writing**.
+
+## The way you like it
+
+Under **Settings, Writing** you choose the face, the size and the width of the text you write in. Readers see none of it. There is also:
+
+- **Focus mode**: all but the sentence or the paragraph you are in steps back.
+- **Typewriter scrolling**: the line you write stays at the same height.
+- **Smart punctuation**: straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
 
 ## Go back to an earlier version
 

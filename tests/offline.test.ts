@@ -245,6 +245,7 @@ test('a browser that cannot keep things says so, and keeps them once it can', as
   try {
     write(await tab.text(id), 'nowhere to put it');
     await until(() => tab.sync.trouble === 'unkept', 'a warning');
+    expect(tab.sync.safety).toBe('unkept');
   } finally {
     Object.assign(IDBObjectStore.prototype, { add, put });
   }
@@ -253,6 +254,42 @@ test('a browser that cannot keep things says so, and keeps them once it can', as
   tab.kill();
   const next = await mine.open();
   expect(words(await next.text(id))).toBe('first|nowhere to put it');
+}, 10_000);
+
+test('it says where the writing is, and never that it is saved before it is', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const tab = await mine.open();
+  const id = await begin(tab);
+  await settled(tab);
+  expect(tab.sync.safety).toBe('saved');
+  const text = await tab.text(id);
+
+  // Whatever it said, held against what was so at that moment.
+  const said: string[] = [];
+  tab.sync.subscribe(() => {
+    const { safety } = tab.sync;
+    if (said.at(-1) !== safety) said.push(safety);
+    if (safety === 'saved') expect(at.text(id)).toBe(words(text));
+  });
+  write(text, 'with a line');
+  expect(tab.sync.safety).toBe('saving');
+  await until(() => tab.sync.safety === 'saved', 'the server');
+  expect(said).toEqual(['saving', 'saved']);
+
+  mine.goOffline();
+  await until(() => tab.sync.safety === 'offline', 'the line to go');
+  write(text, 'without one');
+  // Not here either yet: the disk has still to say so.
+  expect(tab.sync.safety).toBe('saving');
+  await until(() => tab.sync.safety === 'here', 'the disk');
+  tab.sync.update('post', id, { title: 'Another' });
+  expect(tab.sync.safety).toBe('saving');
+  await until(() => tab.sync.safety === 'here', 'the disk again');
+
+  mine.goOnline();
+  await until(() => tab.sync.safety === 'saved', 'the server again');
+  expect(at.text(id)).toContain('without one');
 }, 10_000);
 
 test('a text the server cannot take holds up no other', async () => {
@@ -268,6 +305,7 @@ test('a text the server cannot take holds up no other', async () => {
   mine.goOnline();
   await until(() => at.text(good).includes('fine'), 'the other text');
   await until(() => tab.sync.trouble === 'stuck', 'a warning');
+  expect(tab.sync.safety).toBe('stuck');
   at.store.write = real;
   mine.goOffline();
   mine.goOnline();

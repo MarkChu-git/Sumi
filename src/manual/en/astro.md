@@ -7,7 +7,7 @@ You need an Inkstone at an address that your host can reach, so [one on a server
 ## Before you begin
 
 1. Publish a first post in Inkstone. It appears at `/read` for now.
-2. Under **Settings, Connection**, beside **Site key**, press **Make one** and copy the key. It is shown once.
+2. Under **Settings, Sites**, beside **Access key**, press **Create** and copy the key. It is shown once.
 
 ## Make a site
 
@@ -82,12 +82,12 @@ Now `npm run dev`, and your first post is at `http://localhost:4321/blog/`.
 
 Any host that builds Astro will do, such as Cloudflare, Netlify or Vercel. Set `INKSTONE_URL` and `INKSTONE_KEY` there as well: `.env` is only on your computer.
 
-Make a deploy hook at the host. That is an address which builds the site anew when it is called. Then tell Inkstone, under **Settings, Connection**:
+Make a deploy hook at the host. That is an address which builds the site anew when it is called. Then tell Inkstone, under **Settings, Sites**:
 
 | Row | What to put there |
 | --- | --- |
 | Post address | `https://example.com/blog/{slug}/` |
-| Deploy hook | The address your host gave you |
+| Deploy after publishing | The address your host gave you |
 
 ## Publish
 

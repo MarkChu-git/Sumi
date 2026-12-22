@@ -9,9 +9,11 @@ import { Command } from './Command.tsx';
 import { DocPanel, DocsPage } from './Docs.tsx';
 import { Head } from './Head.tsx';
 import { Help } from './Help.tsx';
+import { Alarm } from './Kept.tsx';
 import { nameOf, useSettings, useWorld, type World } from './library.tsx';
 import { useLook } from './look.ts';
 import { PostPage } from './PostPage.tsx';
+import { usePrefs } from './prefs.ts';
 import { Posts } from './Posts.tsx';
 import { go, leaveDocs, leaveSettings, openPost, pages, root, to, useRoute, type Shelf } from './route.ts';
 import { Settings } from './Settings.tsx';
@@ -46,7 +48,7 @@ export function App() {
   const world = useWorld();
   const { sync } = world;
   const settings = useSettings();
-  useLook(settings);
+  useLook(settings, usePrefs());
   const route = useRoute();
   const narrow = useMedia(NARROW);
   const [drawer, setDrawer] = React.useState(false);
@@ -146,7 +148,7 @@ export function App() {
           <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
         </div>
         {!narrow && side && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
-        <main className="sheet"><Outlet /></main>
+        <main className="sheet"><Alarm /><Outlet /></main>
       </div>
       {command && <Command onClose={() => setCommand(false)} />}
       <Guide of={route.page === 'post' ? 'text' : route.page === 'posts' ? 'post' : 'app'} />

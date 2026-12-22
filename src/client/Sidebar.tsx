@@ -8,13 +8,14 @@ import { useShell } from './shell.ts';
 import { DocsList } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { allows, homeUrl, titleOf, usePosts, useSettings, useStatus, useToday, useTrouble, useWorld } from './library.tsx';
-import { TROUBLE } from './trouble.ts';
+import { allows, homeUrl, titleOf, usePosts, useSettings, useToday, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { inShort, useNeeds } from './Waiting.tsx';
+import { useWants } from './Wants.tsx';
 import { byDay, Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
+import { forgetPrefs } from './prefs.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor } from './settings.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
@@ -51,14 +52,14 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
 }
 
 /** Part of what is in a space. It leads to the list, and the arrow shows the titles right here. */
-function List({ space, shelf, posts, current }: { space: Space; shelf: Shelf; posts: Post[]; current: boolean }) {
+function List({ space, shelf, posts, more = 0, current }: { space: Space; shelf: Shelf; posts: Post[]; /** Of what is no post. */ more?: number; current: boolean }) {
   const world = useWorld();
   const key = `${space.id}:${shelf}`;
   const open = useFolds().has(key) && posts.length > 0;
   return (
     <li>
       <div className="side-list">
-        <Row to={to.shelf(shelf, space.id)} name={SHELF_NAMES[shelf]} count={posts.length} current={current} />
+        <Row to={to.shelf(shelf, space.id)} name={SHELF_NAMES[shelf]} count={posts.length + more} current={current} />
         {posts.length > 0 && <Fold open={open} always onTurn={() => turn([key])} />}
       </div>
       <Unfold open={open}>
@@ -136,6 +137,7 @@ function Group({ space }: { space: Space }) {
   const route = useRoute();
   const posts = usePosts();
   const needs = useNeeds();
+  const wants = useWants(space.id);
   const folded = useFolds().has(space.id);
   const naming = useNamed() === space.id;
   const mine = posts.filter((post) => post.space === space.id);
@@ -143,7 +145,7 @@ function Group({ space }: { space: Space }) {
   const at = route.page === 'posts' && route.space === space.id ? route.shelf : null;
   const within = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) : inShelf(shelf, post, today)));
   // The rare ones only where there is something in them.
-  const shelves = shelvesOf(space).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length);
+  const shelves = shelvesOf(space).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length > 0 || (shelf === 'waiting' && wants.length > 0));
   const items = spaceMenu(world, space, { left: at !== null });
   const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) void moveTo(world, post, space); }, () => 'in');
   const titles = isByHand(space) ? <Tree space={space} /> : space.kind === 'notes' && <Latest space={space} posts={mine} />;
@@ -162,7 +164,7 @@ function Group({ space }: { space: Space }) {
       </div>
       <Unfold open={!folded}>
         {titles}
-        {shelves.length > 0 && <ul className={titles ? 'side-rest' : undefined}>{shelves.map((shelf) => <List key={shelf} space={space} shelf={shelf} posts={within(shelf)} current={at === shelf} />)}</ul>}
+        {shelves.length > 0 && <ul className={titles ? 'side-rest' : undefined}>{shelves.map((shelf) => <List key={shelf} space={space} shelf={shelf} posts={within(shelf)} more={shelf === 'waiting' ? wants.length : 0} current={at === shelf} />)}</ul>}
       </Unfold>
     </li>
   );
@@ -279,7 +281,6 @@ function Library({ onHide }: { onHide: () => void }) {
           <li><a href={homeUrl(library, spaces.find(({ id }) => id === MAIN))} target="_blank" rel="noopener" className="side-row"><Icon name="globe" /><span className="row-label">{t('View site')}</span></a></li>
         </ul>
       </div>
-      <Status />
       {library.demo && <OwnCopy hours={library.demo.hours} />}
       <div className="side-foot">
         {me && <Link to={to.settings('account')} className="side-row side-me">{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={22} /> : <Face of={first!} size={22} />}<span className="row-label">{me.name}</span></Link>}
@@ -305,15 +306,6 @@ function Library({ onHide }: { onHide: () => void }) {
 /** Where the code of this is. */
 const HOME = 'https://github.com/TuuHub/inkstone';
 
-// Saving is a matter of course. Only what is not as it should be is said.
-const STATUS = { starting: '', offline: t('Offline'), sending: '', synced: '', 'signed-out': t('Signed out') };
-
-function Status() {
-  const status = useStatus();
-  const trouble = useTrouble();
-  return <p className="side-status" data-status={trouble ?? status} role="status">{trouble ? TROUBLE[trouble]() : STATUS[status]}</p>;
-}
-
 /** Of a demo, which every visitor has to themselves. */
 function OwnCopy({ hours }: { hours: number }) {
   const { sync } = useWorld();
@@ -322,6 +314,7 @@ function OwnCopy({ hours }: { hours: number }) {
     if (!await sure(t('Start over?'), t('Start over'), t('What you wrote here will be deleted'))) return;
     await api.dropDemo().then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
+      forgetPrefs();
       window.location.assign('/');
     }, () => say(t('That did not work, try again'), { bad: true }));
   };
@@ -385,7 +378,6 @@ function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
           </section>
         ))}
       </div>
-      <Status />
     </>
   );
 }

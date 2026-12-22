@@ -14,13 +14,13 @@ Without a site of your own the post appears at `/read`, on Inkstone itself. You 
 
 | In the sidebar | What is there |
 | --- | --- |
-| For you | Posts an agent or a guest needs an answer on, and drafts whose day has come |
+| For you | What an [agent asks to do](agents.md#when-it-asks), posts where somebody needs an answer, and drafts whose day has come |
 | Drafts | On their way out, not published yet |
 | Deferred | Drafts you [put off](publish.md#how-far-along-it-is) |
 | Published | What readers can open |
 | Any other space | What you [opened it for](notes.md): notes, a book, a diary, another site |
 
-The arrow in front of a name shows the titles in it, right in the sidebar.
+The arrow in front of a name shows the titles in it, right in the sidebar. What is there when you open Inkstone is up to you: **Settings, Appearance, Open at start**.
 
 ## Finding your way
 
@@ -33,7 +33,7 @@ The arrow in front of a name shows the titles in it, right in the sidebar.
 
 ## Without a network
 
-The library is kept in your browser too. Inkstone opens and takes what you write without a network, and sends it when there is one again. The sidebar says **Offline** in the meantime. Publishing has to wait.
+The library is kept in your browser too. Inkstone opens and takes what you write without a network, and sends it when there is one again. The top of the page you write in says where your writing is: **Saving**, **Saved**, **Offline**, or **Offline, saved here** while it waits. If something could not be saved, a red line across the top says so. Publishing has to wait.
 
 Until then what you wrote is in this browser alone, so do not clear its data or use a private window. Safari clears sites that you do not open for seven days.
 

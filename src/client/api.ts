@@ -2,6 +2,7 @@ import type { Issue } from '../shared/checks.ts';
 import type { Ability, Lent, Permission } from '../shared/may.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
 import type { Block, Part, Shared } from '../shared/model.ts';
+import type { Prefs } from '../shared/prefs.ts';
 import type { GuestNote } from '../shared/protocol.ts';
 import type { Maker, Reading as Spoken, SpeechSettings } from '../shared/speech.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
@@ -57,7 +58,7 @@ export interface Library extends Me {
 }
 
 export type { Ability, Permission };
-export interface Agent { id: string; name: string; may: Permission; /** Taken out of that. */ without: Ability[]; /** null: all of them. */ spaces: string[] | null; createdAt: string; seenAt: string | null }
+export interface Agent { id: string; name: string; may: Permission; /** Taken out of that. */ without: Ability[]; /** Of what is taken out: what it may ask for. Null: to publish, where it writes. */ asks: Ability[] | null; /** null: all of them. */ spaces: string[] | null; createdAt: string; seenAt: string | null }
 export interface Device { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
 export interface Passkey { id: string; device: string; createdAt: string }
 /** An app at the door: what it calls itself, and where it goes back to. */
@@ -67,6 +68,8 @@ export interface VersionInfo { id: number; title: string; before: string; at: st
 
 /** How a site is told of a post, and whether it can read them. */
 export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null }
+/** One that is somewhere already: what it calls itself, what it is built with, and the feed of its posts. */
+export interface SiteFace { address: string; name: string; icon: string; generator: string; feed: string | null }
 /** The repository of a site that is built from files, and how a page in it is written. */
 export interface Outlet { address: string; branch: string; generator: Generator; place: string; front: string }
 export type Generator = 'hugo' | 'hexo' | 'other';
@@ -76,12 +79,16 @@ export type OutletForm = Omit<Outlet, 'generator'> & { key: string; generator: G
 export interface Storage {
   here: 'disk' | 'r2';
   bucket: { address: string; region: string; prefix: string; key: string; public: string; fixed: boolean } | null;
+  buckets: { id: string; address: string; prefix: string; used: boolean }[];
   files: number;
   bytes: number;
+  kinds: Record<'image' | 'video' | 'audio' | 'other', number>;
   elsewhere: number;
   moving: { done: number; of: number } | null;
   failed: number;
 }
+/** Copies of the database, and how often another one is made. */
+export interface Backups { every: 'day' | 'week' | 'off'; keep: number | null; copies: { name: string; bytes: number; at: string }[] }
 export type BucketForm = Record<'endpoint' | 'bucket' | 'key' | 'secret' | 'public' | 'prefix' | 'region', string>;
 
 /** What is said, and what can go into the text as it is. */
@@ -125,6 +132,7 @@ export const api = {
     if (!response.ok) throw new Refused(response.status, data);
     return data.url;
   },
+  savePrefs: (set: Partial<Prefs>) => ask('PATCH', 'account/prefs', set),
   setPassword: (password: string) => post('account/password', { password }),
   dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),
@@ -153,10 +161,15 @@ export const api = {
 
   agents: () => get<{ agents: Agent[] }>('agents').then(({ agents }) => agents),
   addAgent: (name: string, may: Permission, spaces: string[] | null = null) => post<{ agent: Agent; key: string }>('agents', { name, may, spaces }),
-  allowAgent: (id: string, leave: Partial<Pick<Agent, 'may' | 'without' | 'spaces'>>) => ask('PATCH', `agents/${id}`, leave),
+  allowAgent: (id: string, leave: Partial<Pick<Agent, 'may' | 'without' | 'asks' | 'spaces'>>) => ask('PATCH', `agents/${id}`, leave),
   removeAgent: (id: string) => ask('DELETE', `agents/${id}`),
+  /** To something an agent wants to do. `why`: it was tried, and did not work. */
+  sayYes: (want: string) => post<{ done: true } | { done: false; why: string }>(`wants/${want}/yes`),
+  sayNo: (want: string) => post(`wants/${want}/no`),
 
   sites: () => get<{ sites: SiteLinks[] }>('sites').then(({ sites }) => sites),
+  /** What a site that is not here yet says of itself. Null where nobody answers. */
+  lookAt: (address: string, signal?: AbortSignal) => ask<SiteFace>('POST', 'sites/look', { address }, signal).catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
   setHook: (space: string, hook: string) => ask<SiteLinks>('PATCH', `sites/${space}`, { hook }),
   newSiteKey: (space: string) => post<{ key: string }>(`sites/${space}/key`).then(({ key }) => key),
   dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
@@ -192,7 +205,13 @@ export const api = {
   storage: () => get<Storage>('storage'),
   connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),
   leaveBucket: () => ask<Storage>('DELETE', 'storage'),
+  /** New files go to one that was connected before. */
+  useBucket: (id: string) => post<Storage>(`storage/buckets/${id}`),
   moveFiles: () => post<Storage>('storage/move'),
+
+  /** Null where the server has nowhere to put any. */
+  backups: () => get<Backups>('backups').catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
+  planBackups: (set: Partial<Pick<Backups, 'every' | 'keep'>>) => ask<Backups>('PATCH', 'backups', set),
 
   share: (id: string, how: { open: boolean; remarks?: boolean }) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
   /** A note by its link. Null when the link leads nowhere, or no longer does. */
