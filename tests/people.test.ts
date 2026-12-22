@@ -6,8 +6,11 @@ import { join } from 'node:path';
 import * as Y from 'yjs';
 
 import { openDatabase, readConfig, start } from '../src/server/machine.ts';
+import { Auth } from '../src/server/auth.ts';
+import { Store } from '../src/server/store.ts';
 import { People, Sight } from '../src/server/people.ts';
-import { isFace, newFaces, PAIRS } from '../src/shared/face.ts';
+import { newFaces, PAIRS } from '../src/shared/face/number.ts';
+import { drawnIn, lookOf } from '../src/shared/face/address.ts';
 import { isPerson, MAIN, NEW_REMARK, OWNER } from '../src/shared/model.ts';
 import { RealSocket } from './fakes.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromServer, type SyncAction, type Tx } from '../src/shared/protocol.ts';
@@ -281,12 +284,18 @@ test('who has a post open is told to those who may see it, and to nobody else', 
   for (const { socket } of [two, far, late]) socket.close();
 });
 
-test('an agent hears a person by name, with how far their word goes', async () => {
-  const { data: { key } } = await owner('POST', 'agents', { name: 'Helper', may: 'publish' });
-  const call = async (tool: string, args: object = {}) => {
+/** An agent let in to do everything. */
+const agent = async (name: string) => {
+  const { data: { key } } = await owner('POST', 'agents', { name, may: 'publish' });
+  return async (tool: string, args: object = {}) => {
     const response = await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) });
-    return JSON.parse((await response.json() as any).result.content[0].text);
+    const [{ text }] = (await response.json() as any).result.content;
+    try { return JSON.parse(text); } catch { return text; }
   };
+};
+
+test('an agent hears a person by name, with how far their word goes', async () => {
+  const call = await agent('Helper');
   const { id, link } = await invite('asks@example.com', { may: 'write', spaces: ['space-shared'] });
   const cookie = (await enter(link))!;
   await as(cookie)('POST', 'account', { name: '小满', email: 'asks@example.com' });
@@ -320,14 +329,75 @@ test('everybody has a face from the start, and can choose another', async () => 
   const { id, link } = await invite('face@example.com', { may: 'read' });
   const them = as((await enter(link))!);
   const { person, faces } = (await them('GET', 'me')).data;
-  expect(isFace(person.face)).toBe(true);
-  expect(faces[id]).toBe(person.face);
+  expect(drawnIn(person.avatar)).toBeNumber();
+  expect(faces[id]).toBe(person.avatar);
   // Nobody starts in the colours of somebody else, while there are colours left.
   const [last, ...taken] = newFaces(PAIRS);
   expect(newFaces(1, taken)[0]! % PAIRS).toBe(last! % PAIRS);
   const said = { name: '圆圆', email: 'face@example.com' };
-  expect((await them('POST', 'account', { ...said, face: 7 })).data.person.face).toBe(7);
+  expect((await them('POST', 'account', { ...said, avatar: '/face/7.svg' })).data.person.avatar).toBe('/face/7.svg');
   // What is no face, or none given, leaves the one there is.
-  for (const face of [undefined, -1, 1.5, '9', 2 ** 32]) expect((await them('POST', 'account', { ...said, face })).data.person.face).toBe(7);
-  expect((await owner('GET', 'me')).data.faces[id]).toBe(7);
+  for (const avatar of [undefined, 7, '', '/face/-1.svg', '/face/4294967296.svg', '/api/me', 'javascript:alert(1)', '//x.example']) expect((await them('POST', 'account', { ...said, avatar })).data.person.avatar).toBe('/face/7.svg');
+  // A picture of their own, though they may only read.
+  const cookie = (await enter((await owner('POST', `people/${id}/link`)).data.link))!;
+  const send = (type: string) => fetch(`${origin}/api/account/picture`, { method: 'POST', headers: { cookie, 'content-type': type }, body: 'GIF89a' });
+  expect((await send('video/mp4')).status).toBe(415);
+  const { url } = await (await send('image/gif')).json() as { url: string };
+  expect((await them('POST', 'account', { ...said, avatar: url })).data.person.avatar).toBe(url);
+  expect((await owner('GET', 'me')).data.faces[id]).toBe(url);
+  const drawn = await fetch(`${origin}/face/7.svg`);
+  expect([drawn.status, drawn.headers.get('content-type')]).toEqual([200, 'image/svg+xml']);
+  expect((await fetch(`${origin}/face/x.svg`)).status).toBe(404);
+});
+
+test('an author who signs in here has the face of that person, one who does not has their own', () => {
+  const [ann, bo] = [{ id: 'author-ann', name: 'Ann', url: '', bio: '', avatar: '', person: OWNER }, { id: 'author-bo', name: 'Bo', url: '', bio: '', avatar: '' }];
+  const { authors } = store.settings;
+  store.set('settings', 'settings', { authors: [ann, bo] }, OWNER);
+  store.apply(tx('post', 'create', 'post-by-two', { space: 'space-shared', authors: ['author-ann', 'author-bo'] }));
+  const looks = () => app.releases.compose(store.get('post', 'post-by-two')!, 'r').authors.map(({ avatar }) => avatar.replace(origin, ''));
+  app.auth.setLook(OWNER, '/face/11.svg');
+  expect(looks()).toEqual(['/face/11.svg', lookOf('author-bo')]);
+  app.auth.setLook(OWNER, '/face/12.svg');
+  expect(looks()[0]).toBe('/face/12.svg');
+  store.set('settings', 'settings', { authors }, OWNER);
+});
+
+test('an agent changes the face of the owner and of an author from elsewhere, not of somebody who signs in', async () => {
+  const call = await agent('Painter');
+  const { id } = await invite('drawn@example.com', { may: 'write' });
+  const { authors } = store.settings;
+  const of = (name: string, person?: string) => ({ id: `author-${name}`, name, url: '', bio: '', avatar: '', ...(person ? { person } : {}) });
+  store.set('settings', 'settings', { authors: [of('me', OWNER), of('them', id), of('other')] }, OWNER);
+  const { authors: read } = await call('get_settings');
+  expect(JSON.stringify(read)).not.toContain(id);
+  expect(read[2].avatar).toBe(lookOf('author-other'));
+  // Given back as it was read, it changes nothing.
+  await call('set_settings', { authors: read });
+  expect(store.settings.authors).toEqual([of('me', OWNER), of('them', id), of('other')]);
+  const dressed = (at: number, avatar: string) => read.map((author: object, index: number) => (index === at ? { ...author, avatar } : author));
+  await call('set_settings', { authors: dressed(0, '/face/21.svg') });
+  expect(app.auth.person(OWNER)!.avatar).toBe('/face/21.svg');
+  read[0].avatar = '/face/21.svg';
+  expect(await call('set_settings', { authors: dressed(1, '/face/22.svg') })).toContain('chooses their own face');
+  await call('set_settings', { authors: dressed(2, '/face/23.svg') });
+  expect((await call('get_settings')).authors.map(({ avatar }: { avatar: string }) => avatar)).toEqual(['/face/21.svg', people.looks()[id]!, '/face/23.svg']);
+  store.set('settings', 'settings', { authors }, OWNER);
+});
+
+test('a library from before has every face it showed', () => {
+  const db = openDatabase(':memory:');
+  const old = new Store(db);
+  const author = { id: 'ada', name: 'Ada', url: '', bio: '', avatar: 'https://example.com/ada.jpg' };
+  old.set('settings', 'settings', { authors: [author, { ...author, id: 'bo', name: 'Bo', avatar: '' }] }, OWNER);
+  db.exec('ALTER TABLE people ADD COLUMN face INTEGER');
+  const add = db.query('INSERT INTO people (id, name, email, created_at, face) VALUES (?, ?, ?, ?, ?)');
+  add.run(OWNER, 'Ada', 'ada@example.com', '1', 5);
+  add.run('p_00000000-0000-4000-8000-000000000002', 'Cy', 'cy@example.com', '2', 6);
+  const looks = new People(old, new Auth(db, origin)).looks();
+  expect(looks).toEqual({ [OWNER]: 'https://example.com/ada.jpg', 'p_00000000-0000-4000-8000-000000000002': '/face/6.svg' });
+  expect(old.settings.authors.map(({ person }) => person)).toEqual([OWNER, undefined]);
+  const at = old.last();
+  new People(old, new Auth(db, origin));
+  expect(old.last()).toBe(at);
 });

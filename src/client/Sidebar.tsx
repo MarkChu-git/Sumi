@@ -6,7 +6,7 @@ import { newPost, postMenu } from './actions.ts';
 import { api } from './api.ts';
 import { useShell } from './App.tsx';
 import { DocsList } from './Docs.tsx';
-import { Drawn } from './face/FacePicker.tsx';
+import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { allows, homeUrl, titleOf, usePosts, useSettings, useStatus, useToday, useTrouble, useWorld } from './library.tsx';
 import { TROUBLE } from './trouble.ts';
@@ -256,9 +256,8 @@ function Library({ onHide }: { onHide: () => void }) {
     // Only when another is opened, or has just arrived: it can be folded again after that.
   }, [open, posts.some(({ id }) => id === open)]);
   const [first] = authorsOf({ authors: [] }, settings);
-  // Whoever is signed in, with the picture they have as an author.
   const { person } = library;
-  const me = person ? { name: person.name, avatar: settings.authors.find(({ name }) => name === person.name)?.avatar ?? '' } : first;
+  const me = person ?? first;
   return (
     <>
       <div className="side-top">
@@ -306,7 +305,7 @@ function Library({ onHide }: { onHide: () => void }) {
           </Pop>
         </li>
         <li><Row to={to.settings()} icon="gear" name={t('Settings')} /></li>
-        {me && <li><Link to={to.settings('account')} className="side-row side-me">{person && !me.avatar ? <Drawn face={person.face} size={22} /> : <Face of={me} size={22} />}<span className="row-label">{me.name}</span></Link></li>}
+        {me && <li><Link to={to.settings('account')} className="side-row side-me">{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={22} /> : <Face of={first!} size={22} />}<span className="row-label">{me.name}</span></Link></li>}
       </ul>
     </>
   );

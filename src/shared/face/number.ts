@@ -1,5 +1,5 @@
-// The face somebody goes by where they have no picture: one number, from which
-// the same face is drawn wherever it is shown (client/face/draw.ts).
+// A drawn face is one number, from which the same face comes wherever it is
+// shown (draw.ts). See address.ts for how somebody is given one.
 
 /** Which two of a palette's five colours meet. It is what tells two small faces apart. */
 export const PAIRS = 20;
