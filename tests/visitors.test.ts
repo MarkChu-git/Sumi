@@ -480,4 +480,5 @@ test('one who asks for too much waits, and the others do not', async () => {
   expect(performance.now() - began).toBeLessThan(1000);
   expect(new Set(await all)).toEqual(new Set([200, 429]));
   expect((await greedy.ask('POST', '/v1/create_post', { title: 'Stars', markdown: '*a '.repeat(4000) }, { authorization: `Bearer ${key}`, cookie: '' })).status).toBe(413);
-}, 60_000);
+  // They wait on purpose, for as long as the machine is slow.
+}, 30_000);
