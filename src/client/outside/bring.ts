@@ -26,9 +26,11 @@ const unwrap = (element: Element) => element.replaceWith(...element.childNodes);
 /** The full picture behind a small one that links to it, and the picture itself. */
 const PICTURE = /\.(?:jpe?g|png|gif|webp|avif)(?:\?\S*)?$/iu;
 
+/** Pictures that wait to be scrolled to keep their address elsewhere. */
+export const waitsAt = (image: Element) => image.getAttribute('data-src') || image.getAttribute('data-lazy-src') || image.getAttribute('data-orig-file');
+
 function settleImage(image: HTMLImageElement): void {
-  // Pictures that wait to be scrolled to keep their address elsewhere.
-  const lazy = image.getAttribute('data-src') || image.getAttribute('data-lazy-src') || image.getAttribute('data-orig-file');
+  const lazy = waitsAt(image);
   if (lazy && (!image.getAttribute('src') || /^data:/u.test(image.getAttribute('src')!))) image.setAttribute('src', lazy);
   const link = image.closest('a');
   if (link && PICTURE.test(link.getAttribute('href') ?? '') && link.querySelectorAll('img').length === 1 && !words(link)) {

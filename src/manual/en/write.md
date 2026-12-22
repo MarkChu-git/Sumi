@@ -8,6 +8,8 @@ Press `/` on an empty line, or the + beside it: pictures, galleries, video, audi
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
+Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures.
+
 A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
 
 The panel for pictures begins with those your posts already show, the last used first. Type to find one by what it shows or by the title of its post.

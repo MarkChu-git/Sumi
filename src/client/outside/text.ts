@@ -12,6 +12,7 @@ import { markOf, type DirectiveGrammar } from '../../shared/text/grammar.ts';
 import { plainText } from '../../shared/text/markdown.ts';
 import { musicFromAddress } from '../../shared/text/music-input.ts';
 import { bring, settleHeadings } from './bring.ts';
+import { settleOffice } from './office.ts';
 
 /** Fields a text itself spoke of, in marks that have a place of their own here. */
 export interface Said { fields: Partial<PostFields>; credits: Credit[] }
@@ -144,6 +145,7 @@ export function readHtml(html: string, schema: Schema, grammar: DirectiveGrammar
   const page = new DOMParser().parseFromString(`<!doctype html><body>${html}`, 'text/html');
   const { body } = page;
   const said = takeMarks(body, grammar);
+  settleOffice(body);
   pairedNotes(body, page);
   restoreFootnotes(body, page);
   bring(body, { grammar, keep: true });
