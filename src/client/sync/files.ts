@@ -4,6 +4,8 @@
 
 import * as Y from 'yjs';
 
+import type { Part } from '../../shared/crop.ts';
+import { cutThere, measuresAt, measuresIn } from '../../shared/pictures.ts';
 import { t } from '../../shared/words.ts';
 import { api, Refused } from '../api.ts';
 import type { Sync } from './sync.ts';
@@ -68,7 +70,7 @@ async function shrink(file: File, edge = LONG_EDGE): Promise<{ blob: Blob; w: nu
 }
 
 /** Keeps a file here, shows it at once and sends it when it can. */
-async function keep(blob: Blob, body: string): Promise<string> {
+export async function keep(blob: Blob, body: string): Promise<string> {
   const id = crypto.randomUUID();
   await store('readwrite', (files) => files.put({ id, body, blob, at: Date.now() } satisfies Waiting));
   urls.set(id, URL.createObjectURL(blob));
@@ -131,6 +133,45 @@ export async function keepPicture(file: File): Promise<string> {
 export async function keepFace(file: File): Promise<string> {
   return api.keepFace((await shrink(file, 800)).blob);
 }
+
+export interface Cut { src: string; w: number; h: number }
+/** How large a picture of Unsplash is before anything was done to it. */
+export async function sizeThere(src: string): Promise<{ w: number; h: number }> {
+  const size = measuresIn(await (await fetch(measuresAt(src), { referrerPolicy: 'no-referrer' })).json() as object);
+  if (!size) throw new Error('size');
+  return size;
+}
+
+/** The whole of a picture, wherever it is. */
+async function wholeOf(src: string): Promise<Blob> {
+  const at = pictureUrl(src);
+  if (!at) throw new Error('gone');
+  const got = await fetch(at, { referrerPolicy: 'no-referrer' }).then((response) => (response.ok ? response.blob() : null), () => null);
+  // Few sites let a page read their pictures. The server can.
+  return got ?? (await fetch(await api.takeMedia(at))).blob();
+}
+
+/** `part` in pixels of the whole, which is `size`; null for all of it. */
+export async function cutPicture(src: string, part: Part | null, size: { w: number; h: number } | null, put: (picture: Blob) => Promise<string> = api.keepMedia): Promise<Cut> {
+  const there = cutThere(src, part);
+  if (there) return { src: there, w: (part ?? size!).w, h: (part ?? size!).h };
+  const blob = await wholeOf(src).catch((error: unknown) => { throw said(whyNotSent(error)); });
+  if (/gif|svg/u.test(blob.type)) throw new Error('kind');
+  const bitmap = await createImageBitmap(blob);
+  const { x, y, w, h } = part ?? { x: 0, y: 0, w: bitmap.width, h: bitmap.height };
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [w, h];
+  canvas.getContext('2d')!.drawImage(bitmap, x, y, w, h, 0, 0, w, h);
+  bitmap.close();
+  const as = (type: string) => new Promise<Blob | null>((resolve) => { canvas.toBlob(resolve, type, 0.92); });
+  let cut = await as('image/webp');
+  // Safari answers with a PNG, which is far too large for a photo.
+  if (cut?.type !== 'image/webp' && blob.type === 'image/jpeg') cut = await as('image/jpeg');
+  if (!cut) throw new Error('canvas');
+  return { src: await put(cut).catch((error: unknown) => { throw said(whyNotSent(error)); }), w, h };
+}
+/** Something that went wrong, in words for whoever is there. */
+const said = (message: string) => Object.assign(new Error(message), { name: 'Said' });
 
 const NOT_HERE = t('A demo takes no files');
 /** Said when a picture could not be sent at once. */

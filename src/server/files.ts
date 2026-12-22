@@ -5,6 +5,7 @@
 
 import { createHash } from 'node:crypto';
 
+import type { Part } from '../shared/crop.ts';
 import type { Database } from './db.ts';
 import { bucketFrom, BucketTrouble, hosted, S3, type Bucket, type BucketField, type BucketInput } from './s3.ts';
 
@@ -18,6 +19,9 @@ const TYPES: Record<string, string> = {
 const OWN: Record<string, string> = { 'text/jsx': 'jsx', 'text/html': 'html', 'text/javascript': 'js' };
 /** A phone's film of a few minutes. */
 export const MEDIA_LIMIT = 500 * 1024 * 1024;
+export const PREVIEW_LIMIT = 4096;
+/** What each kind starts with. No SVG: that one can be drawn small as it is. */
+const BEGINS = { 'image/webp': /^RIFF.{4}WEBP/su, 'image/png': /^\x89PNG\r\n/u, 'image/jpeg': /^\xff\xd8\xff/u };
 const NAME = /^[a-f0-9]{32}\.(\w+)$/u;
 export const HERE = 'here';
 
@@ -53,6 +57,8 @@ export interface Ground {
   read(name: string, part?: [number, number]): Promise<BodyInit | null>;
   size(name: string): Promise<number | null>;
   remove(name: string): Promise<void>;
+  /** Cuts a picture down, where there is something that can open one. Null for a kind it cannot. `choose` is told the measures and gives the part in pixels. */
+  cut?(picture: Uint8Array<ArrayBuffer>, choose: (w: number, h: number) => Part): Promise<{ picture: Response; w: number; h: number } | null>;
 }
 
 interface FileRow { name: string; size: number; place: string }
@@ -201,6 +207,35 @@ export class Files {
       console.error('bucket', name, error.message);
       return new Response(null, { status: 502 });
     }
+  }
+
+  get cuts(): boolean { return Boolean(this.ground.cut); }
+
+  /** A part of a picture as a picture of its own. The whole one stays. Null when it is no picture that can be opened. */
+  async cut(picture: Response, choose: (w: number, h: number) => Part, limit: number): Promise<{ url: string; w: number; h: number } | { error: string } | null> {
+    const type = picture.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
+    // One that moves would stand still, and a drawing would turn into dots.
+    if (!type.startsWith('image/') || /gif|svg/u.test(type) || Number(picture.headers.get('content-length')) > limit) { await picture.body?.cancel(); return null; }
+    const bytes = await picture.bytes();
+    const done = bytes.length <= limit && await this.ground.cut!(bytes, choose);
+    if (!done) return null;
+    const kept = await this.keep(done.picture, limit);
+    return 'error' in kept ? kept : { url: kept.url, w: done.w, h: done.h };
+  }
+
+  /** Made by the first browser that had the whole picture, as nothing here can open one. */
+  keepPreview(name: string, bytes: Uint8Array): boolean {
+    const type = Object.entries(BEGINS).find(([, begin]) => begin.test(Buffer.from(bytes.subarray(0, 12)).toString('latin1')))?.[0];
+    if (!type || bytes.length > PREVIEW_LIMIT || !typeOf(name)?.startsWith('image/')) return false;
+    this.db.query('INSERT INTO previews (name, type, bytes) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM files WHERE name = ?) ON CONFLICT (name) DO NOTHING').run(name, type, bytes, name);
+    return true;
+  }
+
+  /** Nothing is an answer too: whoever asks can make one. */
+  preview(name: string): Response {
+    const kept = this.db.query<{ type: string; bytes: Uint8Array }, [string]>('SELECT type, bytes FROM previews WHERE name = ?').get(name);
+    if (!kept) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+    return new Response(kept.bytes as Uint8Array<ArrayBuffer>, { headers: mediaHeaders(kept.type) });
   }
 
   /** One file to read as often as needed, or null when it is gone. */
