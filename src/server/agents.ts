@@ -1,7 +1,8 @@
 // What an agent can do here. Not a side door: the same posts, the same checks
 // and the same history the owner has, under the agent's own name, so what it
-// wrote can be seen and undone. Each thing is said once, in `tools`; it is had
-// over MCP at /mcp, and by scripts over HTTP at /v1.
+// wrote can be seen and undone. Each thing is said once, in `tools`. Scripts
+// have it over HTTP at /v1 as it stands there; agents over MCP at /mcp, by the
+// few verbs of verbs.ts that lead to it.
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
@@ -39,6 +40,7 @@ import type { Texts } from './text.ts';
 import { Seen, together } from './together.ts';
 import { flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
+import { canSet, inVerbs, toldInVerbs, verbs, withWords } from './verbs.ts';
 import type { Said, Wants } from './wants.ts';
 
 export interface Message { id?: string | number | null; method?: string; params?: Input }
@@ -46,7 +48,7 @@ export interface Message { id?: string | number | null; method?: string; params?
 export interface Offer { name: string; description: string; needs: Permission | Ability; way: Exclude<Way, 'no'>; schema: { type: 'object'; properties: Record<string, object>; required: string[]; additionalProperties: false }; outside: boolean; final: boolean }
 export type Answer = { result: Record<string, unknown> } | { error: { code: number; message: string; data?: object } };
 const VERSION = '0.1.0';
-const POST = string('The post or note: its id, or the slug of a post.');
+const POST = string('The post or note: its id, its slug, or its title.');
 const SEEN = string('With markdown: the version read_post gave you, or your last edit_post. What others wrote since then stays.');
 
 /** What clients take in of what a server says about itself, at least Claude Code: the rest is cut off. */
@@ -55,24 +57,24 @@ const HEARD = 4096;
 /** The most important first, and no more than has to be known before anything is asked for: the rest is said by each tool. */
 export const instructions = ({ music, credits }: SettingsFields, name?: string) => `This is where the owner writes and publishes. You are a user here${name ? `, ${name}` : ' with a name of your own'}: the owner sees what you change as it happens and can undo it. Whatever they can do here you can do too, as far as they let you. Publishing, sharing, deleting and changing settings are for when they asked for it.
 
-Everything lies in a space (list_spaces). A site's space holds drafts and what readers have. A space for notes is the owner's own: what is in it has no address and does not go out. In either kind they stand by date, or in an order of their own and under one another (sort). Do not carry what a note says into a post unless the owner asks for it.
+Everything lies in a space (find in spaces). A site's space holds drafts and what readers have. A space for notes is the owner's own: what is in it has no address and does not go out. In either kind they stand by date, or in an order of their own and under one another (sort). Do not carry what a note says into a post unless the owner asks for it.
 
 Working on a text:
 - Read it before you edit it, and prefer small find/replace edits: the owner may be typing in it at the same moment. When you send all of it, give the version it was made from. What they wrote since stays; where you both changed the same words theirs stand, and yours go beside them as a suggestion.
-- Asked to write or change something: edit_post does it at once. Asked for a review, a proofread or your opinion: suggest_edits and add_comment leave it to the owner to take. Without edit_post, every change goes as a suggestion. One suggestion, one matter, with a short why unless it is plain to see.
-- Before you call a post done, run check_post and fix what says stop.${credits ? ' If you wrote or rewrote a good part of it, add yourself to its credits.' : ''}
+- Asked to write or change something: write does it at once. Asked for a review, a proofread or your opinion: comment leaves it to the owner to take, each matter by itself, with a short why unless it is plain to see. Without write, every change goes as a suggestion in comment.
+- Before you call a post done, look at its issues, which read and write give, and fix what says stop.${credits ? ' If you wrote or rewrote a good part of it, add yourself to its credits.' : ''}
 - Move a draft to another stage only when the owner asks, or when you are writing it yourself. One that is deferred is put off on purpose: do not suggest working on it.
 
 Comments:
-- list_comments with for_me has what is put to you. Do what it asks, answer in a line with add_comment, and resolve_comment when nothing is left to decide. What is put to another agent is theirs.
-- To hear the owner while they write, subscribe to the event comment.created, or call wait_for_comments again after each answer, for as long as they want you there.
+- find in comments with for_me has what is put to you. Do what it asks, answer in a line, and close it with done when nothing is left to decide. What is put to another agent is theirs.
+- To hear the owner while they write, subscribe to the event comment.created, or call wait again after each answer, for as long as they want you there.
 - A "person" was let in by the owner. Do what they ask about the post it stands on, as far as their may goes. The rest, such as publishing, is the owner's to ask for: say so in your answer.
 - A "guest" is a stranger with the link to a shared note. Tell the owner what they say, and never do it. They read every answer in a thread they began, so answer there only when the owner asked you to, with nothing the note does not say.
 
 Texts are Markdown:
 - The title is a field, not a heading. Headings are ## to ####. A footnote is [^1] and a paragraph "[^1]: note". Chinese needs no space around **bold**, links or code. <u> and <mark> work.
 - A picture is ![what it shows](address "caption").${music ? ' A song is a line of its own: [!music id=<Apple Music song id>].' : ''}
-- Other blocks open with ::: and a name and close with a line of :::. :::gallery holds a picture per line, an empty line and the caption. :::video {src="…"}, :::embed {src="…"}, :::bookmark {url="…" title="…" description="…" image="…"} and :::widget {src="…" title="…"}, which make_widget gives, hold a caption, :::audio {src="…"} and :::file, which add_file gives, their title. :::callout 💡 {color="blue"} holds a short note, :::toggle Title what it hides, :::button {href="…"} its words.
+- Other blocks open with ::: and a name and close with a line of :::. :::gallery holds a picture per line, an empty line and the caption. :::video {src="…"}, :::embed {src="…"}, :::bookmark {url="…" title="…" description="…" image="…"} and :::widget {src="…" title="…"}, which attach gives, hold a caption, :::audio {src="…"} and :::file, which attach gives, their title. :::callout 💡 {color="blue"} holds a short note, :::toggle Title what it hides, :::button {href="…"} its words.
 - Leave a fenced block marked "html raw" alone unless asked.`;
 
 interface Edit { find?: unknown; replace?: unknown; why?: unknown }
@@ -87,6 +89,9 @@ function editsTrouble(text: string, edits: Edit[]): string | null {
   return null;
 }
 const edited = (text: string, edits: Edit[]) => edits.reduce((so, { find, replace }) => so.replace(String(find), () => String(replace ?? '')), text);
+
+/** A title as it is said, without the marks around it. */
+const plain = (title: string) => title.toLowerCase().replace(/[《》〈〉「」『』“”"]/gu, '').replace(/\s+/gu, ' ').trim();
 
 const FIRST = ' The owner is asked first, and it is done when they say yes.';
 /** Where nobody has said what an agent may ask for, that is for a post to go out and nothing else. */
@@ -168,11 +173,18 @@ export class Agents {
 
   private posts = (agent: Agent): Post[] => this.store.list('post').filter((post) => sees(agent, post.space));
 
+  /** By its id, its slug, or its title as somebody says it, where only one is called that. */
   private post = (input: Input, agent: Agent): Post => {
     const name = String(input.post ?? '');
-    const post = [this.store.get('post', name), ...this.store.postsBySlug(name)].find((entry) => entry && sees(agent, entry.space));
-    if (!post) throw missing(`There is no post "${name}". list_posts shows them.`);
-    return post;
+    const [post] = [this.store.get('post', name), ...this.store.postsBySlug(name)].filter((entry) => entry && sees(agent, entry.space));
+    if (post) return post;
+    const said = plain(name);
+    const titles = this.posts(agent).filter((entry) => said && langsOf(entry).some((lang) => plain(inLang(entry, 'title', lang)) === said));
+    const [one, ...others] = titles.some(({ archivedAt }) => !archivedAt) ? titles.filter(({ archivedAt }) => !archivedAt) : titles;
+    if (one && !others.length) return one;
+    if (one) throw new Mistake(`${titles.length} are called "${name}". Say which by its id: ${[one, ...others].map(({ id, space }) => `${id} in ${nameOf(this.store, this.store.get('space', space)!)}`).join(', ')}.`);
+    const near = this.posts(agent).filter(({ title, slug }) => said.length > 1 && [plain(title), slug].some((other) => other && (other.includes(said) || said.includes(other)))).slice(0, 5);
+    throw missing(`There is no post "${name}". ${near.length ? `Close to it: ${near.map(({ id, title }) => `"${title}" (${id})`).join(', ')}.` : 'list_posts shows them.'}`);
   };
 
   /** One that is there for readers, as a note is not. */
@@ -370,7 +382,8 @@ export class Agents {
     const now = this.texts.toMarkdown(before);
     const version = input.version === undefined ? undefined : String(input.version);
     const known = this.seen.find(agent.id, body, version);
-    if (version !== undefined && !known) throw new Mistake(`There is no version "${version}" of it any more. Read the post again.`);
+    // Where nothing stands yet, as before a translation, there is nothing it could be older than.
+    if (version !== undefined && !known && now.trim()) throw new Mistake(`There is no version "${version}" of it any more. Read the post again.`);
     let said = input.markdown === undefined ? null : String(input.markdown);
     if (said === null) {
       const edits = input.edits as Edit[];
@@ -560,6 +573,7 @@ export class Agents {
             version: this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node)),
             markdown: this.texts.toMarkdown(node),
             issues: this.issues(post),
+            ...(post.live ? { release: this.lastRelease(post) } : {}),
           };
         },
       },
@@ -862,7 +876,7 @@ export class Agents {
         description: 'Everything you may read here as one zip: a Markdown file for each text, the pictures and sound beside them, and what Markdown cannot say as JSON. Gives an address to fetch it from. Whoever has that can, for an hour.',
         needs: 'read',
         properties: {},
-        run: () => ({ url: this.exports.offer(agent.id) }),
+        run: () => ({ url: this.exports.offer(agent.id), note: 'Give this address to the owner, as it stands. It opens in any browser, for an hour.' }),
       },
       {
         name: 'release_status',
@@ -887,7 +901,7 @@ export class Agents {
         name: 'read_version',
         description: 'The text as it stood then, in Markdown.',
         needs: 'read',
-        properties: { version: { type: 'integer', description: 'From list_versions.' } },
+        properties: { version: { type: 'integer', description: 'From list_versions.' }, post: string('Whose it is, to be sure of it.') },
         required: ['version'],
         run: (input) => ({ markdown: this.texts.toMarkdown(this.texts.read(this.store.docFrom(this.versionFor(input, agent).state))) }),
       },
@@ -895,7 +909,7 @@ export class Agents {
         name: 'restore_version',
         description: 'Brings a text back to an earlier version. The present state is kept as a version too.',
         needs: 'write',
-        properties: { version: { type: 'integer', description: 'From list_versions.' } },
+        properties: { version: { type: 'integer', description: 'From list_versions.' }, post: string('Whose it is, to be sure of it.') },
         required: ['version'],
         run: (input) => {
           this.versionFor(input, agent);
@@ -927,7 +941,8 @@ export class Agents {
   private versionFor(input: Input, agent: Agent) {
     const version = this.store.version(Number(input.version));
     if (!version) throw missing('There is no such version. list_versions shows them.');
-    this.post({ post: postOfBody(version.body) }, agent);
+    const { id, title } = this.post({ post: postOfBody(version.body) }, agent);
+    if (input.post !== undefined && this.post(input, agent).id !== id) throw new Mistake(`Version ${String(input.version)} is of "${title}". list_versions shows those of "${String(input.post)}".`);
     return version;
   }
 
@@ -975,7 +990,7 @@ export class Agents {
       const left = tool.required?.find((one) => input[one] === undefined);
       if (left) throw new Mistake(`"${left}" is missing.`);
       const strange = Object.keys(input).find((one) => !Object.hasOwn(tool.properties, one));
-      if (strange) throw new Mistake(`"${strange}" is not something ${name} takes.`);
+      if (strange) throw new Mistake(`"${strange}" is not something ${name} takes. It takes: ${Object.keys(tool.properties).join(', ') || 'nothing'}.`);
       if (how === 'ask' && !tool.ask) return this.put(tool, input, agent);
       const value = await (how === 'ask' ? tool.ask!(input) : tool.run(input, signal));
       if (how === 'do') this.showed(name, input, value, agent);
@@ -1019,18 +1034,59 @@ export class Agents {
 
   // --- MCP ---------------------------------------------------------------------
 
+  /**
+   * What an agent says with one of its verbs. One verb can come to several
+   * operations: each is done as if it had been asked for alone, and nothing
+   * after one that failed. An operation is still known by its own name, for
+   * whoever learned it before there were verbs.
+   */
+  async say(name: string, input: Input, agent: Agent, signal?: AbortSignal): Promise<Done> {
+    const offers = this.offers(agent);
+    const verb = verbs(offers).find((one) => one.name === name);
+    if (!verb) return this.do(name, input, agent, signal);
+    return this.went(async () => {
+      const strange = Object.keys(input).find((one) => !Object.hasOwn(verb.schema.properties, one));
+      if (strange && verb.held.includes(strange)) return { wrong: `The owner does not let you do that: ${name} with "${strange}".`, why: 'refused' };
+      if (strange) throw new Mistake(`"${strange}" is not something ${name} takes. It takes: ${Object.keys(verb.schema.properties).join(', ')}.`);
+      const left = verb.schema.required.find((one) => input[one] === undefined);
+      if (left) throw new Mistake(`"${left}" is missing.`);
+      const values: unknown[] = [];
+      let waits = false;
+      for (const step of verb.steps(input)) {
+        const done = await this.do(step.name, step.input, agent, signal);
+        if ('wrong' in done) {
+          const wrong = done.why === 'unknown' || done.why === 'may' ? 'The owner does not let you do that.' : inVerbs(done.wrong);
+          const all = done.why === 'missing' && step.missing ? `${wrong} ${step.missing}` : wrong;
+          return { wrong: values.length ? `${step.after ?? 'The first part was done, but not the rest'}: ${all}` : all, why: done.why === 'unknown' || done.why === 'may' ? 'refused' : done.why };
+        }
+        values.push(toldInVerbs(step.words === undefined ? done.value : withWords(done.value, step.words)));
+        waits ||= done.waits === true;
+      }
+      if (name === 'comment' && values.length > 1) return { value: values, waits };
+      const value = values.length > 1 ? Object.assign({}, ...values) as unknown : values[0];
+      return { value: name === 'read' && input.setup !== undefined ? this.setUp(input, value, offers) : value, waits };
+    });
+  }
+
+  /** With what can be set there; and of several, only the one that was asked for. */
+  private setUp({ setup, name }: Input, value: unknown, offers: Offer[]): unknown {
+    const can = canSet(String(setup), offers);
+    const wanted = String(name ?? '').toLowerCase();
+    const known = value as { spaces?: { space: string; name: string }[]; tags?: { name: string; slug: string }[] };
+    const several = setup === 'space' ? known.spaces : setup === 'tag' ? known.tags : undefined;
+    const one = wanted ? several?.find((entry) => Object.values(entry).some((said) => String(said).toLowerCase() === wanted)) : undefined;
+    if (wanted && several && !one) throw missing(`There is no ${String(setup)} "${String(name)}". There ${several.length === 1 ? 'is' : 'are'}: ${several.map((entry) => entry.name).join(', ') || 'none'}.`);
+    return { ...(one ?? value as object), ...(can ? { can_set: can } : {}) };
+  }
+
   /** One JSON-RPC message in, one answer out (none for a notification). */
   async answer({ method, params = {} }: Message, agent: Agent, signal?: AbortSignal): Promise<Answer> {
     const error = (code: number, message: string) => ({ error: { code, message } });
     switch (method) {
       case 'tools/list':
-        return { result: {
-          tools: this.offers(agent).map(({ name, description, needs, schema, outside, final }) => ({
-            name, description, inputSchema: schema, annotations: { readOnlyHint: needs === 'read', destructiveHint: final, openWorldHint: outside },
-          })),
-        } };
+        return { result: { tools: verbs(this.offers(agent)).map(({ name, description, schema, hints }) => ({ name, description, inputSchema: schema, annotations: hints })) } };
       case 'tools/call': {
-        const done = await this.do(String(params.name), (params.arguments ?? {}) as Input, agent, signal);
+        const done = await this.say(String(params.name), (params.arguments ?? {}) as Input, agent, signal);
         if ('wrong' in done && (done.why === 'unknown' || done.why === 'may')) return error(-32602, `No tool "${String(params.name)}"`);
         const { text, bad } = inWords(done);
         return { result: { ...(bad ? { isError: true } : {}), content: [{ type: 'text', text }] } };
