@@ -41,7 +41,7 @@ Agent 用 Markdown 写作，Markdown 没有的内容用 `:::gallery`、`:::callo
 Agent 能做的，脚本也能做，名字都一样，只是用访问密钥直接调用：
 
 ```sh
-curl https://write.example.com/v1/list_posts?status=draft \
+curl 'https://write.example.com/v1/list_posts?status=draft' \
   -H "Authorization: Bearer $KEY"
 
 curl https://write.example.com/v1/create_post \
@@ -52,7 +52,7 @@ curl https://write.example.com/v1/create_post \
 - `GET /v1` 返回这把密钥属于谁、能做什么。`GET /v1/openapi.json` 列出全部操作和参数，可以导入 API 客户端，也可以用来生成代码。
 - 只读的操作用 `GET`，其余都用 `POST` 加 JSON。
 - 需要你同意的操作返回 `202`，请求出现在**待处理**里。过后再发同一个请求，就能知道结果。
-- 出错时会说明原因：`{ "error": "missing", "message": "There is no post \"x\"." }`。
+- 出错时会说明原因：`{ "error": "missing", "message": "There is no such version." }`。
 - 可能重发的请求（比如断网之后），加上 `Idempotency-Key` 请求头，内容自己定。一天之内，同一个值只会执行一次。
 
 每个脚本单独用一把密钥，只给它需要的权限和空间。

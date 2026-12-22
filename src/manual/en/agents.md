@@ -41,7 +41,7 @@ One that may do everything can also have posts [read out](speech.md), which cost
 A script does what an agent does, by the same names, with an access key instead of a conversation:
 
 ```sh
-curl https://write.example.com/v1/list_posts?status=draft \
+curl 'https://write.example.com/v1/list_posts?status=draft' \
   -H "Authorization: Bearer $KEY"
 
 curl https://write.example.com/v1/create_post \
@@ -52,7 +52,7 @@ curl https://write.example.com/v1/create_post \
 - `GET /v1` says whose key it is and what it may do. `GET /v1/openapi.json` has every operation with all it takes, for API clients and code generators.
 - What only reads is a `GET`. Everything else is a `POST` with JSON.
 - What it may only do with your word answers `202` and waits in **For you**. The same request later says what became of it.
-- What goes wrong says why: `{ "error": "missing", "message": "There is no post \"x\"." }`.
+- What goes wrong says why: `{ "error": "missing", "message": "There is no such version." }`.
 - A request that may be sent twice, such as after a lost connection, takes an `Idempotency-Key` header with a text of your own. For a day, the same key does the same thing only once.
 
 Give each script a key of its own, and only the abilities and spaces it needs.
