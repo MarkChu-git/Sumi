@@ -8,8 +8,8 @@
   --page: light-dark(#fefefd, #191918);
   --raise: light-dark(#fff, #232322);
   --ink: light-dark(#262523, #e8e6e2);
-  --ink-2: light-dark(#65625d, #a8a59e);
-  --ink-3: light-dark(#7a7771, #868379);
+  --ink-2: light-dark(#5c5954, #a8a59e);
+  --ink-3: light-dark(#6e6b65, #908d83);
   --line: light-dark(rgb(38 37 35 / 0.08), rgb(255 253 249 / 0.07));
   --line-2: light-dark(rgb(38 37 35 / 0.16), rgb(255 253 249 / 0.16));
   --hover: light-dark(rgb(38 37 35 / 0.045), rgb(255 253 249 / 0.05));
@@ -454,7 +454,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .caps svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .row > .caps, .side-search .caps, .set-row .caps { color: var(--ink-2); }
 .caps { align-items: center; }
-.caps-then { margin: 0 2px; font-size: 11px; opacity: .6; }
+.caps-then { margin: 0 2px; font-size: 11px; }
 .caps kbd { transition: background 80ms, color 80ms, border-color 80ms; }
 :root[data-held] { --lit: var(--ink); --lit-ink: var(--raise); }
 :root[data-held~='mod'] :is(.guide-list, .awaited) kbd[data-hold='mod'], :root[data-held~='shift'] :is(.guide-list, .awaited) kbd[data-hold='shift'], :root[data-held~='alt'] :is(.guide-list, .awaited) kbd[data-hold='alt'] { border-color: transparent; background: var(--lit); color: var(--lit-ink); }
@@ -1805,8 +1805,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .prop-tall .field { min-height: 32px; }
 .prop-tall .field:is(textarea) { padding: 6px 10px; }
 .prop-section { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
-.prop-section h3 button { display: flex; align-items: center; gap: 4px; width: 100%; height: 32px; font-weight: 550; }
-.prop-section h3 .icon { color: var(--ink-3); transition: rotate 140ms var(--ease); }
+.prop-section h2 button { display: flex; align-items: center; gap: 4px; width: 100%; height: 32px; font-weight: 550; }
+.prop-section h2 .icon { color: var(--ink-3); transition: rotate 140ms var(--ease); }
 .prop-section [aria-expanded='true'] .icon { rotate: 90deg; }
 .prop-links a { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-inline: -8px; padding: 4px 8px; border-radius: 7px; }
 .prop-links a:hover { background: var(--hover); }
