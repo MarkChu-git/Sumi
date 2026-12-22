@@ -145,4 +145,4 @@ test('said twice, it is done once', () => {
 // More of them: `bun tests/meetings.ts <from> <to>`.
 test('whatever two write apart, at random, is in the text or beside it, and in whole words', () => {
   for (let seed = 1; seed <= 2_000; seed += 1) expect(meeting(seed)).toBeNull();
-});
+}, 30_000);

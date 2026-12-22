@@ -192,6 +192,8 @@ export interface ReleaseFields {
   url: string | null;
   error: string | null;
   liveAt: string | null;
+  /** Whether readers had it in their lists before this. */
+  before?: boolean;
 }
 
 /** What an agent would put where its remark stands. */
