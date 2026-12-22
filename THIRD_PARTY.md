@@ -9,6 +9,7 @@ These parts are not under the TuuHub License. Each keeps its own.
 | Shapes of drawn faces, `src/shared/face/draw.ts` | [boring-avatars](https://github.com/boringdesigners/boring-avatars), copyright (c) 2021 boringdesigners | MIT |
 | Their colours, `src/shared/face/palettes.ts` | [Nice Color Palettes](https://github.com/Jam3/nice-color-palettes), copyright (c) 2016 Jam3 | MIT |
 | Names and shapes of controls for widgets, `src/parts/ui.tsx` | [shadcn/ui](https://github.com/shadcn-ui/ui), copyright (c) 2023 shadcn | MIT |
+| Marks of Next.js, Astro, Hugo, Hexo and MCP, `src/client/signs.tsx` | [Simple Icons](https://github.com/simple-icons/simple-icons). The marks belong to their projects | CC0 |
 | Pictures, film and sound of the demo, `demo/media`, and where they appear in `.github/images` | Named one by one in [`demo/media/credits.ts`](demo/media/credits.ts) | [Unsplash](https://unsplash.com/license), [Pexels](https://www.pexels.com/license/), CC0 |
 
 The MIT licence:

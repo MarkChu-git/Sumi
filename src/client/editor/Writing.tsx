@@ -14,7 +14,7 @@ import { CjkTyping } from '../../shared/text/cjk.ts';
 import { textNodes } from '../../shared/text/nodes.ts';
 import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
-import { useShell } from '../App.tsx';
+import { useShell } from '../shell.ts';
 import { useDraws, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
@@ -49,12 +49,18 @@ import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
 import { Slash, SlashMenu, slashItems, type SlashItem, type SlashOptions } from './Slash.tsx';
 import { Toolbar, type ToolbarHandle } from './Toolbar.tsx';
 
+/** What a text can hold by itself. */
+const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule']);
+const refuse = () => Promise.reject(new Error('Nowhere to keep it'));
+
 export interface WritingProps {
   body: string;
   doc: Y.Doc;
   lang: string;
   editable?: boolean;
   scroller: HTMLElement | null;
+  /** Without a library behind it: nothing that has to be sent, kept or looked up for it is offered. */
+  bare?: boolean;
   /** Where the post is, which says what its site draws itself. */
   space?: string;
   /** How the text would stand without an agent's changes, while they are being looked at. */
@@ -88,7 +94,7 @@ const cards = (files: Parameters<typeof insertFiles>[2]) => {
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, space, before = null, edit, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, editable = true, scroller, bare = false, space, before = null, edit, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -116,12 +122,12 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
   const { music, credits } = useSettings();
   const takesSongs = useLatest(() => music);
   const files = React.useMemo(() => ({
-    picture: (file: File) => takePicture(file, body),
-    film: (file: File) => takeFilm(file, body),
-    sound: (file: File) => takeSound(file, body),
+    picture: bare ? refuse : (file: File) => takePicture(file, body),
+    film: bare ? refuse : (file: File) => takeFilm(file, body),
+    sound: bare ? refuse : (file: File) => takeSound(file, body),
     hand,
     onTrouble: (message: string) => say(message, { bad: true }),
-  }), [body]);
+  }), [body, bare]);
 
   const editor = useEditor({
     editable,
@@ -154,8 +160,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
-      attributes: { class: 'prose', lang, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: lang.startsWith('zh') ? 'false' : 'true' },
-    }), [lang]),
+      attributes: { class: bare ? 'prose doc' : 'prose', lang, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: lang.startsWith('zh') ? 'false' : 'true' },
+    }), [lang, bare]),
   }, [doc]);
 
   const told = useLatest((next: Editor | null) => onEditor?.(next));
@@ -206,8 +212,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
   React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);
 
   const items = React.useMemo(
-    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (id !== 'music' || music) && (id !== 'credit' || credits)),
-    [credit, openHelp, blocks, music, credits],
+    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits))),
+    [credit, openHelp, blocks, music, credits, bare],
   );
 
   React.useLayoutEffect(() => { itemsNow.current = items; });

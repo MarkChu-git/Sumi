@@ -14,7 +14,8 @@ import { languageName, ownName, usePosts, useSettings, useWorld } from './librar
 import { FONT_NAMES, isInk, loadFace } from './look.ts';
 import { Logo } from './Marks.tsx';
 import type { Imported, Shelf } from './outside/import.ts';
-import { Area, Group, Head, Line, NoAnswer, SetRow as Row, Tabs } from './parts.tsx';
+import { Head } from './Head.tsx';
+import { Area, Group, Line, NoAnswer, SetRow as Row, Tabs } from './parts.tsx';
 import { addPasskey } from './passkey.ts';
 import { go, Link, to, type Section } from './route.ts';
 import { KEYS } from './shortcuts.ts';

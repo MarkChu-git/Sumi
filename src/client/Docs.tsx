@@ -4,22 +4,28 @@
 import * as React from 'react';
 
 import { relay, t, tongue } from '../shared/words.ts';
+import { copyOf, swapCopy, useHasCopy, useTurn } from './copies.ts';
+import type { Desk } from './Desk.tsx';
 import { placeOf, readDoc, SHELF, type Doc } from './docs.ts';
-import { Icon, type IconName } from './icons.tsx';
-import { Head } from './parts.tsx';
+import { DocEnd, DocFace, Shelf, type DocLink, type Entry } from './DocsParts.tsx';
+import { Head } from './Head.tsx';
+import { Icon } from './icons.tsx';
 import { go, leaveDocs, Link, to, useHash } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { closeShortcuts, useEscape, useShortcutsOpen } from './Shortcuts.tsx';
+import { DocSign, Ring } from './signs.tsx';
 import { late } from './sync/renew.ts';
 import { callTab } from './tab.ts';
-import { Button, composing, fadeOut, keys, Menu, NARROW, Pop, useMedia } from './ui/ui.tsx';
+import { Button, composing, fadeOut, keys, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
 
 const FILES = import.meta.glob<string>('../manual/{en,zh}/*.md', { query: '?raw', import: 'default' });
 const fileOf = (id: string) => FILES[`../manual/${tongue}/${id}.md`] ?? FILES[`../manual/en/${id}.md`];
 
-const GROUPS = SHELF.map(({ name, docs }) => ({ name: t(name), docs: docs.filter(([id]) => fileOf(id)).map(([id, name, icon]): [string, string, IconName] => [id, relay(name), icon]) })).filter(({ docs }) => docs.length);
+const GROUPS = SHELF.map(({ name, docs }) => ({ name: t(name), docs: docs.filter(([id]) => fileOf(id)).map(([id, name, icon]): Entry => [id, relay(name), icon]) })).filter(({ docs }) => docs.length);
 export const DOCS = GROUPS.flatMap(({ docs }) => docs);
 export const docTitle = (id: string): string | undefined => DOCS.find(([other]) => other === id)?.[1];
+
+const DocA: DocLink = ({ doc, ...rest }) => <Link to={to.doc(doc)} {...rest} />;
 
 const read = new Map<string, Promise<Doc>>();
 /** Those that are here, to be shown without a wait. */
@@ -31,17 +37,35 @@ function load(id: string): Promise<Doc> {
     doc = file ? late(file).then((source) => readDoc(source, { origin: window.location.origin, keys })) : Promise.reject(new Error('No such page'));
     read.set(id, doc);
     // Without a network it may work the next time.
-    doc.then((text) => here.set(id, text), () => read.delete(id));
+    doc.then((text) => { if (!here.has(id)) here.set(id, text); }, () => read.delete(id));
   }
   return doc;
 }
 
 /** So that the first page is there with everything around it. */
-export const ready = (id: string): Promise<unknown> => load(id).catch(() => undefined);
+export async function ready(id: string): Promise<void> {
+  takeOver(id);
+  await Promise.all([here.has(id) || load(id).catch(() => undefined), copyOf(id) && bringDesk().catch(() => undefined)]);
+}
+
+/** How far down somebody was in the page as it came from the server. */
+let scrolled = 0;
+/** The text may have come with the page, and need not be asked for again. */
+function takeOver(id: string): void {
+  const text = document.querySelector<HTMLElement>('#root .doc[data-of]');
+  if (text?.dataset.of !== `${tongue}/${id}`) return;
+  here.set(id, { title: text.querySelector('h1')?.textContent ?? '', html: text.innerHTML, parts: [] });
+  scrolled = text.closest('.scroll')?.scrollTop ?? 0;
+}
+
+// The editor is as large as the rest of the app, so it comes when somebody writes.
+let desk: typeof Desk | null = null;
+const bringDesk = async () => { desk ??= (await late(() => import('./Desk.tsx'))).Desk; return desk; };
 
 function useDoc(id: string): Doc | 'missing' | null {
   const [doc, setDoc] = React.useState<{ id: string; doc: Doc | 'missing' } | null>(null);
   React.useEffect(() => {
+    if (here.has(id)) return undefined;
     let current = true;
     load(id).then((doc) => current && setDoc({ id, doc }), () => current && setDoc({ id, doc: 'missing' }));
     return () => { current = false; };
@@ -49,12 +73,18 @@ function useDoc(id: string): Doc | 'missing' | null {
   return doc?.id === id ? doc.doc : here.get(id) ?? null;
 }
 
-/** The text itself. `at` is the heading to begin with. */
-function Text({ id, at, onGo }: { id: string; at: string; onGo: (id: string, at: string) => void }) {
+/** Where in the text to begin to write, on the screen. */
+export interface Spot { x: number; y: number }
+
+/** The text itself. `at` is the heading to begin with. `onWrite`: somebody pressed on a word to write there. */
+function Text({ id, at, onGo, onWrite }: { id: string; at: string; onGo: (id: string, at: string) => void; onWrite?: (spot: Spot) => void }) {
   const doc = useDoc(id);
   const box = React.useRef<HTMLElement>(null);
   React.useLayoutEffect(() => {
     if (!doc) return;
+    const was = scrolled;
+    scrolled = 0;
+    if (was) { box.current?.closest('.scroll')?.scrollTo({ top: was }); return; }
     const heading = at && box.current?.querySelector(`#${CSS.escape(at)}`);
     if (heading) heading.scrollIntoView({ block: 'start' }); else box.current?.closest('.scroll')?.scrollTo({ top: 0 });
   }, [doc, at]);
@@ -66,11 +96,14 @@ function Text({ id, at, onGo }: { id: string; at: string; onGo: (id: string, at:
       className="doc"
       // Written in this repository and put in when it was built.
       dangerouslySetInnerHTML={{ __html: doc.html }}
+      // By the time the button comes up, much of the editor is there.
+      onPointerDown={onWrite && ((event) => { if (event.pointerType === 'mouse' && event.button === 0) void bringDesk().catch(() => undefined); })}
       onClick={(event) => {
         const href = event.target instanceof Element ? event.target.closest('a')?.getAttribute('href') : null;
+        if (!href && onWrite && (event.nativeEvent as PointerEvent).pointerType === 'mouse' && window.getSelection()?.isCollapsed) { onWrite({ x: event.clientX, y: event.clientY }); return; }
         if (!href || !/^(?:\/docs\/|#)/u.test(href) || event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
-        const [page, place = ''] = href.replace('/docs/', '').split('#');
+        const [page, place = ''] = href.replace(/^\/docs\/(?:(?:en|zh)\/)?/u, '').split('#');
         onGo(page || id, place);
       }}
     />
@@ -141,7 +174,7 @@ async function find(query: string): Promise<Hit[]> {
 const open_ = (hit: Pick<Hit, 'id' | 'at'>) => go(to.doc(hit.id, hit.at));
 
 /** The list beside them. */
-export function DocsList({ doc, onHide }: { doc: string; onHide?: () => void }) {
+export function DocsList({ doc, alone, onHide }: { doc: string; alone?: boolean; onHide?: () => void }) {
   const [query, setQuery] = React.useState('');
   const [found, setFound] = React.useState<Hit[]>([]);
   const [active, setActive] = React.useState(0);
@@ -156,7 +189,9 @@ export function DocsList({ doc, onHide }: { doc: string; onHide?: () => void }) 
   return (
     <>
       <div className="side-top">
-        <button type="button" className="side-back" onClick={leaveDocs}><Icon name="left" /><span>{t('Docs')}</span></button>
+        {alone
+          ? <a href="/" className="side-back"><Ring /><span>{t('Inkstone docs')}</span></a>
+          : <button type="button" className="side-back" onClick={leaveDocs}><Icon name="left" /><span>{t('Docs')}</span></button>}
         {onHide && <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />}
       </div>
       <label className="side-search">
@@ -192,12 +227,7 @@ export function DocsList({ doc, onHide }: { doc: string; onHide?: () => void }) 
             ))}
             {!found.length && <li className="side-none">{t('No results')}</li>}
           </ul>
-        ) : GROUPS.map(({ name, docs }) => (
-          <section key={name}>
-            <h2>{name}</h2>
-            <ul>{docs.map(([id, title, icon]) => <li key={id}><Link to={to.doc(id)} className="side-row" aria-current={id === doc ? 'page' : undefined}><Icon name={icon} /><span className="row-label">{title}</span></Link></li>)}</ul>
-          </section>
-        ))}
+        ) : <Shelf groups={GROUPS} doc={doc} A={DocA} />}
       </div>
     </>
   );
@@ -209,35 +239,57 @@ export function DocsPage({ doc, sideOpen, alone }: { doc: string; sideOpen: bool
   const text = useDoc(doc);
   const title = text && text !== 'missing' ? text.title : '';
   React.useEffect(() => { if (title) callTab(title, t('Inkstone docs')); }, [title]);
-  const index = DOCS.findIndex(([id]) => id === doc);
-  const near = index < 0 ? [] : ([[DOCS[index - 1], 'left'], [DOCS[index + 1], 'right']] as const);
+  const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
+
+  const changed = useHasCopy(doc);
+  /** Which page is written in, and where that began. */
+  const [begun, setBegun] = React.useState<{ doc: string; spot?: Spot } | null>(null);
+  const turn = useTurn(doc);
+  const writes = changed || begun?.doc === doc;
+  const [Desk, setDesk] = React.useState(() => desk);
+  const waits = writes && !Desk;
+  React.useEffect(() => {
+    if (waits) bringDesk().then((it) => setDesk(() => it), () => { setBegun(null); say(t('Did not load'), { bad: true }); });
+  }, [waits]);
+  const restore = () => {
+    const was = copyOf(doc);
+    const to = (copy: typeof was) => { swapCopy(doc, copy); setBegun(null); };
+    to(null);
+    say(t('Restored'), { action: { label: t('Undo'), run: () => to(was) } });
+  };
+
   return (
     <>
       <Head sideOpen={sideOpen || Boolean(alone)}>
         {!sideOpen && (
-          <Pop label={t('Docs')} button={(props) => <Button {...props}>{t('Docs')}<Icon name="down" size={12} /></Button>}>
-            {(close) => <Menu onDone={close} items={GROUPS.flatMap(({ docs }, group) => docs.map(([id, label, icon], index) => ({ id, label, icon, checked: id === doc, apart: group > 0 && index === 0, run: () => go(to.doc(id)) })))} />}
+          <Pop label={t('Docs')} button={(props) => <Button {...props}>{alone && <Ring size={18} />}{t('Docs')}<Icon name="down" size={12} /></Button>}>
+            {(close) => <Menu onDone={close} items={GROUPS.flatMap(({ docs }, group) => docs.map(([id, label, icon], index) => ({ id, label, icon: <DocSign doc={id} icon={icon} />, checked: id === doc, apart: group > 0 && index === 0, run: () => go(to.doc(id)) })))} />}
           </Pop>
         )}
+        <span className="head-space" />
+        {writes && !waits && <span className="doc-mine">{t('Only in this browser')}</span>}
+        {changed && <Button icon="again" onClick={restore}>{t('Restore original')}</Button>}
+        {(!writes || waits) && <Button icon="pencil" disabled={!title} aria-busy={waits || undefined} onPointerEnter={() => void bringDesk().catch(() => undefined)} onClick={() => setBegun({ doc })}>{t('Edit@text')}</Button>}
       </Head>
-      <div className="scroll">
+      <div ref={setScroller} className="scroll">
         <div className="doc-page">
-          <Text id={doc} at={at} onGo={(id, place) => open_({ id, at: place })} />
-          <nav className="doc-near" aria-label={t('Docs')}>
-            {near.map(([other, side]) => other && <Link key={side} to={to.doc(other[0])} data-side={side}>{side === 'left' && <Icon name="left" />}{other[1]}{side === 'right' && <Icon name="right" />}</Link>)}
-          </nav>
+          <DocFace groups={GROUPS} doc={doc} />
+          {writes && Desk && text && text !== 'missing'
+            ? <Desk key={`${doc} ${turn}`} id={doc} original={text} spot={begun?.spot} begun={begun?.doc === doc} scroller={scroller} />
+            : <Text id={doc} at={at} onGo={(id, place) => open_({ id, at: place })} onWrite={(spot) => setBegun({ doc, spot })} />}
+          <DocEnd groups={GROUPS} doc={doc} label={t('Docs')} A={DocA} />
         </div>
       </div>
     </>
   );
 }
 
-/** For somebody who is not signed in, perhaps because they cannot. */
+/** Without the app: for somebody who comes to read, or cannot sign in. */
 export function DocsDoor({ doc }: { doc: string }) {
   const narrow = useMedia(NARROW);
   return (
     <div className="app" data-side={!narrow || undefined}>
-      {!narrow && <div className="side"><nav aria-label={t('Docs')}><DocsList doc={doc} /></nav></div>}
+      {!narrow && <div className="side"><nav aria-label={t('Docs')}><DocsList alone doc={doc} /></nav></div>}
       <main className="sheet"><DocsPage alone doc={doc} sideOpen={!narrow} /></main>
     </div>
   );

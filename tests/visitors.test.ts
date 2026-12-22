@@ -238,6 +238,11 @@ test('a search engine finds the first page and the manual in both languages, and
   expect(astro.page).toContain(`hreflang="zh" href="${site}/docs/zh/astro"`);
   expect(JSON.parse(astro.facts!)['@graph']).toHaveLength(3);
   expect(await read('/docs/zh/astro')).toMatchObject({ lang: 'zh', at: `${site}/docs/zh/astro` });
+  // It is all there, and the rest of the app is not asked for.
+  expect(astro.page).toContain('data-of="en/astro"');
+  expect(astro.page).not.toMatch(/rel="(?:prefetch|later)"/u);
+  expect((await read('/docs/start')).page).toContain('<kbd>Ctrl K</kbd>');
+  expect((await read('/docs/start', { 'user-agent': 'Mozilla/5.0 (Macintosh)' })).page).toContain('<kbd>⌘K</kbd>');
   expect((await read('/docs')).at).toBe(`${site}/docs/start`);
   for (const path of ['/p/any', '/settings', '/docs/none', '/read/']) expect([path, (await read(path)).left]).toEqual([path, true]);
 
