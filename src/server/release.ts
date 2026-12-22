@@ -5,10 +5,12 @@
 import { createHmac } from 'node:crypto';
 
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
+import { authorLook } from '../shared/face/address.ts';
 import { addressOf, authorsOf, bodyId, hasNews, inLang, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Outlets } from './outlets.ts';
+import { looksIn } from './people.ts';
 import type { Sites } from './sites.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -168,6 +170,7 @@ export class Releases {
   compose(post: Post, release: string, now = new Date().toISOString(), texts: CheckedText[] = this.read(post)): Published {
     const written = texts.filter((text) => text.lang === post.lang || !isBlank(text));
     const tags = this.store.list('tag');
+    const looks = looksIn(this.store.db);
     const absolute = (address: string) => (address.startsWith('/') ? new URL(address, this.config.origin).href : address);
     return {
       release,
@@ -176,7 +179,7 @@ export class Releases {
       visibility: post.visibility,
       featured: post.featured,
       tags: post.tags.flatMap((tag) => tags.filter((known) => known.id === tag)).map((tag) => ({ slug: tag.slug, name: tag.name, names: perLanguage(tag, 'name') })),
-      authors: authorsOf(post, this.store.settings).map(({ name, url, avatar, bio }) => ({ name, url, avatar: absolute(avatar), bio })),
+      authors: authorsOf(post, this.store.settings).map((author) => ({ name: author.name, url: author.url, avatar: absolute(authorLook(author, looks)), bio: author.bio })),
       credits: post.credits,
       shareImage: post.shareImage,
       shareImageAlt: post.shareImageAlt,

@@ -143,12 +143,12 @@ export class Visitors {
   }
 
   /** What the visitor said at the door: the site goes by it, and they are who wrote the posts. */
-  private introduce(id: string, { site, name, face }: { site?: unknown; name?: unknown; face?: unknown }): void {
+  private introduce(id: string, { site, name, avatar }: { site?: unknown; name?: unknown; avatar?: unknown }): void {
     const { auth, store } = this.visitor(id).app;
     const words = (said: unknown) => String(typeof said === 'string' ? said : '').trim().slice(0, 80);
     const before = auth.person(OWNER)!;
     const [first, ...others] = store.settings.authors;
-    auth.setPerson(OWNER, words(name) || before.name, before.email, face);
+    auth.setPerson(OWNER, words(name) || before.name, before.email, avatar);
     const called = auth.person(OWNER)!.name;
     store.set('settings', SETTINGS, {
       ...(words(site) ? { name: words(site) } : {}),
@@ -256,7 +256,7 @@ export class Visitors {
       if (request.method !== 'POST') return Response.json({ error: '' }, { status: 405 });
       // Another tab was faster.
       if (id) return this.enter(request, id);
-      const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; face?: unknown };
+      const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown };
       const token = this.make(from);
       if (!token) return Response.json({ error: 'full' }, { status: 503 });
       this.introduce(hash(token), said);
@@ -269,7 +269,7 @@ export class Visitors {
     }
 
     if (request.method !== 'GET' && request.method !== 'HEAD' || area === 'sync') return Response.json({ error: 'login' }, { status: 401 });
-    if (request.headers.get('sec-fetch-dest') === 'document' && !/^(?:read|draft|n|widget|media)$/u.test(area ?? '') && !this.room(this.from(request, server))) return full(request);
+    if (request.headers.get('sec-fetch-dest') === 'document' && !/^(?:read|draft|n|widget|media|face)$/u.test(area ?? '') && !this.room(this.from(request, server))) return full(request);
     const answer = await this.demo.fetch(request, { upgrade: () => null, wait: () => undefined }) as Response;
     // Posts nobody wrote are not for a search engine. What is, share.ts says.
     if (area === 'read' || area === 'draft') answer.headers.set('X-Robots-Tag', 'noindex');

@@ -134,7 +134,8 @@ export interface Peer { to: Pick<App, 'lines' | 'leave' | 'hear'>; session: stri
 
 export const sockets: Bun.WebSocketHandler<Peer> = {
   maxPayloadLength: 64 * 1024 * 1024,
-  idleTimeout: 60,
+  // In seconds. For as long the others see somebody whose line went dead without a word.
+  idleTimeout: 30,
   perMessageDeflate: true,
   open(socket) {
     const line: Line = {

@@ -220,14 +220,15 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-demo button:hover { background: var(--hover); color: var(--ink); }
 .side-foot { flex: none; padding: 8px 10px 12px; }
 .side-me { height: 38px; padding-left: 5px; gap: 7px; color: var(--ink); }
-.face { display: inline-grid; flex: none; place-items: center; text-align: center; border-radius: 50%; background: var(--press); font-weight: 600; line-height: 1; color: var(--ink-2); object-fit: cover; }
+.face { flex: none; border-radius: 50%; background: var(--press); object-fit: cover; }
 /* A drawn one: face/draw.ts makes hard shapes, and a wash is softened here, by the same part of its size everywhere. */
 .face-drawn { display: block; overflow: hidden; background: none; clip-path: circle(50%); }
 .face-drawn svg { display: block; width: 100%; height: 100%; }
 .face-wash { overflow: visible; filter: blur(calc(var(--face, 24px) * 0.088)); }
 .face-own { flex: none; border-radius: 50%; touch-action: none; user-select: none; -webkit-touch-callout: none; transition: scale 160ms var(--ease); }
 .face-own:is(:active, [aria-expanded='true']) { scale: 0.88; }
-.face-own .face { animation: face-lands 360ms var(--spring); }
+.face-own[aria-busy] { opacity: 0.5; }
+.face-own .face { display: block; animation: face-lands 360ms var(--spring); }
 @keyframes face-lands { from { opacity: 0.3; scale: 0.6; } }
 /* No size of its own: it stands on the middle of the face it came from, and they go out from there. */
 .face-fan { position: fixed; z-index: 90; inset: auto; width: 0; height: 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; pointer-events: none; }
@@ -242,7 +243,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .face-fan button:hover { scale: 1.1; }
 .face-fan button:active { scale: 0.92; }
 .face-fan button[data-folded], .face-fan:not([data-out]) button { transform: none; scale: 0.4; opacity: 0; transition: transform 180ms ease-in, scale 180ms ease-in, opacity 140ms; }
-.face-fan [data-at='more'] { display: grid; place-items: center; background: var(--raise); box-shadow: var(--shadow); color: var(--ink); }
+.face-fan :is([data-at='more'], [data-at='file']) { display: grid; place-items: center; background: var(--raise); box-shadow: var(--shadow); color: var(--ink); }
 .face-fan [data-at='more'] .icon { rotate: calc(var(--turn) * 360deg); transition: rotate 460ms var(--ease); }
 
 .row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -635,8 +636,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .writers { display: grid; }
 .writer { display: flex; gap: 16px; padding: 18px 0; }
 .writer + .writer { border-top: 1px solid var(--line); }
-.writer-face { flex: none; align-self: flex-start; border-radius: 50%; }
-.writer-face:hover { opacity: 0.8; }
+.writer > :is(.face, .face-own) { align-self: flex-start; }
 .writer-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .writer-name { display: flex; align-items: center; gap: 8px; }
 .writer-first { flex: none; color: var(--ink-3); }
@@ -817,47 +817,63 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 
 /* The door: the stone on the left, what it asks on the right. When it opens, the
    stone goes to the logo's place and the page behind it shows. */
-.door { position: fixed; z-index: 70; inset: 0; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; overflow: hidden auto; background: var(--ground); }
+.door { position: fixed; z-index: 70; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; overflow: hidden auto; background: var(--ground); }
 .door-brand { position: absolute; top: 24px; left: 28px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
 .door-tongue { position: absolute; z-index: 1; top: 20px; right: 24px; font-size: 14px; }
 .door-tongue button[aria-pressed='true'] { background: none; }
 .door-tongue button:not([aria-pressed='true']) { color: var(--ink-3); }
-.door-you { display: flex; align-items: end; gap: 12px; }
+.door-you { display: flex; align-items: end; gap: 16px; }
 .door-you > label { flex: 1; min-width: 0; }
-.door-ask > .door-you { display: flex; order: 0; margin-top: 0; }
+.door-ask > .door-you { flex-wrap: nowrap; align-items: end; gap: 16px; order: 0; margin-top: 0; }
 .door-well { display: grid; place-items: center; }
 .stone { width: min(100%, 88dvh, 780px); aspect-ratio: 1; color: var(--ink); touch-action: pan-y; }
 .stone-flat { display: grid; place-items: center; }
-.door-ask { display: grid; justify-self: start; gap: 16px; width: min(336px, 100%); margin-left: clamp(0px, 3vw, 64px); animation: door-ask 500ms var(--ease) backwards; }
+.door-ask { display: grid; justify-self: start; gap: 22px; width: min(344px, 100%); margin-left: clamp(0px, 3vw, 64px); animation: door-ask 500ms var(--ease) backwards; }
 @keyframes door-ask { from { opacity: 0; translate: 0 8px; } }
-.door-ask header { display: grid; gap: 8px; margin-bottom: 10px; }
-.door-ask header .logo { margin-bottom: 6px; }
-.door-ask h1 { font-size: 28px; font-weight: 600; line-height: 38px; letter-spacing: -0.012em; overflow-wrap: anywhere; text-wrap: balance; }
-.door-ask p { color: var(--ink-2); font-size: 15px; line-height: 24px; }
-.door-ask label { display: grid; gap: 7px; color: var(--ink-2); font-size: 14px; }
-.door-ask label input { width: 100%; height: 46px; padding: 0 14px; border-radius: 11px; background: var(--page); box-shadow: 0 0 0 1px var(--line-2); color: var(--ink); font-size: 16px; transition: box-shadow var(--quick); }
-.door-ask label input:focus { box-shadow: 0 0 0 1.5px var(--ink-2); }
-.door-ask > div { display: grid; gap: 8px; margin-top: 10px; }
+.door-ask header { display: grid; gap: 10px; margin-bottom: 14px; }
+.door-ask header .logo { margin-bottom: 10px; }
+.door-ask h1 { font-family: 'Source Serif 4 Variable', 'Noto Serif SC Variable', 'Songti SC', serif; font-size: 34px; font-weight: 500; line-height: 46px; overflow-wrap: anywhere; text-wrap: balance; transition: opacity 300ms; }
+.door-ask h1:not([data-here]) { opacity: 0; }
+.door-ask p { color: var(--ink-3); font-size: 14px; line-height: 22px; }
+/* Written on a line, not into a box: the words then stand right under the title. */
+.door-ask label { display: grid; color: var(--ink-3); font-size: 13px; }
+.door-ask label input { width: 100%; height: 42px; padding: 0; border-radius: 0; background: linear-gradient(var(--ink), var(--ink)) 0 100% / 0 1.5px no-repeat, linear-gradient(var(--line-2), var(--line-2)) 0 100% / 100% 1px no-repeat; box-shadow: none; color: var(--ink); font-size: 17px; transition: background-size 420ms var(--ease); }
+.door-ask label input:focus { outline: none; background-size: 100% 1.5px, 100% 1px; }
+/* The browser paints what it filled in itself, and only lets a shadow over that. */
+.door-ask label input:autofill { box-shadow: inset 0 0 0 60px var(--ground), inset 0 -1px var(--line-2); -webkit-text-fill-color: var(--ink); }
+.door-ask > div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 12px; }
 .door-ask > header + div { margin-top: 0; }
-.door-ask .button { height: 46px; border-radius: 11px; font-size: 15px; }
-.door-ask .door-less, .door-ask .door-less:hover:not(:disabled) { justify-self: start; height: 32px; padding: 0; background: none; color: var(--ink-3); font-size: 14px; }
+.door-ask .button[type='submit'] { height: 42px; padding: 0 24px; border-radius: 21px; font-size: 14.5px; }
+.door-ask .door-less, .door-ask .door-less:hover:not(:disabled) { height: 32px; padding: 0; background: none; color: var(--ink-3); font-size: 14px; }
 .door-ask .door-less:hover:not(:disabled) { color: var(--ink); }
 .door-ask code { font: 13px var(--code); color: var(--ink); }
-/* What went wrong stands between what was typed and the button. */
 .door-ask > div { order: 2; }
-.door-ask > :is(.door-less, .door-less ~ p:not([role])) { order: 3; }
+.door-ask > .door-lost { order: 3; }
 .door-ask [role='alert'] { order: 1; color: var(--danger); font-size: 14px; }
+/* The maker's row, as on their other sites. */
+.maker { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 0 28px; padding: 16px 0 max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }
+.maker a { display: flex; align-items: center; gap: 12px; color: inherit; }
+.maker svg { flex: none; width: 40px; height: 40px; }
+.maker path { stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.maker .maker-dots { stroke-width: 0.56; stroke-linecap: round; vector-effect: none; opacity: 0.2; color: var(--ink); }
+.maker .maker-frame { opacity: 0.45; color: var(--ink); }
+.maker .maker-wave { fill: var(--ground); color: var(--ink); transition: fill 300ms; }
+.maker b { color: var(--ink); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; transition: text-decoration-color var(--quick); }
+@media (hover: hover) { .maker a:hover .maker-wave { fill: var(--ink); } .maker a:hover b { text-decoration-color: currentColor; } }
 .door[data-open] { background: transparent; pointer-events: none; transition: background-color 450ms 750ms; }
-.door[data-open] :is(.door-ask, .door-brand, .door-tongue) { opacity: 0; animation: none; transition: opacity 250ms; }
+.door[data-open] :is(.door-ask, .door-brand, .door-tongue, .maker) { opacity: 0; animation: none; transition: opacity 250ms; }
 .door[data-open] .stone { transition: transform 950ms 450ms cubic-bezier(0.55, 0, 0.12, 1), opacity 500ms 450ms; }
 @media (max-width: 860px) {
-  .door { grid-template-columns: 100%; align-content: start; padding: calc(52px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom)); }
+  .door { grid-template: auto 1fr auto / 100%; align-items: start; padding: calc(52px + env(safe-area-inset-top)) 24px 0; }
   .door-tongue { top: calc(12px + env(safe-area-inset-top)); right: 14px; }
   .door-brand { top: calc(18px + env(safe-area-inset-top)); left: 20px; }
+  .maker { margin: 16px 0 0; }
+  .maker p { display: none; }
   .stone { width: min(304px, 40dvh); }
   .door-ask { justify-self: center; width: 100%; max-width: 400px; margin: 0; }
-  .door-ask h1 { font-size: 25px; line-height: 34px; }
+  .door-ask h1 { font-size: 29px; line-height: 40px; }
 }
+@media (min-width: 861px) and (max-height: 600px) { .door-ask { padding-top: 60px; } }
 @media (prefers-reduced-motion: reduce) { .door-ask { animation: none; } }
 .login { display: grid; gap: 14px; justify-items: center; align-content: center; min-height: 100dvh; padding: 24px; color: var(--ink-2); text-align: center; }
 .login h1 { font-size: 20px; font-weight: 600; color: var(--ink); }
