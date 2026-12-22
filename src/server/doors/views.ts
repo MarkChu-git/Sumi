@@ -82,7 +82,7 @@ export const views = ({ config, store, sites, releases, drafts, guests, files, c
       const head = Object.entries(face ? { title: face.title || name, site_name: name, description: face.opening } : {})
         .map(([property, content]) => (content ? `<meta property="og:${property}" content="${quote(content)}">` : '')).join('');
       const page = (await pages.index())
-        .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(face ? `${face.title || name} · ${name}` : name)}</title>${head}`)
+        .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(face ? `${face.title || name} - ${name}` : name)}</title>${head}`)
         .replace(/<link rel="manifest"[^>]*>/u, '');
       return new Response(page, { status: note ? 200 : 404, headers: { ...guard(), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
     })

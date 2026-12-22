@@ -5,6 +5,7 @@ import { api, type Asking, type Permission, type Problem } from './api.ts';
 import { AgentMark, Logo } from './Marks.tsx';
 import { Levels } from './parts.tsx';
 import { Reach } from './Reach.tsx';
+import { callTab, markTab } from './tab.ts';
 import { Button } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
 
@@ -25,6 +26,7 @@ export function Authorize({ me }: { me: { name: string; logo: string; logoInk: b
   const [spaces, setSpaces] = React.useState<string[] | null>(null);
   const [state, setState] = React.useState<'asking' | 'busy' | 'done'>('asking');
 
+  React.useEffect(() => { callTab(app?.name, me.name); markTab(me); }, [app, me]);
   React.useEffect(() => {
     api.askedIn(asked).then((answer) => {
       if ('problem' in answer) return setProblem(PROBLEMS[answer.problem]);

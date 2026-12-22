@@ -1,4 +1,4 @@
-# 接到 Astro
+# 发布到 Astro
 
 从零开始，到文章出现在你自己的 Astro 网站上。Inkstone 的文章会代替内容集合里的 Markdown 文件，主题不用改。
 

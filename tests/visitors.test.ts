@@ -221,6 +221,54 @@ test('its address, passed on, brings a picture and a line', async () => {
   expect(await (await crawler.ask('GET', '/read/')).text()).not.toContain('/share.png');
 });
 
+test('a search engine finds the first page and the manual in both languages, and nothing else', async () => {
+  const site = 'http://localhost:4798';
+  const crawler = browser((await place()).at);
+  const read = async (path: string, headers = {}) => {
+    const answer = await crawler.ask('GET', path, undefined, headers);
+    const page = await answer.text();
+    const one = (pattern: RegExp) => pattern.exec(page)?.[1];
+    return { page, left: /name="robots" content="noindex"/u.test(page) || answer.headers.get('x-robots-tag') === 'noindex', lang: one(/<html lang="(\w+)"/u), title: one(/<title>([^<]*)</u), at: one(/rel="canonical" href="([^"]*)"/u), facts: one(/ld\+json">(.*?)<\/script>/u) };
+  };
+  expect(await read('/')).toMatchObject({ left: false, lang: 'en', title: 'Inkstone - Self-hosted blog editor', at: `${site}/` });
+  expect(await read('/', { 'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8' })).toMatchObject({ lang: 'zh', at: `${site}/` });
+  const astro = await read('/docs/astro');
+  expect(astro).toMatchObject({ left: false, lang: 'en', title: 'Publish to Astro - Inkstone docs', at: `${site}/docs/astro` });
+  expect(astro.page).toContain('<h1 id="publish-to-astro">');
+  expect(astro.page).toContain(`hreflang="zh" href="${site}/docs/zh/astro"`);
+  expect(JSON.parse(astro.facts!)['@graph']).toHaveLength(3);
+  expect(await read('/docs/zh/astro')).toMatchObject({ lang: 'zh', at: `${site}/docs/zh/astro` });
+  expect((await read('/docs')).at).toBe(`${site}/docs/start`);
+  for (const path of ['/p/any', '/settings', '/docs/none', '/read/']) expect([path, (await read(path)).left]).toEqual([path, true]);
+
+  expect(await (await crawler.ask('GET', '/robots.txt')).text()).toContain(`Sitemap: ${site}/sitemap.xml`);
+  const listed = [...(await (await crawler.ask('GET', '/sitemap.xml')).text()).matchAll(/<loc>([^<]*)<\/loc>/gu)].map(([, at]) => at!);
+  expect(listed.length).toBeGreaterThan(20);
+  for (const at of listed) expect((await read(at.slice(site.length))).at).toBe(at);
+  // What a visitor writes is theirs.
+  await crawler.me();
+  expect((await crawler.ask('GET', '/read/')).headers.get('x-robots-tag')).toBe('noindex');
+});
+
+test('what a visitor publishes goes live in their own copy', async () => {
+  const here = await place();
+  const before = globalThis.fetch;
+  onlyTo([], here.visitors.look);
+  try {
+    const one = browser(here.at);
+    await one.me();
+    const { key } = await (await one.ask('POST', '/api/agents', { name: 'Writer', may: 'publish' })).json() as { key: string };
+    const call = async (name: string, args: object) => JSON.parse((await (await one.ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { authorization: `Bearer ${key}`, cookie: '' })).json() as { result: { content: { text: string }[] } }).result.content[0]!.text);
+    const { id } = await call('create_post', { title: 'Mine', slug: 'mine-alone', markdown: 'Words' });
+    await call('publish_post', { post: id });
+    let state = '';
+    for (let n = 0; n < 40 && state !== 'live'; n++) { await Bun.sleep(100); state = (await call('release_status', { post: id })).state; }
+    expect(state).toBe('live');
+    expect((await browser(here.at).ask('GET', '/read/mine-alone')).status).toBe(404);
+    await expect(fetch('http://localhost:4798/read/mine-alone')).rejects.toThrow('does not ask');
+  } finally { globalThis.fetch = before; }
+});
+
 test('the server asks only whom it knows', async () => {
   const before = globalThis.fetch;
   const asked: string[] = [];

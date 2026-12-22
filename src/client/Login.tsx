@@ -8,6 +8,7 @@ import { FacePicker } from './face/FacePicker.tsx';
 import { Logo } from './Marks.tsx';
 import { addPasskey, hasPasskeys } from './passkey.ts';
 import { go, to } from './route.ts';
+import { callTab, markTab } from './tab.ts';
 import { FILLS, Stone } from './ui/Stone.tsx';
 import { Button } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
@@ -17,6 +18,7 @@ type Step = 'link' | 'in' | 'site' | 'you' | 'way' | 'making';
 /** The water darkens with every answer. */
 const INK: Record<Step, number> = { link: 0.3, in: 0.95, site: 0.16, you: 0.5, way: 0.86, making: 0.95 };
 const LEAST_PASSWORD = 8;
+const LANDED_IN_DOCS = window.location.pathname.startsWith('/docs');
 const LEAVES_MS = 1500;
 /** A copy is made in no time. This is for the ink to spread, and to read what is going on. */
 const MAKING_MS = 2200;
@@ -88,6 +90,9 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     go(to.shelf(), 'replace');
     api.useLink(secret).then(onIn, () => { setBusy(false); setWrong(<Rich of="The link has expired. Ask for a new one, or run {command}" with={{ command: COMMAND }} />); });
   }, [onIn]);
+
+  // A demo is found by what Inkstone is, so its title stays as it came.
+  React.useEffect(() => { if (open) return; markTab(me); if (me.demo) callTab(LANDED_IN_DOCS ? 'Inkstone' : ''); else callTab(me.in ? '' : t('Sign in'), me.name); }, [me, open]);
 
   // On a phone the keyboard would cover half of it before anything was read.
   React.useEffect(() => {

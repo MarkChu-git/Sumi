@@ -1,4 +1,4 @@
-# With Astro
+# Publish to Astro
 
 From nothing to a post on your own Astro site. The posts take the place of the Markdown files in a content collection; the theme stays as it is.
 

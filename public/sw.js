@@ -30,10 +30,10 @@ async function other(request) {
   return Promise.race([good, slow]);
 }
 
-/** The newest page, or the one kept here when the network is gone or slow, or the server is not up. */
+/** The newest page, or the one kept here when the network is gone or slow, or the server is not up. That one is for every address, so it is never one of the manual, which may come with its text. */
 async function page(event) {
   const newest = fetch(event.request).then(async (response) => {
-    if (response.ok && response.headers.get('content-type')?.startsWith('text/html')) await keepPage(response.clone());
+    if (response.ok && response.headers.get('content-type')?.startsWith('text/html') && !/^\/docs(?:\/|$)/u.test(new URL(event.request.url).pathname)) await keepPage(response.clone());
     return response;
   });
   event.waitUntil(newest.catch(() => undefined));

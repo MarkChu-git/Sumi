@@ -3,30 +3,26 @@
 
 import * as React from 'react';
 
-import { t, tongue } from '../shared/words.ts';
-import { placeOf, readDoc, type Doc } from './docs.ts';
+import { relay, t, tongue } from '../shared/words.ts';
+import { placeOf, readDoc, SHELF, type Doc } from './docs.ts';
 import { Icon, type IconName } from './icons.tsx';
 import { Head } from './parts.tsx';
 import { go, leaveDocs, Link, to, useHash } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { closeShortcuts, useEscape, useShortcutsOpen } from './Shortcuts.tsx';
+import { callTab } from './tab.ts';
 import { Button, composing, fadeOut, keys, Menu, NARROW, Pop, useMedia } from './ui/ui.tsx';
 
 const FILES = import.meta.glob<string>('../../docs/{en,zh}/*.md', { query: '?raw', import: 'default' });
 const fileOf = (id: string) => FILES[`../../docs/${tongue}/${id}.md`] ?? FILES[`../../docs/en/${id}.md`];
 
-/** What there may be, in the order it is read. Those without a file are left out. */
-const SHELF: { name: string; docs: [string, string, IconName][] }[] = [
-  { name: t('Writing'), docs: [['start', t('Getting started'), 'home'], ['write', t('Writing'), 'pencil'], ['publish', t('Publishing'), 'upload'], ['notes', t('Notes and spaces'), 'book']] },
-  { name: t('Your site'), docs: [['nextjs', 'Next.js', 'globe'], ['astro', 'Astro', 'globe'], ['hugo', 'Hugo', 'globe'], ['hexo', 'Hexo', 'globe']] },
-  { name: t('Settings'), docs: [['account', t('Sign-in'), 'key'], ['people', t('People'), 'people'], ['blocks', t('Blocks'), 'block'], ['sites', t('Connection'), 'link'], ['agents', 'MCP', 'bot'], ['storage', t('Storage'), 'disk'], ['transfer', t('Import and export'), 'swap']] },
-  { name: t('Server'), docs: [['install', t('Installing it'), 'lower'], ['server', t('Running it'), 'device']] },
-];
-const GROUPS = SHELF.map(({ name, docs }) => ({ name, docs: docs.filter(([id]) => fileOf(id)) })).filter(({ docs }) => docs.length);
+const GROUPS = SHELF.map(({ name, docs }) => ({ name: t(name), docs: docs.filter(([id]) => fileOf(id)).map(([id, name, icon]): [string, string, IconName] => [id, relay(name), icon]) })).filter(({ docs }) => docs.length);
 export const DOCS = GROUPS.flatMap(({ docs }) => docs);
 export const docTitle = (id: string): string | undefined => DOCS.find(([other]) => other === id)?.[1];
 
 const read = new Map<string, Promise<Doc>>();
+/** Those that are here, to be shown without a wait. */
+const here = new Map<string, Doc>();
 function load(id: string): Promise<Doc> {
   let doc = read.get(id);
   if (!doc) {
@@ -34,10 +30,13 @@ function load(id: string): Promise<Doc> {
     doc = file ? file().then((source) => readDoc(source, { origin: window.location.origin, keys })) : Promise.reject(new Error('No such page'));
     read.set(id, doc);
     // Without a network it may work the next time.
-    doc.catch(() => read.delete(id));
+    doc.then((text) => here.set(id, text), () => read.delete(id));
   }
   return doc;
 }
+
+/** So that the first page is there with everything around it. */
+export const ready = (id: string): Promise<unknown> => load(id).catch(() => undefined);
 
 function useDoc(id: string): Doc | 'missing' | null {
   const [doc, setDoc] = React.useState<{ id: string; doc: Doc | 'missing' } | null>(null);
@@ -46,7 +45,7 @@ function useDoc(id: string): Doc | 'missing' | null {
     load(id).then((doc) => current && setDoc({ id, doc }), () => current && setDoc({ id, doc: 'missing' }));
     return () => { current = false; };
   }, [id]);
-  return doc?.id === id ? doc.doc : null;
+  return doc?.id === id ? doc.doc : here.get(id) ?? null;
 }
 
 /** The text itself. `at` is the heading to begin with. */
@@ -206,6 +205,9 @@ export function DocsList({ doc, onHide }: { doc: string; onHide?: () => void }) 
 /** `alone`: without the app around it, so without a sidebar to bring back. */
 export function DocsPage({ doc, sideOpen, alone }: { doc: string; sideOpen: boolean; alone?: boolean }) {
   const at = useHash();
+  const text = useDoc(doc);
+  const title = text && text !== 'missing' ? text.title : '';
+  React.useEffect(() => { if (title) callTab(title, t('Inkstone docs')); }, [title]);
   const index = DOCS.findIndex(([id]) => id === doc);
   const near = index < 0 ? [] : ([[DOCS[index - 1], 'left'], [DOCS[index + 1], 'right']] as const);
   return (

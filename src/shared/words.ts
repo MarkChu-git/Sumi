@@ -23,8 +23,11 @@ export const chosenTongue = (): Tongue | null => {
   return TONGUES.some(([id]) => id === kept) ? kept as Tongue : null;
 };
 
+/** A page of the manual has an address in each language, for a link that says which. */
+export const spoken: Tongue | null = (inBrowser && TONGUES.find(([id]) => window.location?.pathname.startsWith(`/docs/${id}/`))?.[0]) || null;
+
 /** Read once: words are taken all over the app as it loads, so a new choice loads it again. */
-export const tongue: Tongue = chosenTongue() ?? (inBrowser && navigator.languages.find((lang) => /^(?:zh|en)\b/iu.test(lang))?.toLowerCase().startsWith('zh') ? 'zh' : 'en');
+export const tongue: Tongue = spoken ?? chosenTongue() ?? (inBrowser && navigator.languages.find((lang) => /^(?:zh|en)\b/iu.test(lang))?.toLowerCase().startsWith('zh') ? 'zh' : 'en');
 
 export function chooseTongue(next: Tongue | null): void {
   if (next) localStorage.setItem(KEPT, next);

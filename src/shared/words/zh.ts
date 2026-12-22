@@ -912,6 +912,7 @@ export const zh = {
   // The manual
   'Help': '帮助',
   'Docs': '文档',
+  'Inkstone docs': 'Inkstone 文档',
   'Full page': '整页查看',
   'Getting started': '开始使用',
   'Publishing': '发布',

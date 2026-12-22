@@ -262,14 +262,27 @@ export class Visitors {
       this.introduce(hash(token), said);
       return this.enter(request, hash(token), token);
     }
-    if (id) return this.pass(request, id, server);
+    if (id) {
+      const answer = await this.pass(request, id, server);
+      answer?.headers.set('X-Robots-Tag', 'noindex');
+      return answer;
+    }
 
     if (request.method !== 'GET' && request.method !== 'HEAD' || area === 'sync') return Response.json({ error: 'login' }, { status: 401 });
     if (request.headers.get('sec-fetch-dest') === 'document' && !/^(?:read|draft|n|widget|media)$/u.test(area ?? '') && !this.room(this.from(request, server))) return full(request);
     const answer = await this.demo.fetch(request, { upgrade: () => null, wait: () => undefined }) as Response;
+    // Posts nobody wrote are not for a search engine. What is, share.ts says.
+    if (area === 'read' || area === 'draft') answer.headers.set('X-Robots-Tag', 'noindex');
     // The code of a widget is asked for by a frame, and a frame that comes from nowhere has no cookies.
     return answer.status === 404 && area === 'widget' && /^[a-f0-9]{32}\.js$/u.test(rest[0] ?? '') ? await this.code(rest[0]!, request) ?? answer : answer;
   }
+
+  /** A library looks at its own public page to see that a post is live. From outside that would be the demo's, so it is answered from here. */
+  look = async (address: URL): Promise<Response | null> => {
+    const release = address.origin === this.config.origin && address.pathname.startsWith('/read/') && address.searchParams.get('inkstone');
+    const visitor = release && [...this.open.values()].find(({ app }) => app.store.get('release', release));
+    return visitor ? await visitor.app.fetch(new Request(address), { upgrade: () => null, wait: () => undefined }) as Response : null;
+  };
 
   private from = (request: Request, server: Bun.Server<Peer>): string => {
     const address = (this.limits.addressIn && request.headers.get(this.limits.addressIn)?.split(',').at(-1)?.trim()) || server.requestIP(request)?.address || '';
@@ -327,11 +340,14 @@ function full(request: Request): Response {
   });
 }
 
-/** A server that anybody writes on asks nothing of any address they name: only of these. */
-export function onlyTo(hosts: string[]): void {
+/** A server that anybody writes on asks nothing of any address they name: only of these. `own` answers for what is here. */
+export function onlyTo(hosts: string[], own: (address: URL) => Promise<Response | null> = () => Promise.resolve(null)): void {
   const real = globalThis.fetch;
-  globalThis.fetch = Object.assign((input: string | URL | Request, init?: RequestInit) => {
-    const { protocol, host } = new URL(input instanceof Request ? input.url : input);
-    return protocol === 'https:' && hosts.includes(host) ? real(input, { ...init, redirect: 'manual' }) : Promise.reject(new Error(`The demo does not ask ${host}`));
+  globalThis.fetch = Object.assign(async (input: string | URL | Request, init?: RequestInit) => {
+    const address = new URL(input instanceof Request ? input.url : input);
+    if (address.protocol === 'https:' && hosts.includes(address.host)) return real(input, { ...init, redirect: 'manual' });
+    const answer = await own(address);
+    if (answer) return answer;
+    throw new Error(`The demo does not ask ${address.host}`);
   }, { preconnect: real.preconnect }) as typeof fetch;
 }
