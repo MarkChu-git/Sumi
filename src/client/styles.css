@@ -653,8 +653,8 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .whose:has(> :nth-child(2)) > .mark i { width: calc(var(--face) * 0.62); height: calc(var(--face) * 0.62); }
 /* A letter stands in the middle of what is left of its circle. */
 .whose > .mark:not(:last-child) { padding-inline-end: calc(var(--over) - 1px); }
-.agent-bar .whose { --face: 24px; --over: 7px; --edge: 2px; }
-.agent-bar .whose > .mark-letter { font-size: 11px; }
+.agent-bar .whose { --face: 34px; --over: 10px; --edge: 2px; }
+.agent-bar .whose > .mark-letter { font-size: 15px; }
 .entry-state[data-state='trouble'] { color: var(--danger); }
 .entry-cover { background: var(--hover); object-fit: cover; outline: 1px solid var(--line); outline-offset: -1px; }
 .entry-more { position: absolute; z-index: 1; opacity: 0; transition: opacity 40ms; }
@@ -1521,7 +1521,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .mark-letter { border-radius: 50%; background: var(--press); font-size: 10px; font-weight: 600; line-height: 1; color: var(--ink-2); }
 .mark i { width: 14px; height: 14px; background: currentColor; mask: center / contain no-repeat; }
 .mark img { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.agent-bar .mark { width: 34px; height: 34px; border-radius: 50%; background: var(--press); font-size: 15px; }
+.agent-bar .mark { border-radius: 50%; background: var(--press); }
 .agent-bar .mark i { width: 20px; height: 20px; }
 .login-both .mark { width: 44px; height: 44px; font-size: 20px; }
 .login-both .mark i { width: 36px; height: 36px; }
