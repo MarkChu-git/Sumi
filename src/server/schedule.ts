@@ -70,10 +70,10 @@ export class Schedule {
     if (this.store.get('post', id)?.due) this.store.set('post', id, { due: null }, by);
   }
 
-  /** Somebody who may publish has looked at what agents did to it. */
-  agree(id: string): void {
+  /** Somebody who may publish has looked at what agents did to it, or at what one of them did. */
+  agree(id: string, by?: string): void {
     const due = this.store.get('post', id)?.due;
-    if (due?.held.length) this.store.set('post', id, { due: { ...due, held: due.held.filter(isPerson) } });
+    if (due?.held.length) this.store.set('post', id, { due: { ...due, held: due.held.filter((one) => (by === undefined ? isPerson(one) : one !== by)) } });
   }
 
   /** Costs nothing while it is nobody's time. */

@@ -1,7 +1,7 @@
 import type { Issue } from '../shared/checks.ts';
-import type { Ability, Permission } from '../shared/may.ts';
+import type { Ability, Lent, Permission } from '../shared/may.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
-import type { Block, Shared } from '../shared/model.ts';
+import type { Block, Part, Shared } from '../shared/model.ts';
 import type { GuestNote } from '../shared/protocol.ts';
 import type { Maker, Reading as Spoken, SpeechSettings } from '../shared/speech.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
@@ -10,9 +10,9 @@ import type { WidgetWish } from '../shared/text/widget-guide.ts';
 import type { Room } from './Reach.tsx';
 import type { Made } from './widgets.ts';
 
-export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; /** What they look like: shared/face/address.ts. */ avatar: string }
+export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; /** What they look like: shared/face/address.ts. */ avatar: string; /** They were invited, and have not said who they are. */ isNew: boolean }
 /** Somebody who was let in, as the owner sees them. */
-export interface Member { id: string; /** Empty until they have come in. */ name: string; email: string; may: Permission; without: Ability[]; spaces: string[] | null; createdAt: string; seenAt: string | null; /** Until when their link is good, while it was not used. */ waits: number | null }
+export interface Member { id: string; /** What the owner called them until they have come in, if anything. */ name: string; /** Empty for somebody who was invited by name. */ email: string; may: Permission; without: Ability[]; spaces: string[] | null; /** Spaces and posts that were shared with them one by one. */ places: Record<string, Lent>; /** Whether they may ask agents that see more than they do. */ agents: boolean; createdAt: string; seenAt: string | null; /** Until when their link is good, while it was not used. */ waits: number | null }
 export interface Me {
   /** Whether anybody is signed in. */
   in: boolean;
@@ -29,6 +29,9 @@ export interface Me {
   may?: Permission;
   without?: Ability[];
   spaces?: string[] | null;
+  places?: Record<string, Lent>;
+  /** What somebody was invited to, where that is one thing. */
+  invited?: { kind: 'post' | 'space'; name: string } | null;
   /** What everybody who writes here goes by, by id. */
   people?: Record<string, string>;
   faces?: Record<string, string>;
@@ -138,8 +141,12 @@ export const api = {
   people: () => get<{ people: Member[] }>('people').then(({ people }) => people),
   invite: (email: string, leave: Pick<Member, 'may' | 'spaces'>) => post<{ person: Member; link: string }>('people', { email, ...leave }),
   linkFor: (id: string) => post<{ link: string }>(`people/${id}/link`).then(({ link }) => link),
-  allowPerson: (id: string, leave: Partial<Pick<Member, 'may' | 'without' | 'spaces'>>) => ask('PATCH', `people/${id}`, leave),
+  allowPerson: (id: string, leave: Partial<Pick<Member, 'may' | 'without' | 'spaces' | 'agents'>>) => ask('PATCH', `people/${id}`, leave),
   removePerson: (id: string) => ask('DELETE', `people/${id}`),
+  /** `place`: a space or a post. `who`: somebody who is here, by id, or a name or an email. Whoever is new needs the link. */
+  shareWith: (place: string, who: string, may: Permission) => post<{ person: Member; link: string | null }>(`places/${place}/people`, { who, may }),
+  /** Null takes it back. */
+  lend: (place: string, id: string, may: Permission | null) => (may ? ask('PUT', `places/${place}/people/${id}`, { may }) : ask('DELETE', `places/${place}/people/${id}`)),
 
   askedIn: (asked: Record<string, string>) => post<Asking | Problem>('oauth/look', { asked }),
   letIn: (asked: Record<string, string>, name: string, may: Permission | null, spaces: string[] | null) => post<{ to: string } | Problem>('oauth/allow', { asked, name, may, spaces }),
@@ -204,9 +211,11 @@ export const api = {
   draft: (id: string, lang: string) => post<{ url: string }>(`posts/${id}/draft`, { lang }).then(({ url }) => url),
   adopt: (id: string) => post<{ ok: boolean }>(`posts/${id}/adopt`),
   dismiss: (id: string) => post(`posts/${id}/dismiss`),
-  keep: (id: string) => post(`posts/${id}/keep`),
-  takeBack: (id: string) => post(`posts/${id}/take-back`),
-  without: (id: string, body: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body }),
+  /** What each agent did that nobody has looked at yet. `by`: only what this one did. */
+  parts: (id: string) => get<{ parts: Part[] }>(`posts/${id}/parts`).then(({ parts }) => parts),
+  keep: (id: string, by?: string) => post(`posts/${id}/keep`, { by }),
+  takeBack: (id: string, by?: string) => post(`posts/${id}/take-back`, { by }),
+  without: (id: string, body: string, by?: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body, by }),
   retry: (release: string) => post(`releases/${release}/retry`),
 
   versions: (body: string) => get<{ versions: VersionInfo[] }>(`versions/${encodeURIComponent(body)}`).then(({ versions }) => versions),

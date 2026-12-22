@@ -14,14 +14,14 @@ The + beside a note makes one under it. Drag notes to reorder them, or onto one 
 
 Move it into your site's space: drag it there, or press `M`. It becomes a draft.
 
-## Share a note
+## Share by link
 
-Open the note and press **Share**. Whoever has the link can read it, without an account.
+Open a post or a note, press **Share** and set **Anyone with the link** to **Read** or **Comment**. Whoever has the link can read it, without an account. To write together with somebody, see [People](people.md#share-one-post-or-one-space).
 
-- They see the note as it is now, with every change you make later.
+- They see it as it is now, with every change you make later.
 - Notes under it are not included.
-- With **They can comment** on, they can write in the margin under a name they type. Nobody checks that name.
-- Switch sharing off and the link leads nowhere. Switched on again, the note gets a new link.
+- With **Comment**, they can write in the margin under a name they type. Nobody checks that name.
+- Set it to **Off** and the link leads nowhere. Opened again, it gets a new link.
 
 ## Delete a space
 

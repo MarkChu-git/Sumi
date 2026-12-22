@@ -59,7 +59,7 @@ export function Faces({ of, size = 18 }: { of: Caller[]; size?: number }) {
 }
 
 /** What the post's own page has at hand and does not go anywhere for. */
-interface Seeing { publish: () => void; answer: (remark: string, body: string) => void }
+export interface Seeing { publish: () => void; answer: (remark: string, body: string) => void; look: () => void }
 /** A row for each, and for each thread, which leads to where it can be seen to. */
 export const needItems = (post: Post, needs: Need[], here?: Seeing): MenuItem[] => needs.flatMap((need): MenuItem[] => {
   if (need.kind === 'answer') {
@@ -71,6 +71,7 @@ export const needItems = (post: Post, needs: Need[], here?: Seeing): MenuItem[] 
   }
   const row = { id: need.kind, label: inFull(need), icon: need.kind === 'late' ? <Dot state="trouble" /> : <Faces of={need.by.slice(0, 1)} />, hint: need.kind === 'back' ? undefined : ago(need.at) };
   if (need.kind === 'publish' || need.kind === 'late') return [{ ...row, run: here?.publish ?? (() => openPublishing(post)) }];
+  if (need.kind === 'changes' && here) return [{ ...row, run: here.look }];
   const lang = need.kind === 'changes' && !need.unread.bodies.includes(post.id) ? need.unread.bodies[0]?.split(':')[1] : undefined;
   return [{ ...row, run: () => go(to.text(post, lang ?? post.lang)) }];
 });
