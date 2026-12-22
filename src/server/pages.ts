@@ -61,7 +61,10 @@ export type Generator = (typeof GENERATORS)[number];
 
 export const BLANKS = ['title', 'slug', 'lang', 'date', 'updated', 'description', 'excerpt', 'tags', 'authors', 'cover', 'cover_alt', 'cover_caption', 'share_image', 'canonical', 'featured', 'noindex', 'unlisted', 'list', 'comments', 'words', 'former'] as const;
 export type Blank = (typeof BLANKS)[number];
-export type Front = Record<Blank, string | number | boolean | Date | string[]>;
+type Said = string | number | boolean | Date | string[];
+/** `fields.rating` is the site's own field of that name. */
+type OwnBlank = `fields.${string}`;
+export type Front = Record<Blank, Said> & { [own: OwnBlank]: Said };
 
 const HUGO = `title: {title}
 slug: {slug}
@@ -117,12 +120,14 @@ export const PROFILES: Record<Generator, Profile> = {
 /** By the names of what lies at its top. */
 export const recognise = (names: string[]): Generator => GENERATORS.find((id) => PROFILES[id].signs.length > 0 && PROFILES[id].signs.every((sign) => names.some((name) => sign.test(name)))) ?? 'other';
 
-const known = (name: string): name is Blank => BLANKS.includes(name as Blank);
+const known = (name: string): name is Blank | OwnBlank => BLANKS.includes(name as Blank) || OWN.test(name);
+const OWN = /^fields\.[a-z][a-z0-9-]*$/u;
+const IN = /\{([a-z_]+|fields\.[a-z0-9-]+)\}/gu;
 const isEmpty = (value: unknown) => value === '' || value === null || value === undefined || (Array.isArray(value) && !value.length) || (typeof value === 'object' && !(value instanceof Date) && !Array.isArray(value) && !Object.keys(value as object).length);
 
 /** The blank a value is. `{title}` without quotes is, to YAML, a map of one name to nothing. */
 const blankIn = (value: unknown): string | null => {
-  if (typeof value === 'string') return value.match(/^\{([a-z_]+)\}$/u)?.[1] ?? null;
+  if (typeof value === 'string') return value.match(/^\{([a-z_]+|fields\.[a-z0-9-]+)\}$/u)?.[1] ?? null;
   const [[name, nothing] = [], ...more] = typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.entries(value) : [];
   return name && nothing === null && !more.length ? name : null;
 };
@@ -135,7 +140,7 @@ export function frontTrouble(template: string): { blank: string } | { yaml: stri
   let wrong: string | null = null;
   const walk = (value: unknown): void => {
     const name = blankIn(value);
-    if (name) { if (!known(name)) wrong ??= name; } else if (typeof value === 'string') for (const [, one] of value.matchAll(/\{([a-z_]+)\}/gu)) { if (!known(one!)) wrong ??= one!; }
+    if (name) { if (!known(name)) wrong ??= name; } else if (typeof value === 'string') for (const [, one] of value.matchAll(IN)) { if (!known(one!)) wrong ??= one!; }
     else if (typeof value === 'object' && value !== null) Object.values(value).forEach(walk);
   };
   walk(read);
@@ -147,17 +152,20 @@ const customTags = (tags: Tags): Tags => tags.map((tag) => (typeof tag === 'obje
 
 /** Filled in, and without the lines there was nothing for. */
 export function frontOf(template: string, values: Front): string {
-  const plain = (value: Front[Blank]) => (value instanceof Date ? value.toISOString() : Array.isArray(value) ? value.join(', ') : String(value));
+  const plain = (value: Said) => (value instanceof Date ? value.toISOString() : Array.isArray(value) ? value.join(', ') : String(value));
   const fill = (value: unknown): unknown => {
     const name = blankIn(value);
     if (name && known(name)) return values[name];
-    if (typeof value === 'string') return value.replace(/\{([a-z_]+)\}/gu, (whole, one: string) => (known(one) ? plain(values[one]) : whole));
+    if (typeof value === 'string') return value.replace(IN, (whole, one: string) => (known(one) ? plain(values[one] ?? '') : whole));
     if (Array.isArray(value)) return value.map(fill).filter((one) => !isEmpty(one));
     if (typeof value === 'object' && value !== null) return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, fill(one)] as const).filter(([, one]) => !isEmpty(one)));
     return value;
   };
   // As YAML was before 1.2: many a site still reads `yes` and `on` that way, so words like it get quotes.
-  return `---\n${stringify(fill(parse(template) ?? {}), { version: '1.1', lineWidth: 0, customTags })}---\n`;
+  const lines = fill(parse(template) ?? {}) as Record<string, unknown>;
+  // A field of the site's own that the template gives no place goes in under its name.
+  for (const [name, value] of Object.entries(values)) if (OWN.test(name) && !isEmpty(value) && !template.includes(`{${name}}`)) lines[name.slice(7)] ??= value;
+  return `---\n${stringify(lines, { version: '1.1', lineWidth: 0, customTags })}---\n`;
 }
 
 /** Whether a template has a place to say that a post is in no list. */
@@ -187,6 +195,7 @@ export function pagesOf(post: Published, { generator, place, front }: Form, usua
       // Said only when it is so: a line left out is what most themes take for no.
       canonical: post.canonical, featured: post.featured || '', noindex: post.noindex || post.visibility === 'unlisted' || '', unlisted: post.visibility === 'unlisted' || '', list: post.visibility === 'unlisted' ? 'never' : '',
       comments: post.comments !== 'closed', words: text.words, former: post.former ?? [],
+      ...Object.fromEntries(Object.entries(post.fields ?? {}).map(([key, value]) => [`fields.${key}`, value])),
     };
     return { path: pathOf(place, { slug: post.slug, lang, usual, date: post.publishedAt }), text: `${frontOf(front, values)}\n${bodyOf({ ...partsOf(text), release: post.release }, PROFILES[generator])}` };
   });

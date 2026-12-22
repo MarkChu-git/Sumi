@@ -2,6 +2,7 @@
 // the whole of it is set up. Who gets in, and how, is not among it.
 
 import { CARD_SERVICE, CARD_THEMES, readCard } from '../shared/card.ts';
+import { BLOCK_CHECKS, FIELD_TYPES, whyNot } from '../shared/blocks/define.ts';
 import { largest, pixelsOf, shapeOf } from '../shared/crop.ts';
 import { authorLook } from '../shared/face/address.ts';
 import { below, MAIN, OWNER, slugify, type Author, type Models, type Post, type SettingsFields, type Shared, type Space } from '../shared/model.ts';
@@ -125,7 +126,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
     return { address: home?.post ?? address, translation: home?.translation ?? translation, draft: sites.draft(id) ?? '' };
   };
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: space.zone || 'UTC', draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: space.zone || 'UTC', draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: space.fields ?? [], hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
   });
 
@@ -148,10 +149,15 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         translation: string('For a site: the same for a translation, with {lang} in it too.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
         card: string(`For a site: the service that draws the picture shared links show for a post without a cover. The address of an OGIS, or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang} or {ts} where wanted. ${CARD_SERVICE} when never set. Empty for none.`),
         card_theme: string(`For a site with an OGIS: the look, one of ${CARD_THEMES.map(([id]) => id).join(', ')}.`),
+        fields: list('For a site: what it asks of each post besides, such as a rating. The site gets the answers by their keys. Replaces the list: read it before and keep the rest. A key that changes leaves the answers given so far behind.', {
+          type: 'object', required: ['key', 'label', 'type'],
+          properties: { key: string('What the site knows it by: small latin letters, digits and -.'), label: string('What the writer sees.'), type: string('What it takes.', { enum: [...FIELD_TYPES] }), required: flag('A post cannot go out without it.'), options: list('For a choice.'), min: number('For a number.'), max: number('For a number.'), start: string('What the site gets when it is empty. For a switch: on.') },
+        }),
       },
       run: (input) => {
         const { space: name, card_theme: cardTheme, time_zone: zone, ...rest } = input;
         const set = { ...rest, ...(zone === undefined ? {} : { zone }), ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
+        if (input.fields !== undefined && !BLOCK_CHECKS.fields(input.fields)) throw new Mistake(`fields: ${whyNot('fields', input.fields)}.`);
         if (name !== undefined) {
           const { id } = spaceOf(store, name, agent);
           const said = change({ model: 'space', record: id, op: 'update', set }, agent);
@@ -176,7 +182,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         branch: string('The usual one of the repository when left out.'),
         generator: string('What the site is built with. Found out when left out.', { enum: [...GENERATORS] }),
         place: string('Where a post goes, such as content/posts/{slug}.{lang}.md. The site\'s usual language does without the {lang} part.'),
-        front: string(`The lines on top of a page, in YAML, as the site's theme wants them. Blanks: ${BLANKS.map((name) => `{${name}}`).join(' ')}. A line with nothing to say is left out.`),
+        front: string(`The lines on top of a page, in YAML, as the site's theme wants them. Blanks: ${BLANKS.map((name) => `{${name}}`).join(' ')}, and {fields.rating} for a field of the site's own, which goes in under its name when it is not placed. A line with nothing to say is left out.`),
         send_all: flag('Writes every published post to the repository, in one commit. For after connecting it or changing how pages are written.'),
         new_key: flag('Makes a key and gives it, this once. The one before goes on until a day after the site first used the new one.'),
       },

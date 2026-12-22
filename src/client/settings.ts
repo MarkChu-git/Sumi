@@ -59,6 +59,7 @@ const ROWS: [Section, string, string][] = [
   ['site', t('Draft preview'), 'draft preview yulan 预览'],
   ['site', t('Deploy after publishing'), 'deploy hook webhook build bushu gouzi 部署'],
   ['site', t('Share images'), 'og ogis share card cover fenxiang fengmian 分享 封面 卡片'],
+  ['site', t('Fields'), 'custom fields metadata front matter rating ziduan zidingyi 自定义 元数据 属性'],
   ['site', t('Comments'), 'comments replies pinglun'],
   ['site', 'Apple Music', 'music songs yinyue 音乐'],
   ['site', t('AI credits'), 'ai credit credits model 署名 致谢'],

@@ -8,7 +8,7 @@ import type { Loader } from 'astro/loaders';
 import { bodyOf, withFootnotes, type Whole } from '../../../src/server/body.ts';
 import { following, reach, type Post, type Text } from '../../reach.ts';
 
-export type { Post, Text } from '../../reach.ts';
+export type { Fields, Post, Text } from '../../reach.ts';
 
 export interface Options {
   /** Where Inkstone is. */
@@ -28,6 +28,8 @@ export function dataOf(post: Post, text: Text, lang: string): Record<string, unk
   const [date, updated] = [new Date(post.publishedAt), new Date(post.updatedAt)];
   const cover = post.shareImage || undefined;
   const all = {
+    // The site's own go by their names, except where one of these has it.
+    ...post.fields,
     title: text.title || text.seo.title, description: text.seo.description, excerpt: text.excerpt || undefined, lang, slug: post.slug, former: post.former?.length ? post.former : undefined,
     date, pubDate: date, updatedDate: updated,
     tags: post.tags.map(({ name, names }) => names[lang] || name), authors: post.authors.map(({ name }) => name), author: post.authors[0]?.name,

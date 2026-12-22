@@ -25,7 +25,8 @@ await ink.post('summer', 'en') // a translation, or null
 
 A post has `slug` `former` `lang` `langs` `title` `description` `excerpt` `date` `updated`
 `tags` `authors` `cover` `coverAlt` `shareImage` `featured` `unlisted` `noindex`
-`canonical` `words` `url`, all of them plain values that any cache can hold.
+`canonical` `words` `url` `fields`, all of them plain values that any cache can hold.
+`fields` holds the fields your site has in Inkstone, by their names: `post.fields.rating`.
 `shareImage` is for `og:image`: the cover, or the picture Inkstone has drawn.
 
 Nothing is cached here, as every framework has its own way. When Inkstone cannot

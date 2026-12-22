@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import type { Blocks } from '../shared/blocks/draw.ts';
+import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
 import { authorsOf, bodyId, inLang, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
@@ -122,7 +123,7 @@ const REFUSED: Record<string, string> = {
 /** What a list shows of each. Of the rest it says nothing, so an agent does not know it from there. */
 const SHOWN: Partial<Record<ModelName, string[]>> = {
   post: ['title', 'space', 'under', 'tags', 'lang', 'langs', 'slug', 'visibility', 'featured', 'authors', 'publishedAt', 'archivedAt', 'stage', 'deferred'],
-  space: ['name', 'icon', 'address', 'translation', 'draft', 'draws', 'card', 'cardTheme'],
+  space: ['name', 'icon', 'address', 'translation', 'draft', 'draws', 'card', 'cardTheme', 'fields'],
   tag: ['name', 'slug'],
   block: ['label', 'form', 'about', 'example'],
 };
@@ -228,10 +229,16 @@ export class Agents {
   /** It is shown these fields, or all. */
   private look = (id: string, agent: Agent, fields?: string[]) => this.seen.look(agent.id, id, this.store.last(), fields);
 
+  /** The site's own fields a post has or could have an answer to. */
+  private ownIn(id: string): string[] {
+    const post = this.store.get('post', id);
+    return post ? [...new Set([...fieldsOf(this.store.get('space', post.space)).map(({ key }) => ownKey(key)), ...Object.keys(post).filter((key) => key.startsWith('own:'))])] : [];
+  }
+
   /** A record as this agent has it before it: each field as it stood when that was last shown to it, by itself or in a list. */
   private knew(model: ModelName, id: string, agent: Agent): Record<string, unknown> {
     const [looked, listed] = [this.seen.looked(agent.id, id), this.seen.listed(agent.id, model, id)];
-    const shown = new Map<number, string[]>(listed === null ? [] : [[listed, SHOWN[model] ?? []]]);
+    const shown = new Map<number, string[]>(listed === null ? [] : [[listed, [...SHOWN[model] ?? [], ...(model === 'post' ? this.ownIn(id) : [])]]]);
     for (const [field, sync] of Object.entries(looked?.since ?? {})) shown.set(sync, [...shown.get(sync) ?? [], field]);
     const then = (sync: number) => (this.store.then(model, id, sync) ?? {}) as Record<string, unknown>;
     return [...shown].filter(([sync]) => sync > (looked?.sync ?? -1)).sort(([a], [b]) => a - b)
@@ -305,6 +312,25 @@ export class Agents {
     });
   }
 
+  /** Where a new post goes when nobody says. Under a note is in its space; otherwise the first site, or whatever this agent is let into. */
+  private homeOf(under: string | undefined, agent: Agent): string | undefined {
+    return under ? this.store.get('post', under)!.space : [MAIN, ...agent.spaces ?? []].find((space) => sees(agent, space) && this.store.get('space', space));
+  }
+
+  /** Answers to the site's own fields, as a post holds them. */
+  private answers(input: unknown, space: string): Record<string, string> {
+    if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Mistake('fields is an object: each name with its value.');
+    const fields = fieldsOf(this.store.get('space', space));
+    return Object.fromEntries(Object.entries(input).map(([key, value]) => {
+      const field = fields.find((one) => one.key === key);
+      if (!field) throw new Mistake(fields.length ? `There is no field "${key}" there. There ${fields.length === 1 ? 'is' : 'are'}: ${fields.map(describeField).join('; ')}.` : 'The posts there have no fields of their own. save_space adds some.');
+      const answer = asAnswer(value);
+      const trouble = whyNotAnswer(field, answer);
+      if (trouble) throw new Mistake(`fields.${key}: ${trouble}. It is ${describeField(field)}.`);
+      return [ownKey(key), answer];
+    }));
+  }
+
   private readField(input: Input, post: Post | null, lang: string, agent: Agent): Partial<PostFields> {
     const set: Record<string, unknown> = {};
     const at = post ?? { lang };
@@ -343,6 +369,7 @@ export class Agents {
       });
     }
     if (input.tags !== undefined) set.tags = this.tagIds(input.tags, agent);
+    if (input.fields !== undefined) Object.assign(set, this.answers(input.fields, String(set.space ?? post?.space ?? this.homeOf(set.under as string, agent))));
     return set as Partial<PostFields>;
   }
 
@@ -427,6 +454,7 @@ export class Agents {
       featured: post.featured,
       authors: authorsOf(post, this.store.settings).map(({ name }) => name),
       translations: langsOf(post).slice(1),
+      ...(space.fields?.length ? { fields: fieldsFor(post, space.fields) } : {}),
       published_at: post.publishedAt,
       url: post.live?.url ?? null,
     };
@@ -449,6 +477,7 @@ export class Agents {
   private tools(agent: Agent): Tool[] {
     const { languages, credits, comments } = this.store.settings;
     const LANG = string(`Which language of it: ${languages.join(', ')}. The post's own when left out.`, { enum: languages });
+    const own = this.store.list('space').filter((space) => sees(agent, space.id)).map((space) => [space, fieldsOf(space)] as const).filter(([, fields]) => fields.length);
     const FIELDS = {
       title: string('In the given language.'),
       excerpt: string('One or two sentences for lists and search results.'),
@@ -472,6 +501,7 @@ export class Agents {
       canonical: string('Where this text first appeared, when that is elsewhere.'),
       noindex: flag('Ask search engines to leave it out.'),
       translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text but is not published.' },
+      ...(own.length ? { fields: { type: 'object', description: `What the site asks of its posts besides, by name. Those left out stay, an empty one is taken away. ${own.map(([space, fields]) => `${own.length > 1 ? `${nameOf(this.store, space)}: ` : ''}${fields.map(describeField).join('; ')}.`).join(' ')}` } } : {}),
       ...(comments ? { comments: string('Who may comment.', { enum: ['open', 'verified', 'closed'] }) } : {}),
       ...(credits ? {
         credits: {
@@ -514,7 +544,7 @@ export class Agents {
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           const node = this.texts.read(this.store.doc(bodyId(post, lang)));
-          this.look(post.id, agent, [...SHOWN.post!, ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy']);
+          this.look(post.id, agent, [...SHOWN.post!, ...this.ownIn(post.id), ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy']);
           return {
             ...this.describe(post),
             reading: lang,
@@ -542,8 +572,7 @@ export class Agents {
           if (!languages.includes(lang)) throw new Mistake(`Posts here come in ${languages.join(', ')}.`);
           const id = crypto.randomUUID();
           const set = this.readField(input, null, lang, agent);
-          // Under a note is in its space. Otherwise the first site, or whatever this agent is let into.
-          set.space ??= set.under ? this.store.get('post', set.under)!.space : [MAIN, ...agent.spaces ?? []].find((space) => sees(agent, space) && this.store.get('space', space));
+          set.space ??= this.homeOf(set.under, agent);
           if (!set.space) throw new Mistake('There is no space to write in. Ask the owner to let you into one.');
           const langs = this.store.kindOf({ space: set.space }) === 'site' ? newLangs(this.store.settings, lang) : { lang, langs: [] };
           this.change({ model: 'post', record: id, op: 'create', set: { ...langs, ...set } }, agent);

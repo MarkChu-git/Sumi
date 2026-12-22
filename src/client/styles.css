@@ -989,8 +989,8 @@ button.agent-top:hover { background: var(--hover); }
 .block-more { width: 280px; padding: 10px 4px 4px; }
 .block-more > :is(label, div:not(.menu)) { display: flex; align-items: center; gap: 12px; min-height: 34px; padding: 0 10px 0 12px; }
 .block-more > :is(label, div:not(.menu)) > span:first-child { flex: 1 0 auto; color: var(--ink-2); }
-.block-more > label > .line { flex: none; width: 150px; }
-.block-more > label .line input { height: 30px; padding: 0 8px; border-radius: 7px; background: var(--hover); }
+.block-more > label > .line { flex: 0 1 150px; min-width: 0; }
+.block-more > label .line input { width: 100%; min-width: 0; height: 30px; padding: 0 8px; border-radius: 7px; background: var(--hover); }
 .block-more > label[data-tall] { align-items: flex-start; }
 .block-more > label[data-tall] > span { padding-top: 6px; }
 .block-more > label[data-tall] > .area { flex: none; width: 150px; min-height: 80px; padding: 5px 8px; }
@@ -1634,7 +1634,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .prop-name { display: flex; flex: none; align-items: center; gap: 8px; width: 92px; min-height: 28px; line-height: 18px; color: var(--ink-3); }
 .prop-name > span { min-width: 0; }
 .prop-name > span:first-child { padding-left: 24px; }
-.prop-tall .prop-name > span:first-child { padding-left: 0; }
+.prop-tall .prop-name > span:first-child, .prop[data-field^='own:'] .prop-name > span:first-child { padding-left: 0; }
 .prop-name-long { width: auto; }
 .prop-state { display: flex; align-items: center; gap: 7px; }
 .author { display: flex; align-items: center; gap: 7px; min-width: 0; }
