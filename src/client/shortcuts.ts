@@ -13,7 +13,7 @@ export const KEYS = {
   commands: '⌘K', search: '/', guide: '?', help: '⌘/', side: '⌘\\', properties: '⌘.', back: 'Esc', create: 'C',
   all: 'G A', waiting: 'G W', drafts: 'G D', published: 'G P', tags: 'G T', settings: 'G S',
   down: '↓', up: '↑', open: '↵', tab: '⌘↵', write: '↵', name: 'R', under: '⇧C',
-  copy: 'L', page: 'V', history: 'H', export: '⇧E', pin: 'P', unlisted: 'U', move: 'M',
+  copy: 'L', page: 'V', history: 'H', export: '⇧E', pin: 'P', unlisted: 'U', move: 'M', status: 'S', defer: 'D',
   preview: '⌘⇧E', publish: '⌘⇧P', unpublish: '⇧U', archive: 'A', remove: '⌘⌫',
 } as const;
 
@@ -51,6 +51,8 @@ export const PARTS: Part[] = [
     { label: t('Version history'), keys: [KEYS.history], words: 'history version lishi banben' },
     { label: t('Copy link'), keys: [KEYS.copy], words: 'copy link url fuzhi lianjie' },
     { label: t('Open page'), keys: [KEYS.page], words: 'view page live wangye' },
+    { label: t('Status'), keys: [KEYS.status], words: 'status stage ready idea zhuangtai jindu' },
+    { label: t('Defer'), keys: [KEYS.defer], words: 'defer snooze later gezhi tuichi' },
     { label: t('Pin'), keys: [KEYS.pin], words: 'pin zhiding' },
     { label: t('Unlisted'), keys: [KEYS.unlisted], words: 'unlisted public gongkai' },
     { label: t('Move to'), keys: [KEYS.move], words: 'move space yidong' },

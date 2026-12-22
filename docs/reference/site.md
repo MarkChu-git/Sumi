@@ -27,8 +27,10 @@ A site that builds itself can report a failed build to
 
 ## Show a draft on your own page
 
-Without this, the preview is the built-in reader. To see a post in your theme
-before it is out, put the address of your page for drafts under Settings,
+Without this, the preview puts the draft into the page of a post that is already
+out, as far as it finds the text there: an element with `data-inkstone-release`
+as the last in the text makes that certain. Before there is one, it is the
+built-in reader. For drafts exactly as your site shows them, put the address of your page for drafts under Settings,
 Connection, Draft page: `https://example.com/draft/{key}/{lang}`. For the first
 site it can also be [set from outside](#set-it-up-from-outside).
 
@@ -48,6 +50,11 @@ parent.postMessage('inkstone:ready', editor);
 ```
 
 A page that never says `inkstone:ready` is loaded again from outside instead.
+
+A page with a light and a dark look can take the editor's: the frame's
+`window.name` is `inkstone:light` or `inkstone:dark` from the start, and the same
+word comes as a message when it changes. Put it into `window.name` then, and it
+is still known after the next load.
 
 ## What the HTML looks like
 

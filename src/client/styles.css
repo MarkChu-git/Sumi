@@ -184,8 +184,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-none { padding: 6px 8px; color: var(--ink-3); }
 .side-group { margin-bottom: 4px; }
 .side-more { margin-top: 14px; }
-.side-new { color: var(--ink-3); }
-:is(.side-space, .side-note) { position: relative; }
+.side-new, .side-others { color: var(--ink-3); }
+:is(.side-space, .side-note, .side-list) { position: relative; }
 :is(.side-space, .side-note) > .button { position: absolute; top: 2px; right: 2px; color: var(--ink-3); }
 .side-note > .button { top: 1px; opacity: 0; }
 .side-note:is(:hover, :focus-within) > .button { opacity: 1; }
@@ -212,8 +212,10 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-group ul::before { content: ''; position: absolute; top: 2px; bottom: 2px; left: 0; width: 1px; background: var(--line-2); opacity: 0.7; }
 .side-group ul .side-row { height: 30px; }
 .side-group ul ul { margin: 0 0 2px 15.5px; padding-left: 4px; }
-.side-group ul:has(> li > .side-note) { padding-left: 4px; }
-.side-group ul.side-rest { margin-top: 0; padding-left: 30px; }
+.side-group ul:has(> li > :is(.side-note, .side-list)) { padding-left: 4px; }
+.side-group ul.side-rest { margin-top: 0; }
+/* Where the arrow stands, or would: the names are in one line with those of notes. */
+:is(.side-list > .side-row, .side-others) { padding-left: 34px; }
 .path { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--ink-3); }
 .path a { overflow: hidden; max-width: 200px; padding: 3px 6px; border-radius: 6px; text-overflow: ellipsis; white-space: nowrap; }
 .path a:has(> .icon) { display: flex; align-items: center; gap: 4px; padding-left: 2px; }
@@ -259,7 +261,11 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .row-hint { flex: 0 1 auto; max-width: 55%; overflow: hidden; font-size: 12px; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 
 .dot { flex: none; fill: none; stroke: var(--ink-3); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.dot[data-state='draft'], .dot[data-state='archived'] { stroke-dasharray: 2.1 2.02; }
+.dot[data-state='idea'] { stroke-dasharray: 2.1 2.02; }
+.dot[data-state='ready'] { stroke: var(--ink-2); }
+/* A ring as wide as its radius is a disc, and a part of it a slice. */
+.dot .dot-pie { stroke: var(--ink-3); stroke-width: 3; stroke-linecap: butt; rotate: -90deg; transform-origin: center; }
+.dot[data-state='ready'] .dot-pie { stroke: var(--ink-2); }
 .dot[data-state='archived'] { opacity: 0.6; }
 /* Most posts are out and settled; only what is on its way or waiting has colour. */
 .dot[data-state='live'] { opacity: 0.75; }
@@ -295,8 +301,10 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .head-now[data-shown] { opacity: 1; translate: 0; }
 .around { display: flex; align-items: center; gap: 12px; color: var(--ink-3); white-space: nowrap; }
 .around-agent { display: flex; align-items: center; gap: 6px; }
-.around-people { display: flex; align-items: center; gap: 7px; }
-.around-one { --one: oklch(0.62 0.15 var(--hue)); display: flex; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--page), 0 0 0 3px var(--one); animation: appear 160ms; }
+.around-people { display: flex; align-items: center; }
+.around-one:not(:first-child) { margin-inline-start: -4px; }
+.around-people > span:not(.around-one) { margin-inline-start: 7px; }
+.around-one { --one: oklch(0.62 0.15 var(--hue)); display: flex; border-radius: 50%; background: var(--page); box-shadow: 0 0 0 1.5px var(--page), 0 0 0 3px var(--one); animation: appear 160ms; }
 
 .tabs { display: flex; gap: 2px; }
 .tabs button { height: 28px; padding: 0 10px; border-radius: 7px; color: var(--ink-2); white-space: nowrap; }
@@ -416,7 +424,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .hang:not([data-placed]), .ed-floating:not([data-placed]) { opacity: 0; }
 @keyframes appear { from { opacity: 0; } }
 
-.menu { min-width: 180px; max-height: min(440px, var(--room, 100vh)); padding: 4px; overflow-y: auto; overscroll-behavior: none; }
+.menu { min-width: 180px; max-width: min(460px, calc(100vw - 16px)); max-height: min(440px, var(--room, 100vh)); padding: 4px; overflow-y: auto; overscroll-behavior: none; }
 .row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 4px 10px; border-radius: 7px; cursor: pointer; }
 .row > .icon, .row .mark { color: var(--ink-2); }
 .row:is([aria-selected='true'], :focus-visible, :focus) { background: var(--hover); outline: 0; }
@@ -464,7 +472,9 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dialog-sure .dialog-in { gap: 6px; padding: 20px; }
 .dialog-sure h2 { font-size: 15px; font-weight: 600; text-wrap: balance; }
 .dialog-sure p { color: var(--ink-2); }
-.dialog-sure .dialog-in > div:not(.invite) { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.dialog-sure form { display: grid; gap: 10px; }
+.dialog-sure form input { width: 100%; height: 34px; padding: 0 10px; border-radius: 8px; background: var(--hover); }
+.dialog-sure :is(.dialog-in, form) > div:not(.invite) { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .dialog-password { display: grid; gap: 8px; margin-top: 8px; }
 .dialog-password [role='alert'] { color: var(--danger); }
 .dialog-password > div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
@@ -588,10 +598,34 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-mark { display: flex; flex: none; color: var(--ink-3); }
 .entry-date { color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .entry-opening { overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
-.entry-tags { display: flex; gap: 6px; min-width: 0; overflow: hidden; }
+.entry-foot { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.entry-foot:empty { display: none; }
+/* When there is too much of everything the tags go first, each as a whole: one that does not fit goes to a line that is not seen. */
+.entry-tags { display: flex; flex: 0 99999 auto; flex-wrap: wrap; gap: 6px; min-width: 0; height: 22px; margin-left: -6px; overflow: hidden; }
+.entry-tags::before { content: ''; height: 22px; }
 .entry-tags a { position: relative; z-index: 1; flex: none; height: 22px; padding: 0 8px; border-radius: 6px; background: var(--hover); font-size: 12px; line-height: 22px; color: var(--ink-2); }
 .entry-tags a:hover { color: var(--ink); background: var(--hover); }
-.entry-state { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: 4px; font-size: 12px; font-weight: 450; color: var(--ink-2); }
+.entry-state, .entry-need { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 22px; font-size: 12px; font-weight: 450; color: var(--ink-2); white-space: nowrap; }
+.entry-need { flex: 0 1 auto; min-width: 0; }
+.entry-state + .entry-need { margin-left: -4px; }
+button.entry-need { position: relative; z-index: 1; margin-inline: -6px; padding-inline: 6px; border-radius: 6px; }
+.entry-state + button.entry-need { margin-left: -10px; }
+button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
+.entry-words { overflow: hidden; text-overflow: ellipsis; }
+.entry-rest { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* Several who belong together, each in front of the one before. The edge between
+   two is cut out of the one behind, so it is clean on any ground. */
+.whose { --face: 18px; --over: 5px; --edge: 1.5px; display: inline-flex; flex: none; align-items: center; }
+.whose > :is(.mark, .face) { width: var(--face); height: var(--face); transition: translate 380ms var(--spring); }
+.whose > :not(:last-child) { margin-inline-end: calc(var(--over) * -1); mask: radial-gradient(circle at calc(var(--face) * 1.5 - var(--over)) 50%, #0000 calc(var(--face) / 2 + var(--edge)), #000 calc(var(--face) / 2 + var(--edge) + 0.5px)); }
+.whose > :hover { translate: 0 -3px; }
+.whose > :has(+ :hover), .whose > :hover + * { translate: 0 -1px; }
+.whose:has(> :nth-child(2)) > :is(.mark, .face:not(.face-drawn)) { border-radius: 50%; background: color-mix(in oklab, var(--ink) 13%, transparent); }
+.whose:has(> :nth-child(2)) > .mark i { width: calc(var(--face) * 0.62); height: calc(var(--face) * 0.62); }
+/* A letter stands in the middle of what is left of its circle. */
+.whose > .mark:not(:last-child) { padding-inline-end: calc(var(--over) - 1px); }
+.agent-bar .whose { --face: 24px; --over: 7px; --edge: 2px; }
+.agent-bar .whose > .mark-letter { font-size: 11px; }
 .entry-state[data-state='trouble'] { color: var(--danger); }
 .entry-cover { background: var(--hover); object-fit: cover; outline: 1px solid var(--line); outline-offset: -1px; }
 .entry-more { position: absolute; z-index: 1; opacity: 0; transition: opacity 40ms; }
@@ -609,7 +643,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-text { grid-area: text; }
 .entry-title { font-size: 17px; line-height: 28px; }
 .entry-opening { margin-top: 1px; font-size: 13.5px; line-height: 21px; }
-.entry-tags { grid-area: tags; }
+.entry-foot { grid-area: tags; }
 .entry-cover { --round: 9px; --soft: 4px; grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
 .entry:hover .entry-cover { scale: 1.03; }
 .entry-more { top: 14px; right: -8px; }
@@ -1678,6 +1712,9 @@ textarea.title::placeholder { opacity: 0.45; }
   .ed-link-image { width: 108px; }
   .tag-slug { visibility: hidden; }
   .entry-more { display: none; }
+  .entry-foot { gap: 10px; }
+  /* What waits is said, and where it stands is a mark. */
+  .entry-state:has(+ .entry-need > .entry-words) > span { display: none; }
   .dialog-history .dialog-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 34%; }
   .history-top { grid-template-columns: minmax(0, 1fr) auto; height: auto; padding: 8px 8px 8px 16px; row-gap: 0; }
   .history-top > .tabs { grid-row: 2; grid-column: 1 / -1; margin-left: -10px; }
@@ -1692,9 +1729,10 @@ textarea.title::placeholder { opacity: 0.45; }
   .set-sites .set-row:has(.line) { display: grid; gap: 2px; padding: 10px 0 6px; }
   .set-sites .line { width: 100%; }
   .set-sites .line input { margin: 0 -8px; width: calc(100% + 16px); text-align: start; }
-  .agent-bar { flex-wrap: wrap; width: calc(100% - 24px); }
-  .agent-said { flex: 1 0 calc(100% - 48px); }
-  .agent-bar .button:first-of-type { margin-left: auto; }
+  .agent-bar { flex-wrap: wrap; justify-content: flex-end; width: calc(100% - 24px); }
+  /* Beside the faces, and as wide as that leaves it: what there is to press goes below when it does not fit. */
+  .agent-bar p { flex: 1 1 auto; max-width: calc(100% - 84px); white-space: normal; }
+  .agent-bar p span { white-space: nowrap; }
 }
 
 @media (pointer: coarse) {

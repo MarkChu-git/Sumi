@@ -183,7 +183,7 @@ test.skipIf(Boolean(real))('while the bucket is away nothing is lost or taken fo
   down = true;
   try {
     expect((await read(url)).status).toBe(502);
-    expect(keep(bytes(50), 'image/png')).rejects.toThrow();
+    await expect(keep(bytes(50), 'image/png')).rejects.toThrow();
     await new Promise<void>((resolve) => { files.move(resolve); });
     expect(files.storage()).toMatchObject({ failed: 1, elsewhere: 1 });
     expect((await read(old)).status).toBe(200);

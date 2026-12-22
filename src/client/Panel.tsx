@@ -12,6 +12,7 @@ import { Area, Dot, Face, Line, Row, STATE_NAMES, useStanding } from './parts.ts
 import { go, to } from './route.ts';
 import { moveTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
+import { StageWord } from './stage.tsx';
 import { Button, Menu, moment, Picker, Pop, Switch, Unfold } from './ui/ui.tsx';
 
 function Section({ name, id, start = false, force, children }: { name: string; id: string; start?: boolean; force?: boolean; children: React.ReactNode }) {
@@ -177,7 +178,7 @@ function Status({ post, lang }: { post: Post; lang: string }) {
             />
           )}
         </Pop>
-      ) : <span className="prop-state"><Dot state={standing} />{STATE_NAMES[standing]}</span>}
+      ) : <StageWord post={post} fixed={standing === 'archived'} className={standing === 'archived' ? 'prop-state' : 'prop-button prop-state'} more />}
     </Row>
   );
 }

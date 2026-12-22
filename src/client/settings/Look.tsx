@@ -49,7 +49,7 @@ function Listed({ prefs }: { prefs: Prefs }) {
   const much = (post: Post) => Number(Boolean(post.shareImage || glimpse(post)?.picture)) * 2 + Number(post.tags.length > 0) + Number(Boolean(post.excerpt || glimpse(post)?.opening));
   const [post] = posts.filter(({ archivedAt }) => !archivedAt).toSorted((a, b) => much(b) - much(a) || b.updatedAt.localeCompare(a.updatedAt));
   if (!post) return null;
-  return <div className="show-list" inert><ul className="entries" {...howListed(prefs)}><Entry post={post} tags={names} glimpse={glimpse(post)} /></ul></div>;
+  return <div className="show-list" inert><ul className="entries" {...howListed(prefs)}><Entry post={post} tags={names} glimpse={glimpse(post)} steps={false} needs={[]} /></ul></div>;
 }
 
 export function Look() {
