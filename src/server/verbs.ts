@@ -17,6 +17,8 @@ export interface Step {
   input: Input;
   /** What has to be said when this one fails and the ones before did not. */
   after?: string;
+  /** What to do when there is no such post. */
+  missing?: string;
   /** Of a list that is always given whole: only what has these words in it. */
   words?: string;
 }
@@ -72,6 +74,7 @@ const object = (value: unknown, name: string): Input => {
 };
 /** What of `write` is the text itself. */
 const TEXT = ['edits', 'markdown'];
+const NEW = 'To write a new one, leave post out and give a title.';
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -98,7 +101,8 @@ function plans(offers: Map<string, Offer>): Plan[] {
         lang: [of('read_post', 'lang'), 'list_versions', 'find_photos'],
       },
       steps: (input) => {
-        const place = String(input.in ?? 'posts');
+        // Notes are found where posts are.
+        const place = String(input.in ?? 'posts').replace(/^notes$/u, 'posts');
         const { name, takes: known, whole } = PLACES[place] ?? {};
         if (!name || !known) throw new Mistake(`There is nothing called "${place}" to look through. There are: ${places.join(', ')}.`);
         // Of one post in any case, so words can only be what it is called.
@@ -165,8 +169,8 @@ function plans(offers: Map<string, Offer>): Plan[] {
         const text = only(input, ...TEXT);
         const fields = without(input, 'post', 'lang', 'version', ...TEXT);
         const steps = [
-          ...(given(text) ? [{ name: 'edit_post', input: { ...only(input, 'post', 'lang', 'version'), ...text } }] : []),
-          ...(given(fields) ? [{ name: 'set_post', input: { ...only(input, 'post', 'lang'), ...fields }, after: 'The text was changed, but not the fields' }] : []),
+          ...(given(text) ? [{ name: 'edit_post', input: { ...only(input, 'post', 'lang', 'version'), ...text }, missing: NEW }] : []),
+          ...(given(fields) ? [{ name: 'set_post', input: { ...only(input, 'post', 'lang'), ...fields }, after: 'The text was changed, but not the fields', missing: NEW }] : []),
         ];
         if (!steps.length) throw new Mistake('Say what to change: edits, markdown, or a field such as title or tags.');
         return steps;

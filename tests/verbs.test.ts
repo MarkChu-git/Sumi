@@ -187,7 +187,7 @@ test('a post goes by its title, where only one is called that', async () => {
 });
 
 test('a text and its fields are written in one go, and it says how far it came', async () => {
-  const wren = await agentWith('Goes', { may: 'write' });
+  const wren = await agentWith('Goes', { may: 'publish' });
   await wren.use('write', { title: 'Ferry', slug: 'ferry', markdown: 'It leaves at nine.' });
   const both = await wren.use('write', { post: 'ferry', edits: [{ find: 'nine', replace: 'ten' }], excerpt: 'When it leaves.' });
   expect(both.no).toBeUndefined();
@@ -198,6 +198,12 @@ test('a text and its fields are written in one go, and it says how far it came',
   // The other way round nothing has happened yet.
   expect((await wren.use('write', { post: 'ferry', edits: [{ find: 'noon', replace: 'x' }], excerpt: 'Not this.' })).no).toStartWith('Edit 1: its find text occurs 0 times');
   expect((await wren.use('read', { post: 'ferry' })).excerpt).toBe('When it leaves.');
+  expect((await wren.use('write', { post: 'Tram', markdown: 'x' })).no).toEndWith('To write a new one, leave post out and give a title.');
+  // A translation is written with the version of what was translated.
+  await wren.use('set_up', { what: 'settings', set: { languages: ['en', 'fr'] } });
+  const { version } = await wren.use('read', { post: 'ferry' });
+  expect((await wren.use('write', { post: 'ferry', lang: 'fr', title: 'Le bac', markdown: 'Il part.', version })).no).toBeUndefined();
+  expect((await wren.use('write', { post: 'ferry', lang: 'fr', markdown: 'Il part.', version: 'other' })).no).toContain('There is no version "other"');
   for (const [input, said] of [
     [{ post: 'ferry' }, 'Say what to change'], [{ markdown: 'x' }, 'A new one needs a title'], [{ title: 'x', edits: [] }, 'Say which post'], [{ post: 'ferry', colour: 'red' }, '"colour" is not something write takes. It takes: post, '],
   ] as const) expect((await wren.use('write', input)).no).toStartWith(said);

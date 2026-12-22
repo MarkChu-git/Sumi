@@ -382,7 +382,8 @@ export class Agents {
     const now = this.texts.toMarkdown(before);
     const version = input.version === undefined ? undefined : String(input.version);
     const known = this.seen.find(agent.id, body, version);
-    if (version !== undefined && !known) throw new Mistake(`There is no version "${version}" of it any more. Read the post again.`);
+    // Where nothing stands yet, as before a translation, there is nothing it could be older than.
+    if (version !== undefined && !known && now.trim()) throw new Mistake(`There is no version "${version}" of it any more. Read the post again.`);
     let said = input.markdown === undefined ? null : String(input.markdown);
     if (said === null) {
       const edits = input.edits as Edit[];
@@ -1055,7 +1056,8 @@ export class Agents {
         const done = await this.do(step.name, step.input, agent, signal);
         if ('wrong' in done) {
           const wrong = done.why === 'unknown' || done.why === 'may' ? 'The owner does not let you do that.' : inVerbs(done.wrong);
-          return { wrong: values.length ? `${step.after ?? 'The first part was done, but not the rest'}: ${wrong}` : wrong, why: done.why === 'unknown' || done.why === 'may' ? 'refused' : done.why };
+          const all = done.why === 'missing' && step.missing ? `${wrong} ${step.missing}` : wrong;
+          return { wrong: values.length ? `${step.after ?? 'The first part was done, but not the rest'}: ${all}` : all, why: done.why === 'unknown' || done.why === 'may' ? 'refused' : done.why };
         }
         values.push(toldInVerbs(step.words === undefined ? done.value : withWords(done.value, step.words)));
         waits ||= done.waits === true;
