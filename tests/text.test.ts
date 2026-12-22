@@ -3,6 +3,7 @@ import { footnotes } from '../src/client/editor/Lint.ts';
 import * as Y from 'yjs';
 
 import { pictureIn } from '../src/client/glimpses.ts';
+import { codeInfo, withLanguage, withName } from '../src/shared/text/info.ts';
 import { withFootnotes } from '../src/server/body.ts';
 import { Texts } from '../src/server/text.ts';
 
@@ -229,6 +230,47 @@ test('tags for bold, italics and code are read, also one inside another', () => 
   expect(said(texts.piece('<b>a</b> <em>b *c*</em> <del>d</del> <code>&lt;p&gt;</code> <T>'))).toEqual(['<paragraph>', 'a|bold', ' ', 'b c|italic', ' ', 'd|strike', ' ', '<p>|code', ' <T>']);
   // A title is words alone.
   expect(texts.piece(':::button {href="https://example.com/"}\nGo **on**\n:::').firstChild!.textContent).toBe('Go on');
+});
+
+test('a picture that is a link leads there', () => {
+  const node = texts.piece('[![雨](https://example.com/a.png "下雨")](https://example.com/b)');
+  expect(node.firstChild!.attrs).toMatchObject({ src: 'https://example.com/a.png', alt: '雨', href: 'https://example.com/b' });
+  expect(node.textContent).toBe('下雨');
+  expect(texts.html(node)).toContain('<a href="https://example.com/b"><img src="https://example.com/a.png"');
+});
+
+describe('what stands after the three marks of code', () => {
+  test.each([
+    ['js', 'js', ''], ['', '', ''], ['c++', 'c++', ''], ['text', '', ''],
+    ['js title="src/a b.js" {1,3}', 'js', 'src/a b.js'],
+    ["ts {1} filename='a.ts'", 'ts', 'a.ts'],
+    ['go {linenos=true, title="main.go"}', 'go', 'main.go'],
+    ['js{1,3}', 'js', ''],
+    ['js [vite.config.js]', 'js', 'vite.config.js'],
+    ['ts:src/a.ts', 'ts', 'src/a.ts'],
+    ['title="notes"', '', 'notes'],
+  ])('%s', (said, language, name) => {
+    expect(codeInfo(said)).toEqual({ language, name });
+    // The name can be changed and taken away, and nothing else goes with it.
+    expect(codeInfo(withName(said, 'b "1".js'))).toEqual({ language, name: "b '1'.js" });
+    expect(codeInfo(withName(said, ''))).toEqual({ language, name: '' });
+    expect(codeInfo(withLanguage(said, 'rust'))).toEqual({ language: 'rust', name });
+    expect(codeInfo(withLanguage(said, null))).toEqual({ language: '', name });
+  });
+
+  test('the rest stays', () => {
+    expect(withName('js {1,3} showLineNumbers', 'a.js')).toBe('js {1,3} showLineNumbers title="a.js"');
+    expect(withName('go {linenos=true, title="main.go"}', 'b.go')).toBe('go {linenos=true, title="b.go"}');
+    expect(withName(null, '')).toBe(null);
+  });
+
+  test('a site gets the name over the code, and the language alone', () => {
+    const markdown = '```js title="src/a.js" {1}\nlet a\n```';
+    const { node } = through(markdown);
+    expect(texts.html(node)).toBe('<figure class="kg-card kg-code-card"><figcaption>src/a.js</figcaption><pre><code class="language-js">let a</code></pre></figure>');
+    expect(texts.toMarkdown(node)).toBe(markdown);
+  });
+
 });
 
 test('a long text with no address in it is written at once', () => {

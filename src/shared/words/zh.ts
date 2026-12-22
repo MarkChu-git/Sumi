@@ -286,6 +286,7 @@ export const zh = {
   'Language': '语言',
   'Language@code': '语言',
   'Plain text': '纯文本',
+  'File name': '文件名',
   'Translations': '译文',
   'Add translation': '添加译文',
   'Translate new posts': '新文章默认带译文',
