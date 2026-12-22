@@ -10,6 +10,7 @@ import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 
 import { captionOf, cardNodes, own, sizeOf, widthOf, type Width } from './cards.ts';
+import { HighlightMark, UnderlineMark } from './marks.ts';
 import { WidgetNode } from './widgets.ts';
 import { writePicture } from './containers.ts';
 import { appleMusicId, parseMusicDirective, writeMusicDirective, type SongSource } from './music-input.ts';
@@ -213,6 +214,8 @@ export function textNodes(code = true): Extensions {
       dropcursor: { color: false, class: 'ed-dropcursor', width: 2 },
     }),
     Markdown.configure({ markedOptions: { gfm: true, breaks: true } }),
+    UnderlineMark,
+    HighlightMark,
     HeadingNode,
     ...tableNodes(),
     TaskListNode,

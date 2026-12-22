@@ -437,6 +437,8 @@ export const zh = {
   'Code block': '代码',
   'Bold': '加粗',
   'Italic': '强调',
+  'Underline': '下划线',
+  'Highlight': '高亮',
   'Strikethrough': '删除线',
   'Inline code': '行内代码',
   'Formatting': '文字格式',

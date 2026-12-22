@@ -90,6 +90,13 @@ test('markup gets through each kind of site whole', () => {
   expect(decodeURIComponent(styled.match(/data:text\/css,([^"]*)"/u)![1]!)).toBe('.a::before{content:"\\201C {{x}}"}#b{}');
 });
 
+test('underline and highlight reach a site that lets no tags through its Markdown', () => {
+  const said = { markdown: 'A <mark>bright</mark> day', html: '<p>A <mark>bright</mark> day</p>' };
+  expect(body([said], 'hugo')).toStartWith('{{< inkstone >}}\n<p>A <mark>bright</mark> day</p>');
+  expect(body([said], 'hexo')).toStartWith(said.markdown);
+  expect(body([{ markdown: 'Write `<mark>`', html: '<p>Write <code>&lt;mark&gt;</code></p>' }], 'hugo')).toStartWith('Write `<mark>`');
+});
+
 test('a text about Hugo is not carried out by Hugo', () => {
   const said = (markdown: string) => body([{ markdown, html: '<p>as html {{< x >}}</p>' }], 'hugo').split('\n\n')[0]!;
   expect(said('Write `{{< youtube 1 >}}` or {{% note %}}')).toBe('Write `{{</* youtube 1 */>}}` or {{%/* note */%}}');

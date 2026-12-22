@@ -30,6 +30,7 @@ const STYLE = `
 body{margin:0;background:var(--page);color:var(--ink);font:420 16px/1.75 var(--writing);overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;--ink-paper:var(--page);--ink-font:var(--sans);--ink-accent:var(--accent);--ink-on-accent:var(--on-accent);--ink-fill:var(--fill);--ink-line:var(--line);--ink-soft:var(--ink-3);--ink-space:1.6em}
 :root[data-font=mono] body{font-size:15px}
 main{max-width:816px;margin:0 auto;padding:44px 56px 120px}
+mark{padding:.08em .12em;border-radius:3px;background:light-dark(#fbeeb4,#5a4b1c);color:inherit;box-decoration-break:clone;-webkit-box-decoration-break:clone}u{text-decoration-thickness:1px;text-underline-offset:.2em}
 h1{margin:0;font-size:28px;font-weight:600;line-height:1.36;letter-spacing:-.012em;text-wrap:pretty}:root:not([data-font=sans]) :is(h1,h2){letter-spacing:0}
 a{color:inherit;text-decoration:underline 1.5px color-mix(in oklab,var(--accent) 60%,transparent);text-underline-offset:.22em}a:hover{text-decoration-color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}

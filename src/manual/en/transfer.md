@@ -26,7 +26,7 @@ Posts for members, private ones and ones with a password always come in as draft
 ## What does not come along
 
 - Pages and comments. The result says how many were left out.
-- Underline and highlight. The words stay.
+- The colour of letters. The words stay.
 
 A post whose address is taken is skipped, so the same file can be brought in again after an interruption.
 

@@ -9,6 +9,7 @@ import { api } from '../api.ts';
 import type { World } from '../library.tsx';
 import { addressOf, bodyId, langField, MAIN, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '../../shared/model.ts';
 import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
+import { readHighlights } from '../../shared/text/marks.ts';
 import { bareNodes } from '../../shared/text/nodes.ts';
 import { lastIn, notesIn } from '../spaces.tsx';
 import type { Incoming, Shelf } from './shelf.ts';
@@ -131,6 +132,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     if (!markdown) {
       markdown = new MarkdownManager({ extensions: bareNodes(host.songSources), markedOptions: { gfm: true, breaks: true } });
       teachMarkdown(markdown.instance);
+      readHighlights(markdown.instance);
     }
     const content = settleMarkdown(settle(markdown.parse(whole(post.markdown)).content ?? [], host.songSources), schema, host.grammar);
     return { fields: {}, credits: [], node: ProseMirrorNode.fromJSON(schema, { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] }) };
