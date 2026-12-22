@@ -223,3 +223,28 @@ test('markup kept from before turns into blocks, and only what cannot stays', ()
   expect(outline(turned)).toEqual(['paragraph Before', 'gallery 1.jpg+2.jpg', 'htmlBlock']);
   expect(withoutMarkup(turned, schema, grammar)).toBeNull();
 });
+
+test('notes: the number and the way back make one, whoever made the page', () => {
+  // Pandoc, kramdown with a note used twice, GitHub, Word, and what inkstone gives out itself.
+  expect(outline(read('<p>x<a href="#fn1" class="footnote-ref" id="fnref1"><sup>1</sup></a>.</p><section class="footnotes"><hr><ol><li id="fn1"><p>One <a href="#fnref1" class="footnote-back">↩</a></p></li></ol></section>'))).toEqual(['paragraph x[^1].', 'paragraph [^1]: One']);
+  expect(outline(read('<p>x<sup id="fnref:a"><a href="#fn:a">1</a></sup> y<sup id="fnref:a:1"><a href="#fn:a">1</a></sup></p><div class="footnotes"><ol><li id="fn:a"><p>One&nbsp;<a href="#fnref:a">↩</a>&nbsp;<a href="#fnref:a:1">↩<sup>2</sup></a></p></li></ol></div><p>End</p>'))).toEqual(['paragraph x[^a] y[^a]', 'paragraph [^a]: One', 'paragraph End']);
+  expect(outline(read('<p>x<sup><a href="#user-content-fn-1" id="user-content-fnref-1">1</a></sup> y<sup><a href="#user-content-fn-2" id="user-content-fnref-2">2</a></sup></p><section data-footnotes class="footnotes"><h2 class="sr-only">Footnotes</h2><ol><li id="user-content-fn-1"><p>One <a href="#user-content-fnref-1">↩</a></p></li><li id="user-content-fn-2"><p>Two <a href="#user-content-fnref-2">↩</a></p></li></ol></section>'))).toEqual(['paragraph x[^1] y[^2]', 'paragraph [^1]: One', 'paragraph [^2]: Two']);
+  expect(outline(read('<p>x<a href="#_ftn1" name="_ftnref1">[1]</a></p><div id="ftn1"><p><a href="#_ftnref1" name="_ftn1">[1]</a> One</p></div>'))).toEqual(['paragraph x[^1]', 'paragraph [^1]: One']);
+  expect(outline(read('<p>x<sup><a href="#fn1" id="ref1">1</a></sup></p><ol class="notes"><li id="fn1">One <a href="#ref1">↑</a></li></ol>'))).toEqual(['paragraph x[^1]', 'paragraph [^1]: One']);
+  // A list of contents, and a heading that leads back to it, are links.
+  expect(outline(read('<ul><li><a href="#a" id="to-a">Part A</a></li></ul><h2 id="a">Part A <a href="#to-a">up</a></h2><p>Words</p>'))).toEqual(['bulletList Part A', 'heading Part A up', 'paragraph Words']);
+});
+
+test('what is said under code and tables stays with them', () => {
+  const code = read('<figure class="kg-card kg-code-card"><pre><code class="language-js">let a</code></pre><figcaption>src/a.js</figcaption></figure>').child(0);
+  expect([code.attrs.language, code.textContent]).toEqual(['js title="src/a.js"', 'let a']);
+  for (const html of [
+    '<table><caption>Rain by month</caption><tbody><tr><td>1</td></tr></tbody></table>',
+    '<figure class="wp-block-table"><table><tbody><tr><td>1</td></tr></tbody></table><figcaption>Rain by month</figcaption></figure>',
+  ]) {
+    const [table, ...rest] = read(html).children;
+    expect([table!.attrs.caption, table!.childCount, table!.textContent, rest.length]).toEqual(['Rain by month', 1, '1', 0]);
+  }
+  // A link has no place in a table's title: the line stays a line.
+  expect(outline(read('<figure><table><tbody><tr><td>1</td></tr></tbody></table><figcaption>From <a href="https://a.b/">here</a></figcaption></figure>'))).toEqual(['table 1', 'paragraph From here']);
+});
