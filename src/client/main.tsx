@@ -12,6 +12,7 @@ import { Authorize } from './Authorize.tsx';
 import { DocsDoor } from './Docs.tsx';
 import { writeIn } from './look.ts';
 import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx';
+import { watchKeyboard } from './keyboard.ts';
 import { isNew, Login } from './Login.tsx';
 import { forgetPrefs, hearPrefs, prefs } from './prefs.ts';
 import { root, router, useRoute } from './route.ts';
@@ -123,6 +124,7 @@ if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
 }
 
 document.documentElement.lang = tongue;
+watchKeyboard();
 root.update({ component: Root });
 if (!lent) keepPlace();
 createRoot(document.getElementById('root')!).render(
