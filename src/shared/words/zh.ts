@@ -1315,7 +1315,7 @@ export const zh = {
   'Formula': '公式',
   'Formula in LaTeX': 'LaTeX 公式',
   'Number': '编号',
-  'Paste BibTeX': '粘贴 BibTeX',
+  'BibTeX, DOI or link': 'BibTeX、DOI 或链接',
   'No BibTeX entry found': '未找到 BibTeX 条目',
   'Not cited, not published': '未引用，不会发布',
   'Cite by author and year': '按作者和年份引用',
