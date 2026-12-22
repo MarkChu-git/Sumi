@@ -7,16 +7,17 @@ import { t, titled } from '../shared/words.ts';
 import { newPost, save } from './actions.ts';
 import { Command } from './Command.tsx';
 import { DocPanel, DocsPage } from './Docs.tsx';
+import { Head } from './Head.tsx';
 import { Help } from './Help.tsx';
 import { Alarm } from './Kept.tsx';
 import { nameOf, useSettings, useWorld, type World } from './library.tsx';
 import { useLook } from './look.ts';
-import { Head } from './parts.tsx';
 import { PostPage } from './PostPage.tsx';
 import { Posts } from './Posts.tsx';
 import { go, leaveDocs, leaveSettings, openPost, pages, root, to, useRoute, type Shelf } from './route.ts';
 import { Settings } from './Settings.tsx';
 import { opensTo } from './settings.ts';
+import { ShellContext, useShell, type Shell } from './shell.ts';
 import { KEYS, useShortcuts, type Does } from './shortcuts.ts';
 import { Awaited, Guide, turnShortcuts } from './Shortcuts.tsx';
 import { Sidebar } from './Sidebar.tsx';
@@ -28,17 +29,6 @@ import { Edge, useWidth } from './ui/Edge.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
 import { Button, NARROW, say, useMedia } from './ui/ui.tsx';
 import { lookAtNew } from './widgets.ts';
-
-export interface Shell {
-  /** Whether the sidebar is there. What it lists has to be reached in another way while it is not. */
-  sideOpen: boolean;
-  openSide: () => void;
-  openCommand: () => void;
-  /** How to write what: every mark a text can hold. */
-  openHelp: () => void;
-}
-const ShellContext = React.createContext<Shell>({ sideOpen: false, openSide: () => undefined, openCommand: () => undefined, openHelp: () => undefined });
-export const useShell = () => React.useContext(ShellContext);
 
 const REFUSED: Record<string, string> = {
   live: t('Unpublish first'),

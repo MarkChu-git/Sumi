@@ -4,7 +4,7 @@ import { authorsOf, isLent, LENT, MAIN, type Post, type Space } from '../shared/
 import { t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { api } from './api.ts';
-import { useShell } from './App.tsx';
+import { useShell } from './shell.ts';
 import { DocsList } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';

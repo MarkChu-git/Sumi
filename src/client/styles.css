@@ -1985,7 +1985,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .doc code { padding: 1px 5px; border-radius: 5px; background: var(--hover); font: inherit; }
 .doc kbd { padding: 1px 6px; border: 1px solid var(--line-2); border-radius: 5px; font: 450 12px / 1 var(--sans); white-space: nowrap; }
 .doc pre { padding: 12px 14px; border-radius: 9px; background: var(--hover); overflow-x: auto; scrollbar-width: thin; }
-.doc pre code { padding: 0; background: none; font: 12px / 1.65 var(--code); }
+.doc pre code { display: block; padding: 0; background: none; font: 12px / 1.65 var(--code); }
 .doc-table { overflow-x: auto; scrollbar-width: thin; }
 .doc table { width: 100%; border-collapse: collapse; }
 .doc :is(th, td) { padding: 8px 16px 8px 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
@@ -1996,6 +1996,34 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .doc-none { padding: 24px 0; color: var(--ink-3); }
 
 .doc-page { max-width: 640px; margin: 0 auto; padding: 32px 24px 96px; }
+.doc-face { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 13px; background: var(--raise); color: var(--ink-2); }
+.doc-face[data-tool] { color: var(--ink); }
+.sign { fill: currentColor; stroke: none; }
+/* A mark that fills its box looks larger than an icon that is all lines. */
+.sign:is([width='16']) { padding: 1px; }
+
+.doc-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin-top: 32px; }
+.doc-tools a { display: grid; justify-items: center; gap: 10px; padding: 18px 8px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink-2); font-size: 13px; text-align: center; transition: background-color 150ms, border-color 150ms; }
+.doc-tools a:hover { border-color: var(--line-2); background: var(--hover); color: var(--ink); transition-duration: 0ms; }
+
+/* Written in by whoever reads it. Every line stays where it was. */
+.doc-mine { padding: 0 6px; color: var(--ink-3); white-space: nowrap; }
+.doc-title { margin-bottom: 14px; color: var(--ink); font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: -0.01em; }
+
+.prose.doc { font-family: inherit; font-size: 14px; font-weight: inherit; line-height: 1.7; }
+.prose.doc :is(li, td, th) > p { margin: 0; }
+.prose.doc pre { font: inherit; white-space: pre; }
+.prose.doc > :has(> .ed-code) { margin: 0 0 12px; }
+.prose.doc .ed-code { margin: 0; }
+.prose.doc .ed-code pre { margin: 0; padding: 12px 14px; background: none; }
+.prose.doc .ed-code-lines { display: none; }
+.prose.doc table { margin: 0 0 12px; font-size: 14px; line-height: inherit; }
+.prose.doc :is(td, th) { min-width: 0; padding: 8px 16px 8px 0; border-bottom-color: var(--line); }
+.prose.doc td:first-child { min-width: 7em; }
+.prose.doc th { font-size: 12px; font-weight: 500; }
+.prose.doc tr:first-child > * { border-top: 0; }
+.doc-desk .ed-rest { min-height: 40px; }
+
 .doc-near { display: flex; justify-content: space-between; margin: 40px -8px 0; color: var(--ink-2); }
 .doc-near a { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 8px; }
 .doc-near a:hover { background: var(--hover); color: var(--ink); }

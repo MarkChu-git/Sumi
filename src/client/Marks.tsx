@@ -7,14 +7,15 @@ import { isPerson } from '../shared/model.ts';
 import { makerOf } from '../shared/outside.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { useSettings, useWorld } from './library.tsx';
+import { Ring } from './signs.tsx';
 
-/** The site's own mark, or Inkstone's: a round stone, the ink gathered at its low end. */
+/** The site's own mark, or Inkstone's. */
 export function Logo({ of: { logo: src, logoInk }, size = 20 }: { of: { logo: string; logoInk: boolean }; size?: number }) {
   const [bad, setBad] = React.useState('');
   if (src && logoInk) return <i className="logo logo-ink" style={{ width: size, height: size, maskImage: `url(${JSON.stringify(src)})` }} aria-hidden="true" />;
   return src && src !== bad
     ? <img className="logo" src={src} width={size} height={size} alt="" referrerPolicy="no-referrer" onError={() => setBad(src)} />
-    : <svg className="logo" viewBox="0 0 32 32" width={size} height={size} aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M16 2a14 14 0 1 0 0 28 14 14 0 0 0 0-28Zm1.2 1.9a9.6 9.6 0 1 1 0 19.2 9.6 9.6 0 0 1 0-19.2Z" /></svg>;
+    : <Ring size={size} />;
 }
 
 /** A maker's mark, or a first letter where it has none. */
