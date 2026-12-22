@@ -262,6 +262,8 @@ export const zh = {
   'Custom': '自选',
   'Search languages': '搜索语言',
   'Language': '语言',
+  'Language@code': '语言',
+  'Plain text': '纯文本',
   'Writing language': '写作语言',
   'Translations': '译文',
   'Add translation': '添加译文',

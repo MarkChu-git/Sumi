@@ -28,7 +28,7 @@
   --sans: 'Inter Variable', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   --serif: 'Source Serif 4 Variable', 'Songti SC', 'Noto Serif SC Variable', serif;
   --kai: 'LXGW WenKai', 'Kaiti SC', KaiTi, serif;
-  --code: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --code: 'Geist Mono Variable', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
   --writing: var(--sans);
   /* The column on the right. */
   --aside: 312px;
@@ -1046,7 +1046,34 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose blockquote > p { margin: 0 0 0.6em; }
 .prose blockquote > p:last-child { margin: 0; }
 .prose code { padding: 0.12em 0.36em; border-radius: 5px; background: var(--hover); font: 0.875em var(--code); }
-.prose pre { padding: 14px 16px; border-radius: 9px; background: var(--hover); font: 13px/1.65 var(--code); overflow-x: auto; }
+.prose pre { padding: 14px 16px; border-radius: 10px; background: var(--hover); font: 13px/1.7 var(--code); font-variant-ligatures: none; tab-size: 2; overflow-x: auto; }
+/* Code runs on to the side, so that a line is a line and its number stands beside it. */
+.ed-code { --code-ink: light-dark(#3d3b38, #cfccc6); --code-back: color-mix(in oklab, var(--page), var(--ink) 4%); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); margin-block: 1.4em; border-radius: 10px; background: var(--code-back); color: var(--code-ink); }
+.ed-code[data-selected] { box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--accent) 45%, transparent); }
+.ed-code pre { grid-column: 2; min-width: 0; margin: 0; background: none; border-radius: 0; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.ed-code pre :is(code, [data-node-view-content-react]) { display: block; width: max-content; min-width: 100%; white-space: pre !important; }
+.ed-code[data-lines] pre { padding-inline-start: 0; }
+.ed-code-lines { grid-column: 1; min-width: 48px; padding: 14px 16px; font: 12px/22.1px var(--code); color: var(--ink-3); opacity: 0.55; text-align: end; white-space: pre !important; font-variant-numeric: tabular-nums; user-select: none; }
+.ed-code-top { position: absolute; z-index: 1; top: 6px; right: 6px; display: flex; align-items: center; border-radius: 8px; font-family: var(--sans); }
+.ed-code-top .button { opacity: 0; color: var(--ink-3); }
+.ed-code-kind { height: 28px; padding: 0 8px; border-radius: 7px; background: var(--code-back); font-size: 12px; line-height: 28px; color: var(--ink-3); transition: opacity var(--quick), translate 160ms var(--ease); translate: 28px 0; }
+.ed-code-kind[data-none] { opacity: 0; }
+.ed-code:is(:hover, :focus-within, [data-selected]) .ed-code-kind, .ed-code-kind[aria-expanded='true'] { opacity: 1; translate: 0; }
+.ed-code:is(:hover, :focus-within, [data-selected]) .ed-code-top { background: var(--code-back); }
+.ed-code:is(:hover, :focus-within, [data-selected]) .ed-code-top .button { opacity: 1; }
+button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
+/* On a phone the name would lie on the first line, so it waits until the block is touched. */
+@media (max-width: 760px) { .ed-code:not(:focus-within, [data-selected]) .ed-code-kind:not([aria-expanded='true']) { opacity: 0; pointer-events: none; } }
+/* Few colours and all of one strength: the words are read, the colours only felt. */
+.ink-key { color: light-dark(#8a4a7d, #cfa0c6); }
+.ink-text { color: light-dark(#3c7350, #9cc7a6); }
+.ink-value { color: light-dark(#a05a26, #dda97c); }
+.ink-name { color: light-dark(#3f5fa8, #9db4e6); }
+.ink-type { color: light-dark(#2c7480, #8cc3cb); }
+.ink-mark { color: light-dark(#7a6424, #cdb987); }
+.ink-quiet { color: var(--ink-3); }
+.ink-added { color: var(--added); background: var(--added-soft); }
+.ink-removed { color: var(--danger); background: var(--danger-soft); }
 .prose pre code { padding: 0; background: none; font: inherit; }
 .prose hr { margin: 2em 0; border: 0; border-top: 1px solid var(--line-2); cursor: pointer; }
 .prose img, .prose video { max-width: 100%; height: auto; }

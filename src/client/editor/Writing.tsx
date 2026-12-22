@@ -10,8 +10,9 @@ import type * as Y from 'yjs';
 
 import { photoBlock } from '../../shared/pictures.ts';
 import { LINED, type Picture } from '../../shared/text/cards.ts';
+import { Code, CodeColours } from './Code.tsx';
 import { CjkTyping } from '../../shared/text/cjk.ts';
-import { textNodes } from '../../shared/text/nodes.ts';
+import { CODE, textNodes } from '../../shared/text/nodes.ts';
 import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
 import { useShell } from '../App.tsx';
@@ -126,7 +127,9 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
   const editor = useEditor({
     editable,
     extensions: React.useMemo(() => [
-      ...textNodes(),
+      ...textNodes(false),
+      Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()) }),
+      CodeColours,
       Collaboration.configure({ document: doc }),
       Placeholder.configure({
         includeChildren: false,
