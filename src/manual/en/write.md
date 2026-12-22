@@ -54,6 +54,10 @@ Browsers draw the formulas themselves, so a page needs no script for them.
 
 Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on the handle turns it into something else, copies it or deletes it.
 
+## Find and replace
+
+`⌘F` looks for words in the text: `Enter` goes to the next place, `⇧Enter` back. The arrow at the left opens the line to replace them, one at a time or all at once, and `⌘Z` brings all of them back. Bold, links and the rest stay as they are. Press `⌘F` again for the browser's own search.
+
 ## Something to play with
 
 A chart to hover over or a small simulation, made by Claude or another assistant, can go into the text as a widget.
