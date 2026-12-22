@@ -84,7 +84,7 @@ const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {
  * light or dark as the editor is. The frame's name says which, so that it is
  * known before anything is drawn.
  */
-export const FOLLOW = "{const wear=(look)=>{if(/^inkstone:(light|dark)$/.test(look))document.documentElement.dataset.theme=look.slice(9)};wear(name);addEventListener('message',({data})=>{if(data==='inkstone:changed')location.reload();else wear(data)});parent.postMessage('inkstone:ready','*')}";
+export const FOLLOW = "{const wear=(look)=>{if(/^inkstone:(light|dark)$/.test(look)){name=look;document.documentElement.dataset.theme=look.slice(9)}};wear(name);addEventListener('message',({data})=>{if(data==='inkstone:changed')location.reload();else wear(data)});parent.postMessage('inkstone:ready','*')}";
 
 export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, draft = false): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';

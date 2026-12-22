@@ -22,6 +22,8 @@ export function Preview({ post, lang, view }: { post: Post; lang: string; view: 
   const [tries, setTries] = React.useState(0);
   /** The page answers for itself: it can load again without losing its place. */
   const follows = React.useRef(false);
+  /** Whom to tell: a page lent by the site has no address of its own. */
+  const whom = React.useRef('*');
   const theme = React.useSyncExternalStore(onDark, wear);
 
   React.useEffect(() => {
@@ -37,6 +39,7 @@ export function Preview({ post, lang, view }: { post: Post; lang: string; view: 
     const hear = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow || event.data !== 'inkstone:ready') return;
       follows.current = true;
+      whom.current = event.origin === 'null' ? '*' : event.origin;
       setState('shown');
     };
     window.addEventListener('message', hear);
@@ -57,7 +60,7 @@ export function Preview({ post, lang, view }: { post: Post; lang: string; view: 
         seen = now();
         const { current } = frame;
         if (!current) return;
-        if (follows.current) current.contentWindow?.postMessage('inkstone:changed', new URL(url).origin);
+        if (follows.current) current.contentWindow?.postMessage('inkstone:changed', whom.current);
         else current.src = url;
       }, QUIET_MS);
     };
@@ -66,7 +69,7 @@ export function Preview({ post, lang, view }: { post: Post; lang: string; view: 
   }, [url, sync, post.id, post.lang, post.langs]);
 
   React.useEffect(() => {
-    if (url && follows.current) frame.current?.contentWindow?.postMessage(theme, new URL(url).origin);
+    if (url && follows.current) frame.current?.contentWindow?.postMessage(theme, whom.current);
   }, [url, theme]);
 
   return (
