@@ -13,7 +13,7 @@ import { bodyId, dayOf, MAIN, SETTINGS, type Post, type Writable } from '../src/
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
 import { linkTo } from '../src/shared/text/posts.ts';
-import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, fortyDays, GAUGE_SAYS, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS } from './library.ts';
+import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, CONVENTIONS, fortyDays, GAUGE_SAYS, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS } from './library.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
 
@@ -111,6 +111,7 @@ export async function fill(app: App): Promise<Map<string, string>> {
   auth.setPerson(OWNER, OWNER_HERE.name, OWNER_HERE.email, find(OWNER_HERE.avatar));
   for (const { id, set } of Object.values(SPACES)) put('space', id, set);
   store.set('space', SPACES.gauge!.id, { says: GAUGE_SAYS });
+  for (const [space, conventions] of Object.entries(CONVENTIONS)) store.set('space', space, { conventions });
   for (const tag of TAGS) put('tag', `demo-tag-${tag.slug}`, { ...tag });
   for (const file of readdirSync(join(HERE, 'blocks'))) {
     const block = takeBlock(readFileSync(join(HERE, 'blocks', file), 'utf8'));
