@@ -4,6 +4,7 @@
 // behind, and nothing is touched that somebody else put there.
 
 import { MAIN } from '../shared/model.ts';
+import { former } from './addresses.ts';
 import type { Shelf } from './blocks.ts';
 import type { Cards } from './cards.ts';
 import type { Files } from './files.ts';
@@ -92,7 +93,7 @@ export class Outlets {
         const out = this.files.outside(this.cards.give(JSON.parse(row.content) as Published));
         // Better on no page than in every list.
         if (out.visibility === 'unlisted' && !canHide(outlet.front)) { hidden += 1; continue; }
-        for (const page of pagesOf(out, outlet, usual, (one) => this.shelf.whole(one))) { changes.set(page.path, page.text); owner.set(page.path, post); }
+        for (const page of pagesOf({ ...out, former: former(db, space, out) }, outlet, usual, (one) => this.shelf.whole(one))) { changes.set(page.path, page.text); owner.set(page.path, post); }
       }
       for (const post of posts) {
         for (const { path } of db.query<{ path: string }, [string, string]>('SELECT path FROM filed WHERE space = ? AND post = ?').all(space, post)) if (!changes.has(path)) changes.set(path, null);
