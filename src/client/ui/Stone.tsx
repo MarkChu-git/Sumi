@@ -1,15 +1,18 @@
 // The mark as the thing it is taken from: a round stone with a well of water,
 // seen from above. Ink spreads in the water, more of it with every answer; a
-// window lies on it, and it rains a little. The door of the app (Login.tsx).
+// window lies on it, and it rains a little. The name of the site is cut into
+// its rim. The door of the app (Login.tsx).
 
 import * as React from 'react';
 
 import { Logo } from '../Marks.tsx';
+import { engrave, lettersFor } from './engrave.ts';
 
 const VERTEX = 'attribute vec2 corner; void main() { gl_Position = vec4(corner, 0., 1.); }';
 const FRAGMENT = `
 precision highp float;
 uniform vec2 size;uniform float rain,time,drop,much,mark_,night;uniform vec3 ink,stir;
+uniform sampler2D rim;uniform float cut;uniform vec3 taps[3];
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
 float cloud(vec2 p){float s=0.,m=.5;for(int i=0;i<5;i++){s+=m*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;m*=.5;}return s;}
@@ -20,6 +23,7 @@ vec2 wake(vec2 q,vec2 from,float t,float speed,float dies){
   vec2 to=q-from;float d=length(to),x=d-t*speed;
   return to/max(d,.02)*cos(x*46.)*exp(-x*x*150.)*exp(-t*dies)*smoothstep(0.,.06,t);
 }
+float rimAt(vec2 p){return p.y>0.?0.:texture2D(rim,vec2(p.x*.5+.5,-p.y)).r;}
 void main(){
   vec2 p=(gl_FragCoord.xy*2.-size)/size.y/.84;
   float px=2./size.y/.84;
@@ -31,10 +35,15 @@ void main(){
   float g=cloud(p*9.),fine=noise(p*vec2(150.,170.));
   vec2 tilt=normalize(p+1e-4)*pow(smoothstep(.8,1.,d),2.)*1.5-normalize(q+1e-4)*pow(smoothstep(1.13,1.,e),1.6)*1.25;
   tilt+=(vec2(noise(p*34.),noise(p*34.+9.))-.5)*.07;
+  // The name is cut into it, from left to right.
+  float done=smoothstep(0.,.12,cut*1.3-(atan(p.x,-p.y)+1.)*.5),name=rimAt(p)*done;
+  vec2 o=vec2(max(px,.0035),0.);
+  tilt+=vec2(rimAt(p+o.xy)-rimAt(p-o.xy),rimAt(p+o.yx)-rimAt(p-o.yx))*1.15*done;
   vec3 n=normalize(vec3(tilt,1.));
   float lit=max(dot(n,L),0.),shine=pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),38.);
   vec3 slate=mix(vec3(.175,.172,.166),vec3(.25,.245,.236),night);
   vec3 stone=slate*(.42+1.02*lit)*(.86+.34*g)+shine*.14+(fine-.5)*.022;
+  stone=mix(stone,vec3(.66,.645,.61)*(.62+.5*lit),name*.82);
   // The well: clear water over a pale ground, in the shade of its own lip.
   vec3 pale=mix(vec3(.955,.947,.93),vec3(.8,.79,.765),night);
   float shade=smoothstep(.8,1.12,length(q+vec2(-.075,.1)))*.55+smoothstep(.9,1.,e)*.16;
@@ -46,6 +55,7 @@ void main(){
     float way=6.2832*hash(vec2(n_,o)),off=.88*sqrt(hash(vec2(o+.5,n_)));
     lean+=rain*wake(q,vec2(cos(way),sin(way))*off,fract(turn_)*every,.34,1.7)*(.45+.55*hash(vec2(n_+.3,o)));
   }
+  for(int i=0;i<3;i++)lean+=wake(q,taps[i].xy,time-taps[i].z,.42,2.2)*.5;
   // It never lies quite still.
   lean+=(vec2(noise(q*3.2+time*.22),noise(q*3.2+7.-time*.19))-.5)*.1*rain;
   // What is under it is seen bent.
@@ -100,16 +110,29 @@ const MOST_PIXELS = 1300;
 /** Slower than this for a while, and it is drawn with fewer pixels. */
 const SLOW_MS = 24;
 const FEWEST = 0.45;
-const NAMES = ['rain', 'size', 'time', 'drop', 'much', 'mark_', 'night', 'ink', 'stir'] as const;
+const NAMES = ['rain', 'size', 'time', 'drop', 'much', 'mark_', 'night', 'ink', 'stir', 'rim', 'cut', 'taps'] as const;
+const TAPS = 3;
+const LONG_AGO = -99;
+const CUTS_MS = 1500;
+/** For the letters of a name to come. */
+const WAITS_MS = 900;
 
-/** `ink`: how dark the water is to get, 0 to 1; a drop falls whenever that changes. `mark`: turn into the flat logo. */
-export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
+/** `ink`: how dark the water is to get, 0 to 1; a drop falls whenever that changes. `mark`: turn into the flat logo. `name` is cut into the rim. */
+export function Stone({ ink, mark, name }: { ink: number; mark: boolean; name: string }) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const [none, setNone] = React.useState(false);
   const wanted = React.useRef({ ink, mark, fell: -9, turned: 0 });
   const clock = React.useRef<() => number>(() => 0);
   React.useEffect(() => { wanted.current.ink = ink; wanted.current.fell = clock.current(); }, [ink]);
   React.useEffect(() => { wanted.current.mark = mark; if (mark) wanted.current.turned = performance.now(); }, [mark]);
+  const rim = React.useRef({ picture: null as HTMLCanvasElement | null, at: LONG_AGO });
+  React.useEffect(() => {
+    rim.current.at = LONG_AGO;
+    if (!name) return undefined;
+    let here = true;
+    void lettersFor(name, 600, WAITS_MS).then(() => { if (here) rim.current = { picture: engrave(name), at: clock.current() }; });
+    return () => { here = false; };
+  }, [name]);
 
   React.useEffect(() => {
     const element = canvas.current!;
@@ -130,7 +153,14 @@ export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
     const corner = gl.getAttribLocation(program, 'corner');
     gl.enableVertexAttribArray(corner);
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-    const at = Object.fromEntries(NAMES.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<typeof NAMES[number], WebGLUniformLocation | null>;
+    const at = Object.fromEntries(NAMES.map((one) => [one, gl.getUniformLocation(program, one)])) as Record<typeof NAMES[number], WebGLUniformLocation | null>;
+
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(at.rim, 0);
+    const taps = Array.from({ length: TAPS }, () => [0, 0, LONG_AGO]);
 
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const begun = performance.now();
@@ -164,6 +194,10 @@ export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
       gl.uniform1f(at.night, r > 128 ? 1 : 0);
       gl.uniform3f(at.ink, r / 255, g / 255, b / 255);
       gl.uniform3f(at.stir, pointer.x, pointer.y, pointer.much);
+      gl.uniform3fv(at.taps, taps.flat());
+      const cut = rim.current;
+      if (cut.picture) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, cut.picture); cut.picture = null; }
+      gl.uniform1f(at.cut, cut.at === LONG_AGO ? 0 : still ? 1 : Math.min(1, (clock.current() - cut.at) * 1000 / CUTS_MS));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       frame = requestAnimationFrame(draw);
     };
@@ -174,8 +208,8 @@ export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
       pointer.y = ((1 - (event.clientY - top) * 2 / height) / FILLS - WELL.y) / WELL.wide;
       pointer.push = Math.max(-1.4, Math.min(1.4, pointer.push + event.movementX * 0.012));
     };
-    // What is typed beside it makes the water tremble.
-    const type = () => { pointer.x = 0.2; pointer.y = -0.1; pointer.push = Math.min(1, pointer.push + 0.12); };
+    // Every letter that is typed beside it falls into the water.
+    const type = () => { taps.shift(); taps.push([Math.random() - 0.5, Math.random() - 0.5, still ? LONG_AGO : clock.current()]); };
     element.addEventListener('pointermove', move);
     window.addEventListener('input', type);
     return () => { cancelAnimationFrame(frame); element.removeEventListener('pointermove', move); window.removeEventListener('input', type); };
