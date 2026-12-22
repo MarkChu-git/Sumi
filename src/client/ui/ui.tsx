@@ -156,7 +156,7 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: bo
   );
 }
 
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** What stood there fades away after it is gone, so that nothing waits for it. */
 export function fadeOut(element: HTMLElement): void {

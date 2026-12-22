@@ -6,12 +6,13 @@ import { chooseTongue, t, tongue, TONGUES } from '../shared/words.ts';
 import { api, Refused, type Me } from './api.ts';
 import { FacePicker } from './face/FacePicker.tsx';
 import { Maker } from './Maker.tsx';
+import { Icon } from './icons.tsx';
 import { Logo } from './Marks.tsx';
 import { addPasskey, hasPasskeys } from './passkey.ts';
 import { go, to } from './route.ts';
 import { callTab, markTab } from './tab.ts';
 import { FILLS, Stone } from './ui/Stone.tsx';
-import { Button } from './ui/ui.tsx';
+import { Button, still, Unfold } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
 
 /** What the door asks: `link` waits for the one the server printed, `in` is for whoever has an account, the rest make one. In a demo `making` stands for the last of it. */
@@ -53,8 +54,16 @@ function typedBefore(): Partial<Typed> {
   }
 }
 
-function Field({ label, ...rest }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
-  return <label>{label}<input required spellCheck={false} autoCapitalize="off" {...rest} /></label>;
+/** One row of the card, with what stands at its end. */
+function Field({ label, children, ...rest }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return <div className="door-row"><input required spellCheck={false} autoCapitalize="off" aria-label={label} placeholder={label} {...rest} />{children}</div>;
+}
+
+/** What went wrong. The words stay until they are out of sight. */
+function Wrong({ children }: { children: React.ReactNode }) {
+  const last = React.useRef(children);
+  if (children) last.current = children;
+  return <Unfold open={Boolean(children)}><p className="door-wrong" role="alert">{last.current}</p></Unfold>;
 }
 
 /** Comes once its letters are there, so that they are not seen to change. */
@@ -135,7 +144,6 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   const turn = (next: Step) => { setWrong(null); setWent(next); };
   const attempt = async (work: () => Promise<void>) => {
     setBusy(true);
-    setWrong(null);
     try {
       await work();
     } catch (error) {
@@ -149,6 +157,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         : said.error === 'full' ? t('Too many people are here right now. Come back in a while')
         : said.error === 'email' ? t('Check the email address')
         : t('That did not work, try again'));
+      if (!still()) form.current?.querySelector('.door-card')?.animate({ translate: ['0', '-5px', '4px', '-2px', '0'] }, { duration: 320, easing: 'ease-out' });
     }
   };
   const submit = (event: React.FormEvent) => {
@@ -187,11 +196,12 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     });
   };
 
-  const secret = (label: string, use: string) => <Field label={label} type="password" name="password" autoComplete={use} value={password} onChange={(event) => { setWrong(null); setPassword(event.target.value); }} />;
-  const address = <Field label={t('Email')} readOnly={me.in && !me.owner} type="email" name="email" inputMode="email" autoComplete="username" value={email} onChange={(event) => { setWrong(null); setEmail(event.target.value); }} />;
+  const send = (words: string) => <button type="submit" className="door-go" aria-label={words} disabled={busy}><Icon name="go" size={18} /></button>;
+  const secret = (label: string, use: string, words: string) => <Field label={label} type="password" name="password" autoComplete={use} value={password} onChange={(event) => { setWrong(null); setPassword(event.target.value); }}>{send(words)}</Field>;
+  const address = (end?: React.ReactNode) => <Field label={t('Email')} readOnly={me.in && !me.owner} type="email" name="email" inputMode="email" autoComplete="username" value={email} onChange={(event) => { setWrong(null); setEmail(event.target.value); }}>{end}</Field>;
   const other = (words: string) => able && (step === 'way' || me.passkeys > 0) && (step === 'way' || me.passwords || !typed)
     && less(typed ? t('Use a passkey') : words, () => { setWrong(null); setTyped(!typed); });
-  const main = (words: string, key = false) => <Button kind="main" type="submit" icon={key ? 'key' : undefined} disabled={busy}>{words}</Button>;
+  const passkey = (words: string) => <Unfold open={!typed}><div className="door-key"><Button kind="main" type="submit" icon="key" disabled={busy}>{words}</Button></div></Unfold>;
   const less = (words: string, does: () => void, more?: { 'aria-expanded': boolean }) => <Button className="door-less" disabled={busy} onClick={does} {...more}>{words}</Button>;
   const back = (to: Step) => less(t('Back'), () => turn(to));
   const called = site.trim() || me.name;
@@ -213,8 +223,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         {step === 'site' && (
           <>
             <header><Title>{t('What is your site called?')}</Title><p>{me.demo ? t('This is a demo, so put in anything. Only you will see it') : t('Readers see this. You can change it later')}</p></header>
-            <Field label={t('Site name')} maxLength={80} autoComplete="off" data-1p-ignore="" autoCapitalize="on" value={site} onChange={(event) => setSite(event.target.value)} />
-            <div>{main(t('Continue'))}</div>
+            <div className="door-card"><Field label={t('Site name')} maxLength={80} autoComplete="off" data-1p-ignore="" autoCapitalize="on" value={site} onChange={(event) => setSite(event.target.value)}>{send(t('Continue'))}</Field></div>
           </>
         )}
         {step === 'you' && (
@@ -222,20 +231,25 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
             {me.demo ? <header><Title>{t('Who writes {name}?', { name: called })}</Title><p>{t('Your name goes on posts. A demo needs no email and no password')}</p></header> : me.owner
               ? <header><Title>{t('Who writes {name}?', { name: called })}</Title><p>{t('Your name goes on posts, the email is to sign in with')}</p></header>
               : <header><Title>{me.people?.owner ? t('{name} invites you to write {site}', { name: me.people.owner, site: called }) : t('You are invited to write {site}', { site: called })}</Title><p>{t('What should the others call you?')}</p></header>}
-            <div className="door-you">
-              <FacePicker look={avatar} files={me.in} onChange={setPicked} />
-              <Field label={t('Your name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={(event) => setName(event.target.value)} />
+            <div className="door-card">
+              <Field label={t('Your name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={(event) => setName(event.target.value)}>
+                <FacePicker look={avatar} size={42} files={me.in} onChange={setPicked} />
+                {me.demo && send(t('Continue'))}
+              </Field>
+              {!me.demo && address(send(t('Continue')))}
             </div>
-            {!me.demo && address}
-            <div>{main(t('Continue'))}{(me.owner || me.demo) && !me.named && back('site')}</div>
+            <Wrong>{wrong}</Wrong>
+            {(me.owner || me.demo) && !me.named && <div className="door-more">{back('site')}</div>}
           </>
         )}
         {step === 'way' && (
           <>
-            <header><Title>{t('How will you sign in, {name}?', { name })}</Title>{!typed && <p>{t('A passkey is your fingerprint or face, nothing to remember')}</p>}</header>
+            <header><Title>{t('How will you sign in, {name}?', { name })}</Title><Unfold open={!typed}><p>{t('A passkey is your fingerprint or face, nothing to remember')}</p></Unfold></header>
             {/* For the browser, so that it keeps the password under the address. */}
-            {typed && <><input hidden type="email" autoComplete="username" value={email} readOnly />{secret(t('Choose a password'), 'new-password')}</>}
-            <div>{typed ? main(t('Done')) : main(t('Add a passkey'), true)}{other(t('Use a password'))}{back('you')}</div>
+            <Unfold open={typed}><div className="door-card"><input hidden type="email" autoComplete="username" value={email} readOnly />{secret(t('Choose a password'), 'new-password', t('Done'))}</div></Unfold>
+            {passkey(t('Add a passkey'))}
+            <Wrong>{wrong}</Wrong>
+            <div className="door-more">{other(t('Use a password'))}{back('you')}</div>
           </>
         )}
         {step === 'making' && me.demo && (
@@ -244,15 +258,17 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         {step === 'in' && (
           <>
             <header>{me.logo && <Logo of={me} size={40} />}<Title>{me.name}</Title></header>
-            {typed && <>{address}{secret(t('Password'), 'current-password')}</>}
-            <div>{typed ? main(t('Sign in')) : main(t('Sign in with a passkey'), true)}{me.passwords && other(t('Use email and password'))}{less(t('Trouble signing in?'), () => setLost(!lost), { 'aria-expanded': lost })}</div>
-            {lost && <p className="door-lost"><Rich of="Ask whoever invited you for a link, or run {command} on the server" with={{ command: COMMAND }} /></p>}
+            <Unfold open={typed}><div className="door-card">{address()}{secret(t('Password'), 'current-password', t('Sign in'))}</div></Unfold>
+            {passkey(t('Sign in with a passkey'))}
+            <Wrong>{wrong}</Wrong>
+            <div className="door-more">{me.passwords && other(t('Use email and password'))}{less(t('Trouble signing in?'), () => setLost(!lost), { 'aria-expanded': lost })}</div>
+            <Unfold open={lost}><p className="door-lost"><Rich of="Ask whoever invited you for a link, or run {command} on the server" with={{ command: COMMAND }} /></p></Unfold>
           </>
         )}
         {step === 'link' && (
           <header>{me.logo && <Logo of={me} size={40} />}<Title>{me.name}</Title><p>{busy ? t('Signing in') : t('Open the sign-in link from the server')}</p></header>
         )}
-        {wrong && <p role="alert">{wrong}</p>}
+        {step === 'link' && <Wrong>{wrong}</Wrong>}
       </form>
       <Maker />
     </main>
