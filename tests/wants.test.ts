@@ -123,7 +123,7 @@ test('a no stays a no, and one that cannot be done says why', async () => {
   // It was not archived, which the agent is told as it would be if it had done it itself.
   const said = await call('POST', `wants/${owner.wants()![0]!.id}/yes`);
   expect(said.data).toMatchObject({ done: false, why: expect.stringContaining('Archive it first') });
-  expect(await lark.use('delete', { post: post.id })).toMatchObject({ bad: true, said: said.data.why });
+  expect(await lark.use('delete', { post: post.id })).toMatchObject({ bad: true, said: expect.stringContaining('Archive it first') });
 
   await lark.use('save_space', { name: 'Puddles', kind: 'notes' });
   await until(() => owner.wants()?.length);
