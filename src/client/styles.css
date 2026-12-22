@@ -742,7 +742,8 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .entry-text { grid-area: text; }
 .entry-title { font-size: 17px; line-height: 28px; }
 :is(.entry-title > a, .entry-opening) { unicode-bidi: plaintext; text-align: match-parent; }
-.entry-opening { margin-top: 1px; font-size: 13.5px; line-height: 21px; }
+.entry-opening { margin-top: 1px; font-size: 13.5px; line-height: 21px; transition: opacity 240ms; }
+.entry-opening[data-unread] { min-height: 21px; opacity: 0; }
 .entry-foot { grid-area: tags; }
 .entry-cover { --round: 9px; --soft: 4px; grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
 .entry:hover .entry-cover { scale: 1.03; }

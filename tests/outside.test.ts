@@ -17,7 +17,7 @@ const before = new Map(globals.map((name) => [name, (globalThis as Record<string
 beforeAll(() => { for (const name of globals) (globalThis as Record<string, unknown>)[name] = window[name as keyof Window]; });
 afterAll(() => { for (const [name, value] of before) (globalThis as Record<string, unknown>)[name] = value; });
 
-const { readHtml, settleMarkdown, withoutMarkup } = await import('../src/client/outside/text.ts');
+const { pairedNotes, readHtml, settleMarkdown, withoutMarkup } = await import('../src/client/outside/text.ts');
 const { readWordPressText } = await import('../src/client/outside/wordpress.ts');
 const { readFront, readMarkdown } = await import('../src/client/outside/pages.ts');
 const { readShelf } = await import('../src/client/outside/look.ts');
@@ -231,6 +231,10 @@ test('notes: the number and the way back make one, whoever made the page', () =>
   expect(outline(read('<p>x<sup><a href="#user-content-fn-1" id="user-content-fnref-1">1</a></sup> y<sup><a href="#user-content-fn-2" id="user-content-fnref-2">2</a></sup></p><section data-footnotes class="footnotes"><h2 class="sr-only">Footnotes</h2><ol><li id="user-content-fn-1"><p>One <a href="#user-content-fnref-1">↩</a></p></li><li id="user-content-fn-2"><p>Two <a href="#user-content-fnref-2">↩</a></p></li></ol></section>'))).toEqual(['paragraph x[^1] y[^2]', 'paragraph [^1]: One', 'paragraph [^2]: Two']);
   expect(outline(read('<p>x<a href="#_ftn1" name="_ftnref1">[1]</a></p><div id="ftn1"><p><a href="#_ftnref1" name="_ftn1">[1]</a> One</p></div>'))).toEqual(['paragraph x[^1]', 'paragraph [^1]: One']);
   expect(outline(read('<p>x<sup><a href="#fn1" id="ref1">1</a></sup></p><ol class="notes"><li id="fn1">One <a href="#ref1">↑</a></li></ol>'))).toEqual(['paragraph x[^1]', 'paragraph [^1]: One']);
+  // Where a text has notes already, the new ones go by names that are free.
+  const page = new DOMParser().parseFromString('<p>x<a href="#fn1" id="r1">1</a> y<a href="#fn2" id="r2">2</a></p><ol><li id="fn1">One <a href="#r1">↩</a></li><li id="fn2">Two <a href="#r2">↩</a></li></ol>', 'text/html');
+  pairedNotes(page.body, page, ['1', 'a']);
+  expect(page.body.textContent).toBe('x[^2] y[^3][^2]: One[^3]: Two');
   // A list of contents, and a heading that leads back to it, are links.
   expect(outline(read('<ul><li><a href="#a" id="to-a">Part A</a></li></ul><h2 id="a">Part A <a href="#to-a">up</a></h2><p>Words</p>'))).toEqual(['bulletList Part A', 'heading Part A up', 'paragraph Words']);
 });
