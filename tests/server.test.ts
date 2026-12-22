@@ -806,6 +806,10 @@ test('an agent can do whatever the owner does here, except to let others in', as
   expect(dot.markdown).toContain(dot.address);
   expect((await fetch(dot.address)).status).toBe(200);
 
+  const paper = (await tool('add_file', { data: Buffer.from('%PDF-1.7').toString('base64'), type: 'application/pdf', name: 'rain-report.pdf' })).data;
+  expect(paper.markdown).toBe(`:::file {src="${paper.address}" name="rain-report.pdf" size="8"}\nrain report\n:::`);
+  expect((await tool('add_file', { data: 'PGI+', type: 'text/html' })).error).toContain('cannot be kept');
+
   // A picture cut down: the same shape as in the app, by what it is called or by where it lies.
   const wide = (await tool('add_file', { data: Buffer.from(await new Bun.Image(await Bun.file('demo/media/cloud.jpg').bytes()).resize(160, 90).png().bytes()).toString('base64'), type: 'image/png' })).data.address;
   const square = (await tool('crop_picture', { picture: wide, shape: '1:1', focus_x: 1, shows: '云' })).data;

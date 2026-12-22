@@ -38,7 +38,7 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
     })
     .post('/media/from', writes, async (c) => {
       const { url } = await sent<{ url: unknown }>(c);
-      const found = await fetchOut(String(url ?? ''), AbortSignal.timeout(120_000), { Accept: 'image/*,audio/*,video/*' }).catch(() => null);
+      const found = await fetchOut(String(url ?? ''), AbortSignal.timeout(120_000), { Accept: 'image/*,audio/*,video/*,*/*;q=0.5' }).catch(() => null);
       return found?.response.ok ? keep(asNamed(found.response, found.at)) : no(404, 'address');
     })
     .get('/photos', writes, async ({ req }) => json(await photos.search(req.query('q') ?? '', Math.max(1, Math.min(200, Math.trunc(Number(req.query('page'))) || 1)))))
