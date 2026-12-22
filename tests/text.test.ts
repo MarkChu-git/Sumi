@@ -271,6 +271,8 @@ describe('what stands after the three marks of code', () => {
     expect(texts.toMarkdown(node)).toBe(markdown);
   });
 
+});
+
 test('a long text with no address in it is written at once', () => {
   const node = texts.schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [line('a'.repeat(200_000))] }] });
   const from = performance.now();
