@@ -102,7 +102,7 @@ test('nothing outside their spaces or above their level answers', async () => {
     for (const one of [writer, reader, editor]) expect((await one('GET', path)).status).toBe(403);
     expect((await second('GET', path)).status).toBe(200);
   }
-  for (const path of ['versions/post-secret', 'export/post-secret']) {
+  for (const path of ['versions/post-secret', 'export/post-secret', 'posts/post-secret/parts']) {
     expect((await writer('GET', path)).status).toBe(404);
     expect((await reader('GET', path)).status).toBe(200);
   }
