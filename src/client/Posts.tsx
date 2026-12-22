@@ -16,6 +16,7 @@ import { pictureUrl } from './sync/files.ts';
 import { openMenu } from './ui/Over.tsx';
 import { Ink } from './ui/Ink.tsx';
 import { Button, Menu, moment, Pop } from './ui/ui.tsx';
+import { Img } from './ui/Img.tsx';
 
 const inMonth = new Intl.DateTimeFormat(locale, { month: 'short' });
 const EMPTY: Partial<Record<Shelf, string>> = { all: t('Blank paper'), drafts: t('No drafts'), published: t('Nothing published yet') };
@@ -26,7 +27,7 @@ const groupOf = (post: Post) => (post.live ? year.format(new Date(post.published
 function Cover({ src }: { src: string }) {
   const [bad, setBad] = React.useState<string | null>(null);
   if (bad === src) return null;
-  return <img className="entry-cover" src={atWidth(src, 480)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} />;
+  return <Img className="entry-cover" src={atWidth(src, 480)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} />;
 }
 
 const Agent = ({ children, ...by }: { name: string; guest?: boolean; children: React.ReactNode }) => <span className="entry-state"><AgentMark {...by} />{children}</span>;

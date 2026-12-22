@@ -10,6 +10,7 @@ import { Pictures } from '../Pictures.tsx';
 import { Button } from '../ui/ui.tsx';
 import type { GalleryOptions } from './cards/Gallery.tsx';
 import { Alt, Ask, Caption, isAddress, State, Tools, useCard, useFile, Widths } from './cards/parts.tsx';
+import { Img } from '../ui/Img.tsx';
 
 function FigureView(props: NodeViewProps) {
   const { node, selected, updateAttributes, extension } = props;
@@ -32,7 +33,7 @@ function FigureView(props: NodeViewProps) {
         {!file.url || broken === file.url
           ? <div className="ed-broken" onMouseDown={card.select}><p><strong>{file.trouble ?? (src ? t('The picture will not open') : t('No picture'))}</strong>{file.waiting ? '' : ` ${src}`}</p></div>
           : (
-            <img
+            <Img
               src={file.url}
               alt={alt}
               width={w ?? undefined}

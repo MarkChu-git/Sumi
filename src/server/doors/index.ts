@@ -58,6 +58,7 @@ export function doors(house: House): Hono<Env> {
   app.all('/oauth/:action?', ({ req }) => oauth.handle(req.raw, req.param('action')));
   app.all('/.well-known/*', ({ req }) => oauth.describe(req.path) ?? new Response(null, { status: 404 }));
 
+  app.get('/media/:name/preview', ({ req }) => files.preview(req.param('name')));
   app.get('/media/:name', ({ req }) => files.serve(req.param('name'), req.raw));
   app.get('/widget/:name', ({ req }) => widgets.serve(req.param('name'), req.raw));
   app.get('/health', () => new Response('ok'));

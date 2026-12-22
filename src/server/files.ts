@@ -18,6 +18,9 @@ const TYPES: Record<string, string> = {
 const OWN: Record<string, string> = { 'text/jsx': 'jsx', 'text/html': 'html', 'text/javascript': 'js' };
 /** A phone's film of a few minutes. */
 export const MEDIA_LIMIT = 500 * 1024 * 1024;
+export const PREVIEW_LIMIT = 4096;
+/** What each kind starts with. No SVG: that one can be drawn small as it is. */
+const BEGINS = { 'image/webp': /^RIFF.{4}WEBP/su, 'image/png': /^\x89PNG\r\n/u, 'image/jpeg': /^\xff\xd8\xff/u };
 const NAME = /^[a-f0-9]{32}\.(\w+)$/u;
 export const HERE = 'here';
 
@@ -201,6 +204,21 @@ export class Files {
       console.error('bucket', name, error.message);
       return new Response(null, { status: 502 });
     }
+  }
+
+  /** Made by the first browser that had the whole picture, as nothing here can open one. */
+  keepPreview(name: string, bytes: Uint8Array): boolean {
+    const type = Object.entries(BEGINS).find(([, begin]) => begin.test(Buffer.from(bytes.subarray(0, 12)).toString('latin1')))?.[0];
+    if (!type || bytes.length > PREVIEW_LIMIT || !typeOf(name)?.startsWith('image/')) return false;
+    this.db.query('INSERT INTO previews (name, type, bytes) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM files WHERE name = ?) ON CONFLICT (name) DO NOTHING').run(name, type, bytes, name);
+    return true;
+  }
+
+  /** Nothing is an answer too: whoever asks can make one. */
+  preview(name: string): Response {
+    const kept = this.db.query<{ type: string; bytes: Uint8Array }, [string]>('SELECT type, bytes FROM previews WHERE name = ?').get(name);
+    if (!kept) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+    return new Response(kept.bytes as Uint8Array<ArrayBuffer>, { headers: mediaHeaders(kept.type) });
   }
 
   /** One file to read as often as needed, or null when it is gone. */

@@ -204,6 +204,7 @@ export const api = {
   /** Fetched by the server: a page may not read what is on another site. */
   takeMedia: (url: string) => post<{ url: string }>('media/from', { url }).then((kept) => kept.url),
   /** By the one kind of request that says how far along it is. */
+  keepPreview: (name: string, picture: Blob) => ask('PUT', `media/${name}/preview`, picture),
   keepMedia: (file: Blob, onPart?: (part: number) => void) => new Promise<string>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open('POST', '/api/media');

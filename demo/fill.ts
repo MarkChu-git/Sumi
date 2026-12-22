@@ -14,6 +14,7 @@ import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
 import { AGENT, AGENT_DOES, ANSWERS, fortyDays, GUEST, OWNER_HERE, SETTINGS_HERE, SONGS, SPACES, TAGS } from './library.ts';
 import { CREDITS } from './media/credits.ts';
+import previews from './media/previews.json';
 
 const HERE = import.meta.dir;
 const POSTS = join(HERE, 'posts');
@@ -30,6 +31,9 @@ interface Front extends Partial<Omit<Post, 'tags' | 'authors'>> {
   /** Whether a link to the note is out. */
   open?: boolean;
 }
+/** Each picture in a few dozen points, as the first browser to see it would have made it. */
+const PREVIEWS: Partial<Record<string, string>> = previews;
+
 export interface DemoPost { slug: string; folder: string; front: Front; text: string; /** The same in other languages. */ others: Record<string, { front: Front; text: string }> }
 
 function read(path: string): { front: Front; text: string } {
@@ -77,6 +81,8 @@ export async function fill(app: App): Promise<void> {
     if ('error' in kept) throw new Error(`${name}: ${kept.error}`);
     const address = new URL(kept.url, config.origin).href;
     media.set(name, address);
+    const small = PREVIEWS[name];
+    if (small) files.keepPreview(kept.url.split('/').at(-1)!, Buffer.from(small, 'base64'));
     if (size) sizes.set(address, size);
   }
   const widgets = new Map<string, string>();

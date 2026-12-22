@@ -9,6 +9,7 @@ import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';
 import { api } from '../../api.ts';
 import { Alt, Caption, State, Tools, useCard, useFile, Widths } from './parts.tsx';
+import { Img } from '../../ui/Img.tsx';
 
 export interface GalleryOptions {
   take: (file: File) => Promise<{ src: string; w: number; h: number }>;
@@ -35,7 +36,7 @@ function Cell({ picture, live, moving, mark, onDown, onAlt, onRemove, only }: {
   return (
     <div className="ed-cell" style={{ flex: `${ratio} 1 0`, aspectRatio: String(ratio) }} data-moving={moving || undefined} data-mark={mark ?? undefined}>
       {file.url && bad !== file.url ? (
-        <img
+        <Img
           src={atWidth(file.url, 1200)}
           alt={picture.alt}
           referrerPolicy="no-referrer"
