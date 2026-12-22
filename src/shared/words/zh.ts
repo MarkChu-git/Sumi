@@ -983,6 +983,7 @@ export const zh = {
   'Line height': '行距',
   'Line width': '行宽',
   'MCP address': 'MCP 地址',
+  'Agents': 'Agent',
   'Members': '成员',
   'Members and agents': '成员和 Agent',
   'Minimal@look': '简约',

@@ -6,18 +6,31 @@ Give it this address: `https://write.example.com/mcp`
 - **Claude Code**: `claude mcp add --transport http inkstone https://write.example.com/mcp`, then `/mcp` to sign in.
 - **Anything else** that speaks MCP over HTTP works the same way.
 
-A page of yours opens, says who asks and where it goes back to, and you choose what it may do. Change that or disconnect it under Settings, MCP.
+A page of yours opens, says who asks and where it goes back to, and you choose what it may do. Change that or disconnect it under **Settings, Members and agents**.
 
-A client that cannot open a browser takes a key instead: Settings, MCP, Connect with a key. It goes in the `Authorization` header as a bearer token.
+A client that cannot open a browser takes a key instead: press **Create** beside **Access key** there. It goes in the `Authorization` header as a bearer token, and is shown once.
 
-| Permission | What it may do |
+## What it may do
+
+Every agent reads your posts and what is said beside them. The rest you choose for each:
+
+| Row | What it covers |
 | --- | --- |
-| Read | Posts, and what is said beside them. |
-| Suggest | Also comment, and propose changes. The text only changes when you take one. |
-| Edit | Also change texts and fields at once, and begin posts. |
-| Everything | Also put posts before readers, delete, and change spaces, connections, storage and settings. |
+| Edit posts | Changing texts and fields, and beginning posts. With **Suggest only** it comments and proposes changes, and the text only changes when you take one. |
+| Publish | Putting posts before readers, taking them back, and sharing notes. |
+| Delete | Posts, notes, tags, spaces, blocks and comments. |
+| Change settings | Spaces, sites, blocks, storage, backups and all other settings. |
+| Spaces | Which of them it knows of at all. |
 
-Each of these can also be switched by itself: one that may edit and publish, say, but not delete.
+**Allow** lets it go ahead, and **Never** keeps it from trying. With **Ask** it can try, but nothing happens until you say yes. A new agent asks before it publishes.
+
+## When it asks
+
+What it would do stands at the top of **For you**, in plain words and with all it gave. **Allow** does it then and there, and **Refuse** ends it. The agent hears either way when it tries again. An answer is for this one request, and for exactly what you were shown.
+
+Asking to publish a post is said at that post, where you can read it first.
+
+## How it works
 
 An agent works in Markdown, with `:::gallery`, `:::callout`, `:::widget` and the like for what Markdown has no signs for. Its edits go into the open document live, and the parts it did not touch stay exactly as they were. What you wrote while it worked stays too, even when it sends the whole text back. Where you both changed the same paragraph yours stands, and what the agent wanted waits beside it as a suggestion. One without permission to publish can ask you to.
 

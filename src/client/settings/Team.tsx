@@ -9,6 +9,7 @@ import { t } from '../../shared/words.ts';
 import { abilitiesOf, leaveFor } from '../abilities.ts';
 import { ask, askAgain, useAskAgain, useChange } from '../answers.ts';
 import { api, type Agent } from '../api.ts';
+import { Ask } from '../Docs.tsx';
 import { Icon, type IconName } from '../icons.tsx';
 import { useAgents, useWorld } from '../library.tsx';
 import { AgentMark } from '../Marks.tsx';
@@ -89,7 +90,7 @@ function Connect({ onAdded }: { onAdded: () => void }) {
     api.addAgent(name!, 'write').then(({ key: made }) => { setKey(made); setName(null); onAdded(); }, () => say(t('The name is taken'), { bad: true }));
   };
   return (
-    <Group name={t('Connect an agent')}>
+    <Group name={t('Connect an agent')} tail={<Ask of="agents" />}>
       <Row name={t('MCP address')} icon="link">
         <span className="set-aside">{address}</span>
         <Button kind="plain" icon="copy" onClick={() => void navigator.clipboard.writeText(address).then(() => say(t('Copied')))}>{t('Copy')}</Button>

@@ -14,13 +14,13 @@ Without a site of your own the post appears at `/read`, on Inkstone itself. You 
 
 | In the sidebar | What is there |
 | --- | --- |
-| For you | Posts an agent or a guest needs an answer on, and drafts whose day has come |
+| For you | What an [agent asks to do](agents.md#when-it-asks), posts where somebody needs an answer, and drafts whose day has come |
 | Drafts | On their way out, not published yet |
 | Deferred | Drafts you [put off](publish.md#how-far-along-it-is) |
 | Published | What readers can open |
 | A space of notes | [Notes](notes.md), which never go out |
 
-The arrow in front of a name shows the titles in it, right in the sidebar.
+The arrow in front of a name shows the titles in it, right in the sidebar. What is there when you open Inkstone is up to you: **Settings, Appearance, Open at start**.
 
 ## Finding your way
 

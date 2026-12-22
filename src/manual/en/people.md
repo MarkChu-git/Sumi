@@ -1,8 +1,8 @@
-# People
+# Members
 
 ## Invite somebody
 
-Press **Invite**, give their email, what they may do and which spaces they see, and send them the link you get. Inkstone sends no mail, so pass it on any way you like.
+Under **Settings, Members and agents**, press **Invite**, give their email, what they may do and which spaces they see, and send them the link you get. Inkstone sends no mail, so pass it on any way you like.
 
 The link works once, within 7 days. Whoever opens it gives a name, picks a face and chooses how to sign in from then on.
 
