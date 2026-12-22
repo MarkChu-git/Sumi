@@ -18,6 +18,7 @@ import { root, router, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
 import { startFiles } from './sync/files.ts';
 import { mender } from './sync/mend.ts';
+import { whenLoaded } from './sync/renew.ts';
 import { Sync } from './sync/sync.ts';
 import { Over } from './ui/Over.tsx';
 import { Notes } from './ui/ui.tsx';
@@ -117,7 +118,7 @@ async function keepApp(): Promise<void> {
   for (const file of new Set(['/', ...[...files, ...later].map((url) => url.pathname)])) if (!(await app.match(file))) await app.add(file);
 }
 if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => void keepApp().catch(() => undefined));
+  whenLoaded(() => void keepApp().catch(() => undefined));
 }
 
 document.documentElement.lang = tongue;
