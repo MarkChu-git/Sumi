@@ -14,7 +14,7 @@ A space keeps things of one sort together: a blog, a book, a diary.
 | Notes | | ✓ | |
 | Diary | | | |
 
-Begin its name with an emoji and that becomes its icon. Double-click a name to change it.
+Double-click a name to change it; a press on the icon beside it changes the icon, and so does an emoji typed in front of the name.
 
 ## Space settings
 

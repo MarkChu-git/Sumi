@@ -20,6 +20,7 @@ import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor } from './settings.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
 import { byHeight, drag, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, turn, useDrop, useFolds, useNamed, useSpaces } from './spaces.tsx';
+import { Emojis } from './ui/Emojis.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
 import { Button, composing, Keys, Menu, Pop, say, Unfold, useTip } from './ui/ui.tsx';
 
@@ -189,15 +190,21 @@ function Shared({ posts }: { posts: Post[] }) {
   );
 }
 
-/** Its name where it stands. An emoji in front becomes its mark. */
+const MARKS = ['📝', '📌', '📚', '📰', '💡', '🌱', '🍃', '☕', '🎧', '📷', '🎬', '🎨', '✈️', '🏠', '💼', '🧪', '🛠️', '💬', '⭐', '❤️', '🌙', '🌧️', '🌊', '🔒'];
+
+/** Its name where it stands, and its mark beside it, which is changed by itself. An emoji typed in front of the name becomes the mark. */
 function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
   const world = useWorld();
+  const route = useRoute();
   const left = React.useRef(false);
+  const field = React.useRef<HTMLInputElement>(null);
   const [bad, setBad] = React.useState<string | null>(null);
+  const [marking, setMarking] = React.useState(false);
   /** `stay`: with a name that will not do, there is another try. */
   const save = (text: string, stay: boolean) => {
     if (left.current) return;
-    const { icon, name: typed } = readName(text);
+    const { icon: typedIcon, name: typed } = readName(text);
+    const icon = typedIcon || space.icon;
     // Only the first site can do without one.
     const name = typed || (space.id === MAIN ? '' : space.name);
     const trouble = nameTrouble(world, space, name);
@@ -207,12 +214,18 @@ function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
     else if (name !== space.name || icon !== space.icon) world.sync.update('space', space.id, { name, icon });
     onDone();
   };
+  const mark = (open: boolean) => { setMarking(open); if (!open) field.current?.focus(); };
   return (
-    <label className="side-row side-naming" data-bad={bad ? '' : undefined}>
-      <SpaceIcon space={space} />
+    <div className="side-row side-naming" aria-current={(route.page === 'posts' && route.space === space.id && route.shelf === 'all') || undefined} data-bad={bad ? '' : undefined}>
+      <Pop label={t('Icon')} className="marks" open={marking} onOpen={mark} button={(props) => (
+        <button type="button" className="side-mark" aria-label={t('Icon')} onMouseDown={(event) => event.preventDefault()} {...props}><SpaceIcon space={space} /></button>
+      )}>
+        {(close) => <Emojis of={MARKS} value={space.icon} onPick={(icon) => world.sync.update('space', space.id, { icon })} onDone={close} />}
+      </Pop>
       <input
+        ref={field}
         autoFocus
-        defaultValue={[space.icon, space.name].filter(Boolean).join(' ')}
+        defaultValue={space.name}
         placeholder={spaceName({ ...space, name: '' })}
         aria-label={t('Name')}
         maxLength={80}
@@ -221,7 +234,8 @@ function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
         aria-invalid={bad ? true : undefined}
         onFocus={(event) => event.target.select()}
         onChange={() => setBad(null)}
-        onBlur={(event) => save(event.target.value, false)}
+        // Choosing a mark is a part of it.
+        onBlur={(event) => { if (!marking) save(event.target.value, false); }}
         onKeyDown={(event) => {
           if (composing(event)) return;
           if (event.key === 'Enter') save(event.currentTarget.value, true);
@@ -229,7 +243,7 @@ function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
         }}
       />
       {bad && <span className="line-bad" role="alert">{bad}</span>}
-    </label>
+    </div>
   );
 }
 
