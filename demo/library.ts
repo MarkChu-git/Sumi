@@ -37,9 +37,17 @@ export const SONGS: Song[] = [{
 
 /** What an agent does once everything is there, as it would over MCP. */
 export const AGENT = 'Drizzle';
-export const AGENT_DOES: { name: string; arguments: Record<string, unknown> }[] = [
+/** Others that work on the same texts, so that there is a crowd somewhere. */
+export const MORE_AGENTS = ['Puddle', 'Barometer', 'Eaves'];
+export const AGENT_DOES: { by?: string; name: string; arguments: Record<string, unknown> }[] = [
   // Out already, and changed since by somebody else than the owner.
   { name: 'edit_post', arguments: { post: 'demo-changed', edits: [{ find: 'On the third night I bought earplugs.', replace: 'On the third night I bought earplugs.\n\nOn the seventh I slept without them, and missed it when it stopped.' }] } },
+  { by: 'Puddle', name: 'set_post', arguments: { post: 'demo-changed', excerpt: 'Four stars for sound, one for sleep, none for the gutter.' } },
+  { by: 'Barometer', name: 'set_post', arguments: { post: 'demo-changed', tags: ['Tin roofs', 'Field notes'] } },
+  { name: 'set_post', arguments: { post: 'demo-forty', excerpt: 'A log of a wet spring, a heading a day.' } },
+  { by: 'Puddle', name: 'set_post', arguments: { post: 'demo-forty', seo_title: 'Forty days of rain' } },
+  { by: 'Eaves', name: 'add_comment', arguments: { post: 'demo-changed', text: 'Is it one week or seven nights? The text says both.' } },
+  { by: 'Puddle', name: 'add_comment', arguments: { post: 'demo-changed', text: 'The search title is longer than most results show.' } },
   { name: 'add_comment', arguments: { post: 'demo-asked', on: 'petrichor', text: 'The word is from 1964, by two Australian chemists. Worth half a sentence?' } },
   { name: 'add_comment', arguments: { post: 'demo-asked', text: 'I like where this ends. The title could stop there too: “Before”.' } },
   { name: 'suggest_edits', arguments: { post: 'demo-asked', edits: [

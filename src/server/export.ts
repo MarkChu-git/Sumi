@@ -4,7 +4,7 @@
 import { crc32 } from 'node:zlib';
 
 import { writeBlock } from '../shared/blocks/file.ts';
-import { authorsOf, bodyId, inLang, langsOf, MAIN, type Post } from '../shared/model.ts';
+import { authorsOf, bodyId, inLang, langsOf, MAIN, NEW_POST, type Post } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Files } from './files.ts';
 import type { Store } from './store.ts';
@@ -36,6 +36,8 @@ export class Exports {
       ...line('date', post.publishedAt),
       ...line('updated', post.updatedAt),
       ...line('status', post.archivedAt ? 'archived' : post.live ? 'published' : 'draft'),
+      ...line('stage', post.live || post.archivedAt || post.stage === NEW_POST.stage || this.store.kindOf(post) !== 'site' ? '' : post.stage),
+      ...line('deferred', post.live || this.store.kindOf(post) !== 'site' ? '' : post.deferred),
       ...line('unlisted', post.visibility === 'unlisted'),
       ...line('featured', post.featured),
       ...line('authors', authorsOf(post, settings).map(({ name }) => name).filter(Boolean)),

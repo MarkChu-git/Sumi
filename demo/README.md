@@ -9,6 +9,8 @@ away and makes it again; it comes out the same for everybody.
 - **One of Everything** has each kind of content in every form it can take. Look
   here after a change to how something is drawn.
 - **样样都坏了一点** is a draft in which something is wrong with every block.
+- Drafts stand at every stage. One is put off for some weeks, one without a day,
+  and one was put off until today.
 - The others are long, titled at length, in many scripts, unlisted, put away,
   changed since they went out, or waiting for a yes to an agent.
 

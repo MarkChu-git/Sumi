@@ -11,6 +11,7 @@ import { allows, publicUrl, titleOf } from './library.tsx';
 import { addressOf, go, openPost, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { isNote, lastIn, moveTo, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
+import { deferItems, stageItems } from './stage.tsx';
 import { sure } from './ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
 
@@ -90,6 +91,20 @@ export const takePublishing = (post: string): boolean => {
   return mine;
 };
 
+export const openPublishing = (post: Post): void => { publishing = post.id; go(to.post(post.id)); };
+
+/** A thread in the margin to begin at. */
+let beginAt: { post: string; remark: string } | null = null;
+export const takeThread = (post: string): string | null => {
+  const mine = beginAt?.post === post ? beginAt.remark : null;
+  if (mine) beginAt = null;
+  return mine;
+};
+export const openAt = (post: Post, body: string, remark: string): void => {
+  beginAt = { post: post.id, remark };
+  go(to.text(post, body.split(':')[1] ?? post.lang));
+};
+
 /** And one whose title is to be picked out. */
 let naming: string | null = null;
 export const takeTitling = (post: string): boolean => {
@@ -100,7 +115,7 @@ export const takeTitling = (post: string): boolean => {
 
 /** What each of them takes. The others are for whoever can see the post. */
 const TAKES: Record<string, Permission | Ability> = {
-  name: 'write', under: 'write', move: 'write', back: 'write', archive: 'write', pin: 'write', hide: 'write', show: 'write', down: 'publish', delete: 'delete',
+  name: 'write', under: 'write', move: 'write', back: 'write', status: 'write', defer: 'write', archive: 'write', pin: 'write', hide: 'write', show: 'write', down: 'publish', delete: 'delete',
 };
 type Here = { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void };
 
@@ -146,6 +161,10 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', keys: KEYS.page, run: () => void window.open(publicUrl(world, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
     ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
     { id: 'export', label: t('Export Markdown'), icon: 'down-tray', keys: KEYS.export, disabled: offline, run: () => download(`/api/export/${post.id}`) },
+    ...(post.live || post.archivedAt ? [] : [
+      { id: 'status', label: t('Status'), icon: 'done', keys: KEYS.status, apart: true, more: stageItems(world, post) },
+      { id: 'defer', label: t('Defer'), icon: 'clock', keys: KEYS.defer, more: deferItems(world, post) },
+    ] satisfies MenuItem[]),
     { id: 'pin', label: post.featured ? t('Unpin') : t('Pin'), icon: 'pin', keys: KEYS.pin, apart: true, run: () => sync.update('post', post.id, { featured: !post.featured }) },
     post.visibility === 'public'
       ? { id: 'hide', label: t('Make unlisted'), icon: 'hidden', keys: KEYS.unlisted, run: () => sync.update('post', post.id, { visibility: 'unlisted' }) }
@@ -154,7 +173,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     ...(post.live
       ? [{ id: 'down', label: t('Unpublish'), icon: 'lower', keys: KEYS.unpublish, apart: true, disabled: offline, run: () => void takeDown(post) }] satisfies MenuItem[]
       : [
-        ...(post.archivedAt ? [] : [{ id: 'publish', label: t('Publish…'), icon: 'upload', keys: KEYS.publish, apart: true, run: here?.onPublish ?? (() => { publishing = post.id; go(place); }) }] satisfies MenuItem[]),
+        ...(post.archivedAt ? [] : [{ id: 'publish', label: t('Publish…'), icon: 'upload', keys: KEYS.publish, apart: true, run: here?.onPublish ?? (() => openPublishing(post)) }] satisfies MenuItem[]),
         post.archivedAt
           ? { id: 'back', label: t('Unarchive'), icon: 'archive', keys: KEYS.archive, apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
           : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, run: () => { archive(world, post); if (here) go(to.shelf()); } },

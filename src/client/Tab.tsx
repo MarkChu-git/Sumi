@@ -4,12 +4,13 @@ import * as React from 'react';
 
 import { MAIN } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
-import { useNeeds, usePosts, useReleases, useSettings, useStatus, useTags, useTrouble } from './library.tsx';
+import { usePosts, useReleases, useSettings, useStatus, useTags, useTrouble } from './library.tsx';
 import { SHELF_NAMES } from './parts.tsx';
 import { useRoute } from './route.ts';
 import { SECTION_NAMES } from './settings.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { callTab, signTab } from './tab.ts';
+import { useNeeds } from './Waiting.tsx';
 
 /** A line that drops and is back at once is no news. */
 const OFFLINE_AFTER_MS = 4000;
