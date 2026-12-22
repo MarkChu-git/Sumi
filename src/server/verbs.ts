@@ -80,6 +80,8 @@ const object = (value: unknown, name: string): Input => {
 const PAPER = 'Formulas are TeX: $x$, or $$ on lines of their own. [@key] cites a work in the fenced block "bibtex references", which stands at the end. "$$ {#eq:x}", a line ": caption {#tbl:x}" under a table and "caption {#fig:x}" on a picture give a number; [@eq:x] refers to it.';
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
+/** Looked at before any step is taken, so none of them is given it. */
+const CONVENTIONS = string('Where the space has conventions: the conventions_version that read, or find in spaces, gave you with them. It says that you have read them.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -164,9 +166,10 @@ function plans(offers: Map<string, Offer>): Plan[] {
         markdown: [string(`The whole text. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
         version: [string('With markdown for a text that is there: the version read gave you, or your last write. What others wrote since then stays.'), 'edit_post'],
+        conventions_version: [CONVENTIONS],
         ...Object.fromEntries(Object.entries({ ...offers.get('create_post')?.schema.properties, ...offers.get('set_post')?.schema.properties }).filter(([name]) => !['post', 'lang', 'markdown'].includes(name)).map(([name, schema]) => [name, [schema] as Said])),
       },
-      steps: (input) => {
+      steps: ({ conventions_version: _, ...input }) => {
         if (input.post === undefined) {
           if (input.edits !== undefined || input.version !== undefined) throw new Mistake('Say which post. Without one this writes a new one, and there is nothing in it to edit yet.');
           if (input.title === undefined) throw new Mistake('A new one needs a title. To change one that is there, say which with post.');
@@ -194,6 +197,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
           instead: string('What should stand there. Empty takes the words out.'),
           text: string('A sentence or two. With instead: why, in a few words, or nothing for a plain slip.'),
         } })],
+        conventions_version: [CONVENTIONS, 'suggest_edits'],
         to: [string('Instead of post: the id of the comment you answer.')],
         text: [string('With to: the answer.')],
         done: [flag('With to: closes it, or takes back a suggestion of yours. For when nothing is left to decide.'), 'resolve_comment'],
@@ -233,16 +237,19 @@ function plans(offers: Map<string, Offer>): Plan[] {
         again: [flag('Sends the last publish to the site once more, after read said that its release failed or is late.'), 'retry_release'],
         already_out: [of('publish_post', 'already_out'), 'publish_post'],
         link: [flag('For a note, which never goes out: true makes a link with which anybody can read that one note, false ends it.'), 'share_note'],
+        below: [flag('With link: whether every page under it comes along, also those made later.'), 'share_note'],
+        space: [string('With link, instead of a post: a whole space in an order of its own, by its id or name.'), 'share_note'],
         comments: [flag('With link: whether they may write in the margin. They may when left out.'), 'share_note'],
       },
-      required: ['post'],
       steps: (input) => {
         const post = only(input, 'post');
+        if (input.space !== undefined && input.link === undefined) throw new Mistake('A space is only shared by a link. Say link too.');
+        if (input.post === undefined && input.space === undefined) throw new Mistake('Say which post.');
         const ways = [input.off === true && 'off', input.again === true && 'again', input.link !== undefined && 'link'].filter(Boolean);
         if (ways.length > 1) throw new Mistake(`One thing at a time: ${ways.join(' or ')}.`);
         if (ways[0] === 'off') return [{ name: 'unpublish_post', input: post }];
         if (ways[0] === 'again') return [{ name: 'retry_release', input: post }];
-        if (ways[0] === 'link') return [{ name: 'share_note', input: { ...post, open: input.link, ...only(input, 'comments') } }];
+        if (ways[0] === 'link') return [{ name: 'share_note', input: { ...post, open: input.link, ...only(input, 'comments', 'below', 'space') } }];
         return [{ name: 'publish_post', input: without(input, 'off', 'again') }];
       },
     },

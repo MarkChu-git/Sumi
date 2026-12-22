@@ -73,7 +73,7 @@ And one that goes on from elsewhere:
 
 ## Code
 
-```ts
+```ts title="src/rain.ts"
 interface Drop { size: number; falls: (seconds: number) => number }
 const drizzle: Drop = { size: 0.4, falls: (seconds) => seconds * 1.7 }; // a line that is long enough to need scrolling on almost any screen, or so one would hope
 ```

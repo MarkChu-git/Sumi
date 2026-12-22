@@ -14,6 +14,7 @@ import { drawsWith, fieldsWith, placesOf, SAID, SAYS_AT } from '../shared/says.t
 import type { Agent } from './auth.ts';
 import type { Backups, Plan } from './backup.ts';
 import type { Config } from './config.ts';
+import { conventionsOf, spacesUnder, toldOf } from './conventions.ts';
 import { faceOf, fetchOut, leadsOut } from './face.ts';
 import { asNamed, type Files, type Refusal } from './files.ts';
 import { Mistake, missing } from './mistake.ts';
@@ -54,7 +55,7 @@ export interface Desk {
   /** The posts and notes this agent may know of. */
   posts: (agent: Agent) => Post[];
   /** Opens a note to whoever has its link, or shuts it. */
-  share: (id: string, open: boolean, remarks: boolean | undefined, by: string) => Shared | null | undefined;
+  share: (model: 'post' | 'space', id: string, open: boolean, how: { remarks?: boolean; under?: boolean }, by: string) => Shared | null | undefined;
   own: Own;
   change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => Outcome;
 }
@@ -130,15 +131,18 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     const home = space.id === MAIN && !address ? config.site : null;
     return { address: home?.post ?? address, translation: home?.translation ?? translation, pages, draft: sites.draft(space.id) ?? '' };
   };
+  /** The one it goes by, or null where there is none or no saying which. */
+  const pageAt = (name: unknown): string | null => { try { return post({ post: name }, agent).id; } catch { return null; } };
   const describe = (space: Space) => ({
     space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: placesOf(space).zone || 'UTC', draws: drawsWith(space), card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: fieldsWith(space), ...(space.says ? { says_itself: space.says } : {}), hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
+    ...toldOf(conventionsOf(store, texts, space.id)),
   });
 
   const tools: Tool[] = [
     {
       name: 'list_spaces',
-      description: 'Where things are kept. A site\'s space holds drafts and what readers have; what is in a space for notes stays here.',
+      description: 'Where things are kept. A site\'s space holds drafts and what readers have; what is in a space for notes stays here. conventions is how the owner wants things written there.',
       needs: 'read',
       properties: {},
       run: () => ({ spaces: store.list('space').filter((space) => sees(agent, space.id)).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt)).map(describe) }),
@@ -151,6 +155,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         space: string('The one to change: its id or name. A new one when left out.'), name: string('What it is called.'), icon: string('One emoji, or empty.'),
         kind: string('site: what is in it goes out to readers once it is published. notes: it stays here. Changing it publishes nothing, and is refused while readers have something from it. The first space is always a site.', { enum: ['notes', 'site'] }),
         sort: string('date: the latest first. hand: in an order of their own, and under one another, as in a book or a manual. What lies under another is kept while it goes by date.', { enum: ['date', 'hand'] }), steps: flag('Whether what is being written there says how far along it is (stage of set_post).'),
+        conventions_page: string('The page that says how things are to be written there, such as the tone and how tags are used: its title, slug or id. Every agent is given it before it writes there. Several spaces can have the same. The owner is asked first. Empty for none.'),
         address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. {year}, {month} and {day} are the day it was published. Empty for pages of this server.'),
         time_zone: string('For a site with the day in its addresses: where that day begins and ends, such as Asia/Shanghai. Empty for UTC.'),
         translation: string('For a site: the same for a translation, with {lang} in it too.'), pages: string('For a site: where its pages are, those posts with visibility page, such as https://example.com/{slug}. Empty for among its posts.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
@@ -161,9 +166,14 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
           properties: { key: string('What the site knows it by: small latin letters, digits and -.'), label: string('What the writer sees.'), type: string('What it takes.', { enum: [...FIELD_TYPES] }), required: flag('A post cannot go out without it.'), options: list('For a choice.'), min: number('For a number.'), max: number('For a number.'), start: string('What the site gets when it is empty. For a switch: on.') },
         }),
       },
+      first: ({ conventions_page: page }) => {
+        // Nobody is to say yes to what cannot be.
+        if (page && !pageAt(page)) throw new Mistake('conventions_page is a page that is there: its title, slug or id. A new one is written with create_post first. What one says is the owner\'s to change, so propose that on the page itself with suggest_edits.');
+        return page !== undefined;
+      },
       run: (input) => {
-        const { space: name, card_theme: cardTheme, time_zone: zone, ...rest } = input;
-        const set = { ...rest, ...(zone === undefined ? {} : { zone }), ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
+        const { space: name, card_theme: cardTheme, time_zone: zone, conventions_page: page, ...rest } = input;
+        const set = { ...rest, ...(page === undefined ? {} : { conventions: page ? pageAt(page) : '' }), ...(zone === undefined ? {} : { zone }), ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
         if (input.fields !== undefined && !BLOCK_CHECKS.fields(input.fields)) throw new Mistake(`fields: ${whyNot('fields', input.fields)}.`);
         if (name !== undefined) {
           const { id } = spaceOf(store, name, agent);
@@ -285,14 +295,17 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     },
     {
       name: 'share_note',
-      description: 'Lets whoever has the link read a note, without signing in, or takes that back. Shared again it gets another link. Only that note: not what lies under it.',
+      description: 'Lets whoever has the link read a note, or a whole space in an order of its own, without signing in, or takes that back. Shared again it gets another link.',
       needs: 'publish',
-      properties: { post: string('The note: its id.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.') },
-      required: ['post', 'open'],
+      properties: { post: string('The note: its id.'), space: string('Instead of a note: the space, by its id or name. All that is in it, also what comes later.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.'), below: flag('Whether every page under it comes along, also those made later. Only the note itself when left out.') },
+      required: ['open'],
       run: (input) => {
-        const shared = share(post(input, agent).id, input.open === true, input.comments === undefined ? undefined : input.comments === true, agent.name);
+        if ((input.post === undefined) === (input.space === undefined)) throw new Mistake('Say which: a post or a space.');
+        const room = input.space === undefined ? null : spaceOf(store, input.space, agent);
+        if (room && !isByHand(room) && input.open === true) throw new Mistake('Only a space in an order of its own can be shared whole. save_space with sort hand makes it one.');
+        const shared = share(room ? 'space' : 'post', room?.id ?? post(input, agent).id, input.open === true, { ...(input.comments === undefined ? {} : { remarks: input.comments === true }), ...(input.below === undefined ? {} : { under: input.below === true }) }, agent.name);
         if (shared === undefined) throw new Mistake('Only notes are shared by a link. A post is published, or shown early with preview_post.');
-        return shared ? { shared: true, url: linkTo(config, shared), comments: shared.remarks } : { shared: false };
+        return shared ? { shared: true, url: linkTo(config, shared), comments: shared.remarks, below: shared.under === true } : { shared: false };
       },
     },
     {
@@ -361,13 +374,16 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     },
     ...(backups ? [{
       name: 'set_backups',
-      description: 'How often all of this is copied, and how many copies stay. Says how it stands and which copies there are. They lie beside the library, and only the owner can take one away.',
+      description: 'How often all of this is copied, and how many copies stay. Says how it stands and which copies there are: beside the library, and in a drive elsewhere when the owner has connected one. Only the owner can connect a drive, take a copy away or go back to one.',
       needs: 'manage',
-      properties: { every: string('A day, a week, or not at all.', { enum: ['day', 'week', 'off'] }), keep: { type: ['integer', 'null'], description: 'How many. null for all of them.' } },
-      run: (input) => {
+      properties: { every: string('A day, a week, or not at all.', { enum: ['day', 'week', 'off'] }), keep: { type: ['integer', 'null'], description: 'How many. null for all of them.' }, now: { type: 'boolean', description: 'Sends a copy to the drive now.' } },
+      run: ({ now, ...input }) => {
         if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
         if (!backups.set(input as Partial<Plan>)) throw new Mistake('every is day, week or off, and keep is a number of copies or null.');
-        return { ...backups.plan, copies: backups.list() };
+        if (now === true && !backups.drive?.state().drive) throw new Mistake('No drive is connected. Only the owner can connect one.');
+        if (now === true) backups.drive!.copy();
+        const { drive, ...rest } = backups.now();
+        return { ...rest, drive: drive?.drive ? { ...drive, kinds: undefined } : null };
       },
     } satisfies Tool] : []),
     {
@@ -479,6 +495,10 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       needs: 'delete',
       final: true,
       properties: { post: string('A post or note: its id.'), with_notes_under: flag('Needed when other notes lie under it: they go too.'), tag: string('Its name, slug or id.'), space: string('Its id or name.'), comment: string('Its id.'), block: string('One made here: its name. Texts that hold it keep its words.') },
+      first: (input) => {
+        const page = input.post === undefined ? null : pageAt(input.post);
+        return page !== null && [{ id: page }, ...below(store.list('post'), page)].some((entry) => spacesUnder(store, entry).length > 0);
+      },
       run: (input) => {
         const { with_notes_under: under, ...which } = input;
         const [[model, name] = [], more] = Object.entries(which);

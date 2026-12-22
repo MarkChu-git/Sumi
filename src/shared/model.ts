@@ -77,6 +77,8 @@ export interface SpaceFields {
   cardTheme: string;
   /** What the site wants to know of a post besides, see fields.ts. */
   fields: BlockField[];
+  /** The page that says how things are written there, for agents to keep to: a post's id. Empty or missing for none. */
+  conventions?: string;
 }
 type Manner = Pick<SpaceFields, 'kind' | 'sort' | 'steps'>;
 /** Whether somebody puts them in order and under one another. */
@@ -258,6 +260,8 @@ export interface Shared {
   at: string;
   /** Whether they may answer in the margin, under a name they give. */
   remarks: boolean;
+  /** Whether all the pages under it come along, also those made later. */
+  under?: boolean;
 }
 
 interface Dated { id: string; createdAt: string; updatedAt: string }
@@ -291,8 +295,8 @@ export type Post = PostFields & Dated & {
   madeBy: string | null;
   shared: Shared | null;
 };
-/** `says`: what its site says of itself, for all that is not set here. See says.ts. */
-export type Space = SpaceFields & Dated & { says?: Says | null };
+/** `says`: what its site says of itself, for all that is not set here. See says.ts. `shared`: the link that opens all of it. */
+export type Space = SpaceFields & Dated & { says?: Says | null; shared?: Shared | null };
 export type Tag = TagFields & Dated;
 export type Release = ReleaseFields & Dated;
 export type Settings = SettingsFields & Dated;
@@ -318,7 +322,7 @@ export const NEW_POST: PostFields = {
 
 /** What each kind of record starts with, the server's part of it too. */
 export const NEW: Record<ModelName, Record<string, unknown>> = {
-  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE, says: null },
+  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE, says: null, shared: null },
   block: { ...NEW_BLOCK },
 };
 
@@ -361,6 +365,10 @@ export const byPlace = (a: Post, b: Post): number => a.order - b.order || a.crea
 
 /** How many days a deleted post can still be had back. */
 export const TRASH_DAYS = 30;
+
+/** The pages right under one, or at the top of a space, as somebody put them in order. */
+export const notesIn = (posts: readonly Post[], space: string, under = ''): Post[] =>
+  posts.filter((post) => post.space === space && post.under === under && !post.archivedAt).sort(byPlace);
 
 /** Everything that lies under a note, however deep. */
 export function below(posts: readonly Post[], id: string): Post[] {
@@ -470,7 +478,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     own: text(5000),
   },
   tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), translation: pattern('{slug}', '{lang}'), pages: pattern('{slug}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), translation: pattern('{slug}', '{lang}'), pages: pattern('{slug}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields, conventions: (value) => value === '' || id(value) },
   block: BLOCK_CHECKS,
   settings: {
     name: (value) => text(80)(value) && value !== '',
