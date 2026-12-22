@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 
 import { tongue } from '../shared/words.ts';
 import { answers } from './answers.ts';
-import { api, type Library, type Me } from './api.ts';
+import { api, patiently, type Library, type Me } from './api.ts';
 import { App, keepUnsent } from './App.tsx';
 import { GuestDoor } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
@@ -53,7 +53,7 @@ function Root() {
 
   const start = React.useCallback(async () => {
     if (asksIn) {
-      const answer = await api.me();
+      const answer = await patiently(api.me);
       if (!answer.in || isNew(answer)) return stop(answer);
       // Who gets in is the owner's to say.
       if (!answer.owner) return window.location.assign('/');
@@ -61,7 +61,8 @@ function Root() {
       return letIn();
     }
     const kept = localStorage.getItem(KEPT);
-    const asked = window.location.pathname !== '/login' ? api.me().catch(() => null) : api.me();
+    // With a copy here nothing waits for the answer. Without one there is nothing to show before it.
+    const asked = kept && window.location.pathname !== '/login' ? api.me().catch(() => null) : patiently(api.me);
     // Known here already: open from this browser's copy and ask on the way.
     if (kept && window.location.pathname !== '/login') {
       const opened = await openWorld(JSON.parse(kept) as Library);
