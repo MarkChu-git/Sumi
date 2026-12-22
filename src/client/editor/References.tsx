@@ -5,7 +5,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState } from '@tiptap/
 import * as React from 'react';
 
 import { ReferencesNode } from '../../shared/text/paper.ts';
-import { lineOf, placeOf, readBibtex, type Work } from '../../shared/text/works.ts';
+import { lineOf, placeOf, readBibtex, withWork, type Work } from '../../shared/text/works.ts';
 import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
 import { Button, composing } from '../ui/ui.tsx';
@@ -34,7 +34,7 @@ function ReferencesView(props: NodeViewProps) {
     setAsking('going');
     void Promise.all(places.map((place) => api.work(place).catch(() => null))).then((all) => {
       const found = all.filter((one) => one !== null);
-      if (found.length) setDraft((had) => [typed ? '' : had.trim(), ...found].filter(Boolean).join('\n\n'));
+      if (found.length) setDraft((had) => found.reduce(withWork, typed ? '' : had));
       setAsking(found.length < all.length ? 'nothing' : null);
     });
     return true;

@@ -95,6 +95,16 @@ export function keyFor(fields: Work['fields']): string {
   return `${plain(first?.family ?? '').slice(0, 24) || [...plain(fields.title ?? '')].slice(0, 8).join('') || 'work'}${fields.year ?? ''}`;
 }
 
+/** A list and one more: a letter tells two of one name apart. */
+export function withWork(source: string, bibtex: string): string {
+  const taken = new Set(readBibtex(source).map(({ key }) => key));
+  const [work] = readBibtex(bibtex);
+  if (!work) return source;
+  let { key } = work;
+  for (let letter = 97; taken.has(key); letter += 1) key = `${work.key}${String.fromCharCode(letter)}`;
+  return [source.trim(), asBibtex({ ...work, key })].filter(Boolean).join('\n\n');
+}
+
 interface Name { given: string; family: string }
 /** `and` between them, unless it is inside braces. */
 function namesIn(text = ''): (Name | null)[] {

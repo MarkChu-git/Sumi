@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 
 import { workAt } from '../src/server/works.ts';
-import { keyFor, placeOf, readBibtex } from '../src/shared/text/works.ts';
+import { keyFor, placeOf, readBibtex, withWork } from '../src/shared/text/works.ts';
 
 const at = (pages: Record<string, [type: string, text: string, end?: string]>) => {
   const asked: string[] = [];
@@ -57,4 +57,10 @@ test('an entry has a name that can be cited', () => {
   expect(keyFor({ author: 'Müller-Lüdenscheidt, Ä.', year: '2020' })).toBe('mullerludenscheidt2020');
   expect(keyFor({ title: 'Rain, Again' })).toBe('rainagai');
   expect(keyFor({})).toBe('work');
+});
+
+test('two of one name are told apart by a letter', () => {
+  const one = '@misc{gunn1949, title={One}}';
+  const list = withWork(withWork(withWork('', one), one.replace('One', 'Two')), one.replace('One', 'Three'));
+  expect(readBibtex(list).map(({ key, fields }) => [key, fields.title])).toEqual([['gunn1949', 'One'], ['gunn1949a', 'Two'], ['gunn1949b', 'Three']]);
 });
