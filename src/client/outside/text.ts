@@ -23,8 +23,11 @@ const straight = (text: string) => text.replace(/=\s*[“”]([^“”]*)[“”
  * Notes of whatever made the page: Pandoc, kramdown, GitHub, Hugo, Astro, Word.
  * Each has its own names, but in all of them the number leads to the note and
  * the note leads back to the number. Without the way back it is any other link.
+ * `taken`: the names of notes there are where it goes.
  */
-function pairedNotes(root: ParentNode, make: Document): void {
+export function pairedNotes(root: ParentNode, make: Document, taken: Iterable<string> = []): void {
+  const used = new Set(taken);
+  const free = () => { let at = 1; while (used.has(String(at))) at += 1; return String(at); };
   const places = new Map([...root.querySelectorAll('[id], [name]')].map((element) => [element.id || element.getAttribute('name')!, element]));
   const to = (link: Element) => { const said = link.getAttribute('href')!.slice(1); try { return decodeURIComponent(said); } catch { return said; } };
   const links = [...root.querySelectorAll('a[href^="#"]')].filter((link) => to(link));
@@ -39,8 +42,9 @@ function pairedNotes(root: ParentNode, make: Document): void {
       const said = link.textContent.trim();
       // Two headings that lead to one another have more to say than a number.
       if (!back.length || said.length > 5) continue;
-      const label = (to(link).match(/^(?:user-content-)?fn[:-]?(.+)$/u)?.[1] ?? said).replace(/[\s[\]()^]+/gu, '') || String(notes.size + 1);
-      notes.set(note, [...notes.values()].includes(label) ? String(notes.size + 1) : label);
+      const label = (to(link).match(/^(?:user-content-)?fn[:-]?(.+)$/u)?.[1] ?? said).replace(/[\s[\]()^]+/gu, '') || free();
+      notes.set(note, used.has(label) ? free() : label);
+      used.add(notes.get(note)!);
     }
     (link.closest('sup') ?? link).replaceWith(make.createTextNode(`[^${notes.get(note)}]`));
   }
