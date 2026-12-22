@@ -35,7 +35,7 @@ const ROWS: [Section, string, string][] = [
   ['look', t('Interface size'), 'size scale zoom zihao daxiao 大小 缩放'],
   ['look', t('Interface language'), 'language interface english chinese yuyan 英文 中文 双语'],
   ['look', t('Open at start'), 'start open home qidong shouye 首页 主页'],
-  ['look', t('Post list'), 'list density cover excerpt tags liebiao miduj fengmian 密度 封面 摘要'],
+  ['look', t('Post list'), 'list density cover excerpt tags liebiao midu fengmian 密度 封面 摘要'],
   ['write', t('Writing font'), 'font face serif kai mono ziti 宋体 楷体'],
   ['write', t('Font size'), 'font size text zihao 大小'],
   ['write', t('Line height'), 'line height leading hangju 行高'],
