@@ -89,6 +89,21 @@ test('readers get the words until the other post is out, and then its address, w
   expect(hrefs((await asked()).texts.en!.html).filter(Boolean)).toEqual(['https://example.com/']);
 });
 
+test('a post knows what leads to it, drafts too, and not what did once', async () => {
+  const from = (id: string) => app.links.from(id).map((post) => post.id).sort();
+  apply('create', 'post-third', { title: 'Third', lang: 'en', langs: [] });
+  say('post-third', `Not out, and it [leads](${origin}/p/post-second/zh#later-on) there. This one [does not](${origin}/p/post-second-else).`);
+  expect(from('post-second')).toEqual(['post-first', 'post-third']);
+  expect(from('post-third')).toEqual([]);
+  say('post-third', `[Itself](${origin}/p/post-third), and no more.`);
+  expect([from('post-second'), from('post-third')]).toEqual([['post-first'], []]);
+  // A language that is not written any more says nothing.
+  say('post-third:zh', `[去](${origin}/p/post-second)`);
+  expect(from('post-second')).toEqual(['post-first']);
+  apply('update', 'post-third', { langs: ['zh'] });
+  expect(from('post-second')).toEqual(['post-first', 'post-third']);
+});
+
 test('links go along when Inkstone gets another address', () => {
   moveIn(app.store, origin);
   moveIn(app.store, 'https://new.example');

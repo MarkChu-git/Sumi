@@ -8,10 +8,10 @@ import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
 import { Answer } from './Fields.tsx';
 import { Icon } from './icons.tsx';
-import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
+import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, titleOf, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
-import { Area, Dot, Face, Line, Row, STATE_NAMES, useStanding } from './parts.tsx';
-import { go, to } from './route.ts';
+import { Area, Dot, Face, Line, PostDot, Row, STATE_NAMES, useStanding } from './parts.tsx';
+import { go, Link, to } from './route.ts';
 import { moveTo, openTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
 import { StageWord } from './stage.tsx';
@@ -152,7 +152,28 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
           </Section>
         </>
       )}
+      <LinkedFrom key={post.id} post={post} />
     </div>
+  );
+}
+
+/** How many are listed at first. */
+const SOME = 6;
+
+/** What was written that leads here, once anything does. */
+function LinkedFrom({ post }: { post: Post }) {
+  const posts = usePosts();
+  const [all, setAll] = React.useState(false);
+  const { data = [] } = useQuery(ask.linked(post.id));
+  const from = data.flatMap((id) => posts.find((other) => other.id === id) ?? []);
+  if (!from.length) return null;
+  return (
+    <Section name={t('Linked from')} id="linked" start>
+      <ul className="prop-links">
+        {(all ? from : from.slice(0, SOME)).map((other) => <li key={other.id}><Link to={to.post(other.id)}><PostDot post={other} /><span>{titleOf(other)}</span></Link></li>)}
+      </ul>
+      {!all && from.length > SOME && <Button className="prop-use" onClick={() => setAll(true)}>{t('More')}</Button>}
+    </Section>
   );
 }
 
