@@ -11,7 +11,8 @@ import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
 import { bring, pick } from '../shared/merge.ts';
 import { promptFor, SKILL, SKILL_ABOUT, SKILL_AT, skillFor } from '../shared/blocks/guide.ts';
-import { hash, may, type Agent } from './auth.ts';
+import { way, withLeave, type Way } from '../shared/may.ts';
+import { hash, may, type Ability, type Agent } from './auth.ts';
 import type { Shelf } from './blocks.ts';
 import { blockTools } from './block-tools.ts';
 import { widgetTools } from './widget-tools.ts';
@@ -21,7 +22,7 @@ import type { Drafts } from './drafts.ts';
 import type { Events } from './events.ts';
 import type { Exports } from './export.ts';
 import type { Guests } from './guests.ts';
-import { libraryTools, linkTo, nameOf, sees, spaceOf } from './library-tools.ts';
+import { libraryTools, linkTo, nameOf, sees, spaceOf, type Own } from './library-tools.ts';
 import { Mistake } from './mistake.ts';
 import type { Notices } from './notices.ts';
 import type { Outlets } from './outlets.ts';
@@ -38,6 +39,7 @@ import type { Texts } from './text.ts';
 import { Seen, together } from './together.ts';
 import { flag, list, string, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
+import type { Said, Wants } from './wants.ts';
 
 export interface Message { id?: string | number | null; method?: string; params?: Input }
 export type Answer = { result: Record<string, unknown> } | { error: { code: number; message: string; data?: object } };
@@ -92,7 +94,9 @@ function editsTrouble(text: string, edits: Edit[]): string | null {
 }
 const edited = (text: string, edits: Edit[]) => edits.reduce((so, { find, replace }) => so.replace(String(find), () => String(replace ?? '')), text);
 
-const open = (agent: Agent, tool: Tool) => may(agent, tool.needs) || (tool.or !== undefined && may(agent, tool.or));
+const FIRST = ' The owner is asked first, and it is done when they say yes.';
+/** Where nobody has said what an agent may ask for, that is for a post to go out and nothing else. */
+const wayOf = (agent: Agent, tool: Tool): Way => (agent.asks === null && !tool.ask && !may(agent, tool.needs) ? 'no' : way(agent, tool.needs));
 
 /** The blocks only this library has, so an agent can use them as the owner does. */
 export function ownBlocks({ grammar, code }: Blocks): string {
@@ -170,8 +174,8 @@ export class Agents {
     private widgets: Widgets,
     private speech: Speech,
     private notices: Notices,
-    /** Gives the owner another face, everywhere. */
-    private wear: (avatar: string) => boolean,
+    private wants: Wants,
+    private own: Own,
   ) {
     this.seen = new Seen(store.db);
   }
@@ -767,18 +771,19 @@ export class Agents {
         name: 'publish_post',
         outside: true,
         description: 'Puts the post, or the changes made since it went out, before readers. Without the permission for it this asks the owner instead.',
-        needs: 'write',
-        or: 'publish',
+        needs: 'publish',
         properties: { post: POST, at: string('Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty: a time that was set no longer holds, and nothing goes out.'), note: string('For the owner: what changed and why it is ready.') },
         required: ['post'],
+        // It waits with the post, where the owner looks it over and sends it out themselves.
+        ask: (input) => {
+          const post = this.outgoing(input, agent);
+          const stops = this.issues(post).filter((issue) => issue.level === 'stop');
+          if (stops.length) return { published: false, issues: stops };
+          this.store.set('post', post.id, { asked: { by: agent.name, at: new Date().toISOString(), note: `${input.at ? `${String(input.at).slice(0, 40)}: ` : ''}${String(input.note ?? '')}`.slice(0, 500) } }, agent.name);
+          return { published: false, asked: true, message: 'The owner has been asked to publish it.' };
+        },
         run: async (input) => {
           const post = this.outgoing(input, agent);
-          if (!may(agent, 'publish')) {
-            const stops = this.issues(post).filter((issue) => issue.level === 'stop');
-            if (stops.length) return { published: false, issues: stops };
-            this.store.set('post', post.id, { asked: { by: agent.name, at: new Date().toISOString(), note: `${input.at ? `${String(input.at).slice(0, 40)}: ` : ''}${String(input.note ?? '')}`.slice(0, 500) } }, agent.name);
-            return { published: false, asked: true, message: 'The owner has been asked to publish it.' };
-          }
           if (input.at !== undefined) {
             if (!input.at) { this.schedule.cancel(post.id, agent.name); return { published: false, scheduled: null }; }
             const at = String(input.at);
@@ -885,7 +890,7 @@ export class Agents {
           return { taken_back: { by: parts.map(({ by }) => by), fields: [...new Set(parts.flatMap(({ fields }) => Object.keys(fields)))], texts: new Set(parts.flatMap(({ bodies }) => bodies)).size } };
         },
       },
-      ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), wear: this.wear, change: this.change }, agent),
+      ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), own: this.own, change: this.change }, agent),
       ...widgetTools(this.widgets, this.texts, this.config),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
       ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),
@@ -922,38 +927,64 @@ export class Agents {
 
   instructions = () => instructions(this.store.settings) + ownBlocks(this.shelf.now);
 
+  private async said(does: () => unknown): Promise<Said> {
+    try {
+      const said = await does();
+      return { text: typeof said === 'string' ? said : JSON.stringify(said, null, 2), bad: false };
+    } catch (trouble) {
+      if (!(trouble instanceof Mistake)) console.error(trouble);
+      return { text: trouble instanceof Mistake ? trouble.message : 'That did not work. The text may hold something this cannot write.', bad: true };
+    }
+  }
+
+  /** Leaves it to the owner to say whether it is done. */
+  private put(tool: Tool, input: Input, agent: Agent): string {
+    const { text, bad } = this.wants.put(agent, tool.name, input, () => (input.post !== undefined ? this.post(input, agent).id : input.comment !== undefined ? this.thread(input.comment, agent).post : null));
+    if (bad) throw new Mistake(text);
+    return text;
+  }
+
+  /** Something that waited for the owner, who has said yes to it. Null when there is nothing to do any more. */
+  grant = (id: string): Promise<Said | null> => this.wants.grant(id, (agent, name, input) => {
+    const { needs } = this.tools(agent).find((tool) => tool.name === name) ?? {};
+    return this.said(() => {
+      if (!needs) throw new Mistake(`There is no "${name}" any more.`);
+      return this.tools(withLeave(agent, needs as Ability)).find((tool) => tool.name === name)!.run(input);
+    });
+  });
+
   async answer({ method, params = {} }: Message, agent: Agent, signal?: AbortSignal): Promise<Answer> {
     const error = (code: number, message: string) => ({ error: { code, message } });
     switch (method) {
       case 'tools/list':
         return { result: {
-          tools: this.tools(agent).filter((tool) => open(agent, tool)).map((tool) => ({
+          tools: this.tools(agent).map((tool) => ({ ...tool, way: wayOf(agent, tool) })).filter((tool) => tool.way !== 'no').map((tool) => ({
             name: tool.name,
-            description: tool.description,
+            description: tool.description + (tool.way === 'ask' && !tool.ask ? FIRST : ''),
             inputSchema: { type: 'object', properties: tool.properties, required: tool.required ?? [], additionalProperties: false },
             annotations: { readOnlyHint: tool.needs === 'read', destructiveHint: tool.final === true, openWorldHint: tool.outside === true },
           })),
         } };
       case 'tools/call': {
         const tool = this.tools(agent).find((entry) => entry.name === params.name);
-        if (!tool || !open(agent, tool)) return error(-32602, `No tool "${String(params.name)}"`);
+        const how = tool && wayOf(agent, tool);
+        if (!tool || how === 'no') return error(-32602, `No tool "${String(params.name)}"`);
         const input = (params.arguments ?? {}) as Input;
         const missing = tool.required?.find((name) => input[name] === undefined);
         const strange = Object.keys(input).find((name) => !Object.hasOwn(tool.properties, name));
-        try {
+        const { text, bad } = await this.said(async () => {
           if (missing) throw new Mistake(`"${missing}" is missing.`);
           if (strange) throw new Mistake(`"${strange}" is not something ${tool.name} takes.`);
+          if (how === 'ask') return tool.ask ? tool.ask(input) : this.put(tool, input, agent);
           const said = await tool.run(input, signal);
           const listed = LISTS[tool.name];
           const shown = listed && (said as Record<string, object[] | undefined>)[listed.list];
           if (shown) this.seen.list(agent.id, listed.model, this.store.list(listed.model).filter((record) => shown.some((one) => listed.is(record, one))).map(({ id }) => id), this.store.last());
           if (tool.name === 'get_settings') this.look(SETTINGS, agent);
           if (tool.name === 'list_blocks' && input.block !== undefined) for (const { id, name } of this.store.list('block')) if (name === String(input.block).toLowerCase()) this.look(id, agent);
-          return { result: { content: [{ type: 'text', text: typeof said === 'string' ? said : JSON.stringify(said, null, 2) }] } };
-        } catch (trouble) {
-          if (!(trouble instanceof Mistake)) console.error(trouble);
-          return { result: { isError: true, content: [{ type: 'text', text: trouble instanceof Mistake ? trouble.message : 'That did not work. The text may hold something this cannot write.' }] } };
-        }
+          return said;
+        });
+        return { result: { ...(bad ? { isError: true } : {}), content: [{ type: 'text', text }] } };
       }
       // The one thing an agent needs more than tools for: how to design a block.
       case 'prompts/list':

@@ -5,19 +5,18 @@ import type { IconName } from './icons.tsx';
 import { allows, type World } from './library.tsx';
 import { go, to, type Section } from './route.ts';
 
-/** Whose each setting is: this person's, the site's, or somebody else's way in. */
+/** Whose each setting is: this person's, or everybody's who writes here. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
-  { name: t('You'), sections: [['look', t('Appearance'), 'brush'], ['account', t('Sign-in'), 'key']] },
-  { name: t('Site'), sections: [['site', t('General'), 'home'], ['authors', t('Authors'), 'user'], ['people', t('People'), 'people'], ['blocks', t('Blocks'), 'block'], ['speech', t('Speech'), 'wave'], ['sites', t('Connection'), 'link']] },
-  { name: t('Data'), sections: [['agents', 'MCP', 'bot'], ['storage', t('Storage'), 'disk'], ['transfer', t('Import and export'), 'swap']] },
+  { name: t('Personal'), sections: [['account', t('Account'), 'user'], ['look', t('Appearance'), 'brush'], ['write', t('Writing'), 'pencil']] },
+  { name: t('Workspace'), sections: [['site', t('Sites'), 'globe'], ['blocks', t('Blocks'), 'block'], ['speech', t('Speech'), 'wave'], ['team', t('Members and agents'), 'people'], ['data', t('Data'), 'disk']] },
 ];
 /** The pages somebody may use: their own always, the library's with what it takes, and who gets in only as its owner. */
 export function opensTo(world: World, section: Section): boolean {
-  if (section === 'look' || section === 'account') return true;
-  if (section === 'people' || section === 'agents') return world.library.owner;
+  if (section === 'account' || section === 'look' || section === 'write') return true;
+  if (section === 'team') return world.library.owner;
   // The demo spends nobody's money.
   if (section === 'speech' && world.library.demo) return false;
-  return section === 'transfer' ? world.sync.spaces.some(({ id }) => allows(world, 'write', id)) : allows(world, 'manage', 'all');
+  return section === 'data' ? world.sync.spaces.some(({ id }) => allows(world, 'write', id)) : allows(world, 'manage', 'all');
 }
 export const scopesFor = (world: World) => SCOPES.map((scope) => ({ ...scope, sections: scope.sections.filter(([id]) => opensTo(world, id)) })).filter(({ sections }) => sections.length);
 export const SECTION_NAMES = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, name]) => [id, name]))) as Record<Section, string>;
@@ -27,29 +26,49 @@ export interface Found { section: Section; name: string; icon: IconName }
 
 /** The rows, with the other words somebody may look for them by. */
 const ROWS: [Section, string, string][] = [
-  ['look', t('Theme'), 'theme dark light mode zhuti shense qianse 深色 浅色 夜间'],
-  ['look', t('Interface language'), 'language interface english chinese yuyan 英文 中文 双语'],
-  ['look', t('Accent'), 'accent color colour yanse qiangdiaose 颜色'],
-  ['look', t('Shortcuts'), 'shortcuts keyboard keys kuaijiejian 键盘'],
-  ['look', t('Writing font'), 'font face serif kai mono ziti 宋体 楷体'],
-  ['account', t('Email'), 'email name account youxiang zhanghao 邮箱 账号 名字'],
+  ['account', t('Avatar'), 'avatar face picture touxiang 头像 照片'],
+  ['account', t('Name'), 'name profile mingzi 名字 昵称'],
+  ['account', t('Email'), 'email name account youxiang zhanghao 邮箱 账号'],
   ['account', t('Password'), 'password mima 密码 登录'],
   ['account', t('Passkey'), 'passkey password login miyao denglu 密码 登录'],
-  ['account', t('Devices'), 'devices sign out session shebei tuichu 退出 登录'],
-  ['site', 'Logo', 'logo icon mark tubiao 图标 标志'],
+  ['account', t('Devices'), 'devices sign out session shebei tuichu 退出 登录 二维码'],
+  ['look', t('Theme'), 'theme dark light mode zhuti shense qianse 深色 浅色 夜间'],
+  ['look', t('Accent'), 'accent color colour yanse qiangdiaose 颜色'],
+  ['look', t('Interface size'), 'size scale zoom zihao daxiao 大小 缩放'],
+  ['look', t('Interface language'), 'language interface english chinese yuyan 英文 中文 双语'],
+  ['look', t('Open at start'), 'start open home qidong shouye 首页 主页'],
+  ['look', t('Post list'), 'list density cover excerpt tags liebiao midu fengmian 密度 封面 摘要'],
+  ['write', t('Writing font'), 'font face serif kai mono ziti 宋体 楷体'],
+  ['write', t('Font size'), 'font size text zihao 大小'],
+  ['write', t('Line height'), 'line height leading hangju 行高'],
+  ['write', t('Line width'), 'line width measure hangkuan 版心'],
+  ['write', t('First-line indent'), 'indent paragraph suojin 段落'],
+  ['write', t('Space between Chinese and Latin'), 'space pangu cjk latin jianju 盘古之白 空格'],
+  ['write', t('Focus mode'), 'focus zhuanzhu sentence paragraph 句子 段落'],
+  ['write', t('Typewriter scrolling'), 'typewriter scroll center daziji gundong 居中'],
+  ['write', t('Word count'), 'word count characters zishu 字符'],
+  ['write', t('Spell check'), 'spell check pinxie 语法'],
+  ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号'],
+  ['write', t('Language'), 'language writing yuyan xiezuo 语言'],
+  ['write', t('Translations'), 'translation bilingual fanyi 双语 翻译'],
+  ['write', t('Author'), 'author byline default zuozhe 署名 默认'],
   ['site', t('Name@site'), 'site name title mingcheng 名称 名字'],
-  ['sites', t('Post address'), 'address url link domain wangzhi yuming duijie 网址 域名 对接'],
-  ['sites', t('Draft page'), 'draft preview yulan 预览'],
-  ['sites', t('Share images'), 'og ogis share card cover fenxiang fengmian 分享 封面 卡片'],
-  ['sites', t('Deploy hook'), 'deploy hook webhook build bushu gouzi 部署'],
-  ['sites', t('Site key'), 'token key secret api miyao 密钥'],
-  ['sites', t('Drawn by the site'), 'blocks look own style kuai yangshi huafa 模块 样式'],
-  ['authors', t('Authors'), 'author byline writer name avatar zuozhe 署名 头像'],
-  ['people', t('Invite'), 'invite people member team share collaborate yaoqing chengyuan xiezuo 邀请 成员 协作 多人 加人'],
-  ['site', t('Writing language'), 'language writing yuyan xiezuo'],
-  ['site', t('Translations'), 'translation bilingual fanyi 双语'],
+  ['site', t('Icon'), 'logo icon mark tubiao 标志'],
+  ['site', t('Site colour'), 'accent color colour yanse 颜色 强调色'],
+  ['site', t('Post address'), 'address url link domain time zone wangzhi yuming shiqu duijie 网址 域名 时区 对接'],
+  ['site', t('Draft preview'), 'draft preview yulan 预览'],
+  ['site', t('Deploy after publishing'), 'deploy hook webhook build bushu gouzi 部署'],
+  ['site', t('Share images'), 'og ogis share card cover fenxiang fengmian 分享 封面 卡片'],
+  ['site', t('Fields'), 'custom fields metadata front matter rating ziduan zidingyi 自定义 元数据 属性'],
+  ['site', t('Comments'), 'comments replies pinglun'],
+  ['site', 'Apple Music', 'music songs yinyue 音乐'],
+  ['site', t('AI credits'), 'ai credit credits model 署名 致谢'],
+  ['site', t('Authors'), 'author byline writer name avatar zuozhe 署名 头像'],
+  ['site', t('Repository'), 'repository github git hugo hexo astro cangku 仓库'],
+  ['site', t('Access key@site'), 'token key secret api miyao 密钥'],
+  ['site', t('Notifications'), 'notifications webhook event slack discord feishu lark tongzhi 通知 飞书'],
+  ['site', t('Drawn by the site'), 'blocks look own style kuai yangshi huafa 模块 样式'],
   ['blocks', t('Blocks'), 'block component shortcode syntax template css kuai zidingyi yufa mokuai 语法 组件 模板 自定义'],
-  ['blocks', t('Import a block'), 'block import kuai daoru'],
   ['speech', t('Speech service'), 'speech tts voice gemini openai key token api base url langdu yuyin miyao 语音 朗读 密钥 接口'],
   ['speech', t('Voice'), 'voice speaker shengyin yinse 音色'],
   ['speech', t('Reading style'), 'prompt style tone pace langdu fengge yuqi tishici 提示词 语气 语速'],
@@ -58,13 +77,13 @@ const ROWS: [Section, string, string][] = [
   ['speech', t('Generate on publishing'), 'automatic publish zidong shengcheng'],
   ['speech', t('Player'), 'player audio bofangqi 音频'],
   ['speech', t('Monthly limit'), 'cost price money usage limit feiyong yongliang 费用 花费'],
-  ['site', 'Apple Music', 'music songs yinyue 音乐'],
-  ['site', t('AI credits'), 'ai credit credits model 署名 致谢'],
-  ['site', t('Comments'), 'comments replies pinglun'],
-  ['agents', 'MCP', 'agent mcp claude chatgpt key api connect permission lianjie quanxian 密钥 连接 权限'],
-  ['storage', t('New files go to'), 'storage bucket s3 r2 minio disk files media cunchu tong 存储桶 图床 硬盘'],
-  ['transfer', t('Import'), 'import wordpress ghost markdown html daoru'],
-  ['transfer', t('Export'), 'export backup download markdown zip daochu beifen 备份 下载'],
+  ['team', t('Members'), 'invite people member team share collaborate yaoqing chengyuan xiezuo 邀请 成员 协作 多人 加人'],
+  ['team', 'Agent', 'agent mcp claude chatgpt permission quanxian 权限'],
+  ['team', t('MCP address'), 'mcp connect api lianjie 连接'],
+  ['data', t('Storage'), 'storage bucket s3 r2 minio disk files media cunchu tong 存储桶 图床 硬盘'],
+  ['data', t('Backups'), 'backup copies restore beifen 副本 恢复'],
+  ['data', t('Import'), 'import wordpress ghost markdown html daoru'],
+  ['data', t('Export'), 'export backup download markdown zip daochu 下载'],
 ];
 
 export function findSettings(world: World, query: string): Found[] {

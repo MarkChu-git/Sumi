@@ -25,10 +25,11 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
   };
   const test = ({ id }: Listener) => void api.testListener(space.id, id).then(({ trouble }) => { say(trouble ? relay(trouble) : t('It got there'), { bad: Boolean(trouble) }); onLinks(); }, failed);
   return (
-    <Group name={t('Notifications')}>
+    <Group name={t('Notifications')} tail={<Button icon="plus" onClick={() => setAdding(true)}>{t('Add address')}</Button>}>
+      {!listeners.length && !adding && <p className="set-note">{t('None yet')}</p>}
       {listeners.map((listener) => (
-        <Row key={listener.id} name={listener.name}>
-          <span className={listener.trouble ? 'set-aside set-bad' : 'set-aside'}>{listener.trouble ? relay(listener.trouble) : listener.chat ? listener.address : listener.address.slice(listener.name.length)}</span>
+        <Row key={listener.id} name={listener.name} icon={listener.chat ? 'comment' : 'globe'}>
+          <span className={listener.trouble ? 'set-aside set-bad' : 'set-aside'}>{listener.trouble ? relay(listener.trouble) : ''}</span>
           <Pop label={listener.name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
             {(close) => (
               <Menu
@@ -43,7 +44,7 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
         </Row>
       ))}
       {adding && (
-        <Row name={t('Address@link')}>
+        <Row name={t('Address@link')} icon="link">
           <Line
             label={t('Address@link')}
             placeholder="https://"
@@ -62,7 +63,6 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
           <div><Button kind="main" onClick={() => setSecret(null)}>{t('Done')}</Button></div>
         </div>
       )}
-      <div className="set-add"><Button icon="plus" kind="plain" onClick={() => setAdding(true)}>{t('Add address')}</Button></div>
     </Group>
   );
 }

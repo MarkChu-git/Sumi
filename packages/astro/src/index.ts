@@ -13,7 +13,7 @@ export type { Fields, Post, Text } from '../../reach.ts';
 export interface Options {
   /** Where Inkstone is. */
   url: string;
-  /** The site key, from Settings, Connection. */
+  /** The site key, from Settings, Sites. */
   key: string;
   /** What a theme wants to know of a post, when `dataOf` does not have it under the right name. */
   data?: (post: Post, text: Text, lang: string) => Record<string, unknown>;

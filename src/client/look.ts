@@ -4,6 +4,7 @@
 import * as React from 'react';
 
 import type { Font, SettingsFields } from '../shared/model.ts';
+import { MEASURES, type Prefs } from '../shared/prefs.ts';
 import { t } from '../shared/words.ts';
 import { drawn, ICON, markTab } from './tab.ts';
 
@@ -58,11 +59,22 @@ export async function isInk(file: File): Promise<boolean> {
   }
 }
 
-export function useLook({ accent, font, logo, logoInk }: SettingsFields): void {
+/** As the library has it, and over that as whoever is here likes it. */
+export function useLook(settings: SettingsFields, prefs: Prefs): void {
+  const { logo, logoInk } = settings;
+  const accent = prefs.accent ?? settings.accent;
+  const font = prefs.font ?? settings.font;
   React.useLayoutEffect(() => {
     if (accent) root.style.setProperty('--own', accent);
     root.toggleAttribute('data-own', Boolean(accent));
   }, [accent]);
+  React.useLayoutEffect(() => {
+    const { size, leading, width, spaced } = prefs;
+    for (const [name, value] of Object.entries({ '--text': `${size}px`, '--leading': leading, '--measure': MEASURES[width], '--between': spaced ? 'normal' : 'no-autospace' })) root.style.setProperty(name, String(value));
+    root.toggleAttribute('data-indent', prefs.indent);
+    root.dataset.focus = prefs.focus;
+    root.toggleAttribute('data-typewriter', prefs.typewriter);
+  }, [prefs]);
   React.useEffect(() => void writeIn(font), [font]);
   React.useEffect(() => markTab({ logo, logoInk }), [logo, logoInk]);
 }

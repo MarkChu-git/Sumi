@@ -8,7 +8,7 @@ import type { PersonLeave } from '../people.ts';
 import type { AskedFor } from '../oauth.ts';
 import { done, json, no, owner, sent, type Env } from './door.ts';
 
-export const people = ({ store, auth, people: everybody, oauth, events, linesOf, introduce, shut }: House) => {
+export const people = ({ store, auth, people: everybody, oauth, events, wants, agents, linesOf, introduce, shut }: House) => {
   const shown = (id: string) => everybody.all().find((person) => person.id === id);
   /** They come straight back, and are given what is theirs now. Whoever else sees the same is to know. */
   const moved = (id: string) => { shut(linesOf(id), 4409, 'let into something else'); introduce(); };
@@ -80,8 +80,15 @@ export const people = ({ store, auth, people: everybody, oauth, events, linesOf,
     .delete('/agents/:id', owner, ({ req }) => {
       auth.removeAgent(req.param('id'));
       events.review();
+      wants.changed();
       return done();
     })
+    // What one of them may do only when the owner says so. `why`: it was tried, and did not work.
+    .post('/wants/:id/yes', owner, async ({ req }) => {
+      const said = await agents.grant(req.param('id'));
+      return said ? json(said.bad ? { done: false, why: said.text } : { done: true }) : no(404);
+    })
+    .post('/wants/:id/no', owner, ({ req }) => (wants.refuse(req.param('id')) ? done() : no(404)))
 
     // A program that came by itself: what it asks for, and what the owner says to that.
     .post('/oauth/look', owner, async (c) => {

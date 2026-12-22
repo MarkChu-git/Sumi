@@ -11,9 +11,11 @@ import { Icon, type IconName } from './icons.tsx';
 import { allows, homeUrl, titleOf, usePosts, useSettings, useToday, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { inShort, useNeeds } from './Waiting.tsx';
+import { useWants } from './Wants.tsx';
 import { Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
+import { forgetPrefs } from './prefs.ts';
 import { ShareSpace } from './Share.tsx';
 import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor } from './settings.ts';
@@ -77,14 +79,14 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
 }
 
 /** Part of a site's posts. It leads to the list, and the arrow shows the titles right here. */
-function List({ space, shelf, posts, current }: { space: Space; shelf: Shelf; posts: Post[]; current: boolean }) {
+function List({ space, shelf, posts, more = 0, current }: { space: Space; shelf: Shelf; posts: Post[]; /** Of what is no post. */ more?: number; current: boolean }) {
   const world = useWorld();
   const key = `${space.id}:${shelf}`;
   const open = useFolds().has(key) && posts.length > 0;
   return (
     <li>
       <div className="side-list">
-        <Row to={to.shelf(shelf, space.id)} name={SHELF_NAMES[shelf]} count={posts.length} current={current} />
+        <Row to={to.shelf(shelf, space.id)} name={SHELF_NAMES[shelf]} count={posts.length + more} current={current} />
         {posts.length > 0 && <Fold open={open} always onTurn={() => turn([key])} />}
       </div>
       <Unfold open={open}>
@@ -143,6 +145,7 @@ function Group({ space, naming, onName, onShare }: { space: Space; naming: boole
   const route = useRoute();
   const posts = usePosts();
   const needs = useNeeds();
+  const wants = useWants(space.id);
   const spaces = useSpaces();
   const folded = useFolds().has(space.id);
   const mine = posts.filter((post) => post.space === space.id);
@@ -151,7 +154,7 @@ function Group({ space, naming, onName, onShare }: { space: Space; naming: boole
   const at = route.page === 'posts' && route.space === space.id ? route.shelf : null;
   const within = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) : inShelf(shelf, post, today)));
   // The rare ones only where there is something in them.
-  const shelves = shelvesOf(space.kind).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length);
+  const shelves = shelvesOf(space.kind).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length > 0 || (shelf === 'waiting' && wants.length > 0));
   const label = notes ? t('New note') : t('New post');
   const begin = () => newPost(world, { space: space.id });
   const others = spaces.filter(({ id }) => id !== MAIN && !isLent(id));
@@ -164,7 +167,7 @@ function Group({ space, naming, onName, onShare }: { space: Space; naming: boole
     { id: 'share', label: t('Share'), icon: 'people', run: () => onShare(space.id) },
     ...(notes ? [] : [
       { id: 'see', label: t('View site'), icon: 'globe', keys: KEYS.page, apart: true, run: () => void window.open(homeUrl(world.library, space), '_blank', 'noopener') },
-      { id: 'connect', label: t('Connection'), icon: 'link', run: () => go(to.settings('sites')) },
+      { id: 'connect', label: t('Site settings'), icon: 'gear', run: () => go(to.settings('site', space.id === MAIN ? undefined : space.id)) },
     ] satisfies MenuItem[]),
     ...(index > 0 ? [{ id: 'up', label: t('Move up'), icon: 'up', apart: true, run: () => swap(others[index - 1]!) }] satisfies MenuItem[] : []),
     ...(index >= 0 && index < others.length - 1 ? [{ id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: () => swap(others[index + 1]!) }] satisfies MenuItem[] : []),
@@ -189,7 +192,7 @@ function Group({ space, naming, onName, onShare }: { space: Space; naming: boole
       </div>
       <Unfold open={!folded}>
         {notes && <Notes space={space} />}
-        {shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <List key={shelf} space={space} shelf={shelf} posts={within(shelf)} current={at === shelf} />)}</ul>}
+        {shelves.length > 0 && <ul className={notes ? 'side-rest' : undefined}>{shelves.map((shelf) => <List key={shelf} space={space} shelf={shelf} posts={within(shelf)} more={shelf === 'waiting' ? wants.length : 0} current={at === shelf} />)}</ul>}
       </Unfold>
     </li>
   );
@@ -347,6 +350,7 @@ function OwnCopy({ hours }: { hours: number }) {
     if (!await sure(t('Start over?'), t('Start over'), t('What you wrote here will be deleted'))) return;
     await api.dropDemo().then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
+      forgetPrefs();
       window.location.assign('/');
     }, () => say(t('That did not work, try again'), { bad: true }));
   };

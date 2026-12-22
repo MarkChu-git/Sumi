@@ -16,6 +16,21 @@ export function setTheme(theme: Theme): void {
 }
 export const useTheme = () => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, read);
 
+/** How large the interface is written on this screen: a phone in the hand and a wall are not the same. */
+export type Scale = 'small' | 'regular' | 'large';
+const scale = (): Scale => (document.documentElement.dataset.scale as Scale | undefined) ?? 'regular';
+export function setScale(next: Scale): void {
+  if (next === 'regular') {
+    delete document.documentElement.dataset.scale;
+    localStorage.removeItem('scale');
+  } else {
+    document.documentElement.dataset.scale = next;
+    localStorage.setItem('scale', next);
+  }
+  for (const listener of listeners) listener();
+}
+export const useScale = () => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, scale);
+
 /** A choice about this screen, remembered on it. */
 export function useKept(name: string, start: boolean): [boolean, (value: boolean) => void] {
   const [value, setValue] = React.useState(() => {

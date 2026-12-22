@@ -7,7 +7,7 @@
 ## 开始之前
 
 1. 先在 Inkstone 里发布一篇文章，它会暂时出现在 `/read`。一篇都没有的话，Next.js 构建不了文章页。
-2. 在**设置 › 对接**里，点**站点密钥**旁边的**生成**，把密钥复制下来。它只显示一次。
+2. 在**设置 › 网站**里，点**访问密钥**旁边的**新建**，把密钥复制下来。它只显示一次。
 
 ## 新建网站
 
@@ -168,12 +168,12 @@ export const POST = ink.hook(() => revalidateTag('inkstone', 'max'));
 
 能运行 Next.js 的地方都行：Vercel，或者自己的服务器，用 `npm run build` 和 `npm start`。那边也要设置 `INKSTONE_URL` 和 `INKSTONE_KEY`。
 
-然后在**设置 › 对接**里，告诉 Inkstone 网站在哪：
+然后在**设置 › 网站**里，告诉 Inkstone 网站在哪：
 
 | 哪一行 | 填什么 |
 | --- | --- |
 | 文章地址 | `https://example.com/blog/{slug}` |
-| 部署钩子 | `https://example.com/api/inkstone` |
+| 发布后自动部署 | `https://example.com/api/inkstone` |
 
 ## 发布
 
@@ -214,7 +214,7 @@ export default async function Draft({ params }: { params: Promise<{ key: string;
 }
 ```
 
-重新部署网站，把**草稿预览页**填成 `https://example.com/draft/{key}/{lang}`。以后预览看到的就是你自己的网页，边写边更新。
+重新部署网站，把**草稿预览**填成 `https://example.com/draft/{key}/{lang}`。以后预览看到的就是你自己的网页，边写边更新。
 
 ## 没有开启 Cache Components 的网站
 
