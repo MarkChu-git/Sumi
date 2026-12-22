@@ -65,7 +65,7 @@ function Open({ of }: { of: Part['id'] }) {
       </div>
       <label className="guide-find">
         <Icon name="search" />
-        <input ref={input} value={query} placeholder={t('Search')} aria-label={t('Search')} spellCheck={false} autoComplete="off" onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !composing(event)) event.preventDefault(); }} />
+        <input ref={input} value={query} placeholder={t('Search')} aria-label={t('Search')} spellCheck={false} autoComplete="off" data-1p-ignore="" onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !composing(event)) event.preventDefault(); }} />
       </label>
       <div ref={list} className="guide-list" tabIndex={-1}>
         {parts.map((part) => (

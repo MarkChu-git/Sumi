@@ -213,7 +213,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         {step === 'site' && (
           <>
             <header><Title>{t('What is your site called?')}</Title><p>{me.demo ? t('This is a demo, so put in anything. Only you will see it') : t('Readers see this. You can change it later')}</p></header>
-            <Field label={t('Site name')} maxLength={80} autoComplete="off" autoCapitalize="on" value={site} onChange={(event) => setSite(event.target.value)} />
+            <Field label={t('Site name')} maxLength={80} autoComplete="off" data-1p-ignore="" autoCapitalize="on" value={site} onChange={(event) => setSite(event.target.value)} />
             <div>{main(t('Continue'))}</div>
           </>
         )}
