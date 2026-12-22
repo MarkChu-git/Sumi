@@ -28,11 +28,12 @@ The arrow in front of a name shows the titles in it, right in the sidebar.
 - `?` shows all shortcuts.
 - A right click on a post, a space or a tag shows what can be done with it.
 - The question mark beside a page's title opens the help for that page.
+- Any page here can be changed: press **Edit**, or a word in it. What you write stays in this browser.
 - The mark in the browser's tab tells how it goes: ink in the stone while a post is going live, a yellow dot when something came up while you were elsewhere, grey without a network, a red dot when saving fails.
 
 ## Without a network
 
-The library is kept in your browser too. Inkstone opens and takes what you write without a network, and sends it when there is one again. The sidebar says **Offline** in the meantime. Publishing has to wait.
+The library is kept in your browser too. Inkstone opens and takes what you write without a network, and sends it when there is one again. The top of the page you write in says where your writing is: **Saving**, **Saved**, **Offline**, or **Offline, saved here** while it waits. If something could not be saved, a red line across the top says so. Publishing has to wait.
 
 Until then what you wrote is in this browser alone, so do not clear its data or use a private window. Safari clears sites that you do not open for seven days.
 
