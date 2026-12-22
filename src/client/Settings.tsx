@@ -23,7 +23,7 @@ import { openShortcuts } from './Shortcuts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { scopesFor, SECTION_NAMES } from './settings.ts';
 import { Sites } from './Sites.tsx';
-import { People } from './People.tsx';
+import { Members } from './People.tsx';
 import { SpeechPage } from './Speech.tsx';
 import { StoragePage } from './Storage.tsx';
 import { filesWaiting, keepPicture, whyNotSent } from './sync/files.ts';
@@ -464,7 +464,7 @@ function Account() {
   const person = me.data;
   const setPerson = (next: Person) => void heard(ask.me, next);
   const [changing, setChanging] = React.useState(false);
-  const { sync } = useWorld();
+  const { sync, library } = useWorld();
   const rename = (set: Partial<Pick<Person, 'name' | 'email' | 'avatar'>>) => {
     if (!person) return;
     api.saveAccount({ name: person.name, email: person.email, ...set }).then(setPerson, (error) => {
@@ -486,6 +486,8 @@ function Account() {
   const leave = async () => {
     const waits = sync.status !== 'synced' || (await Promise.all([sync.unsent(), filesWaiting()]).catch(() => [true])).some(Boolean);
     if (waits && !await sure(t('Sign out?'), t('Sign out'), t('Some changes are not synced yet and will be lost'))) return;
+    // Invited by a link that is good once, and with nothing to come back with.
+    if (person && seen && !person.password && !seen.passkeys.length && !await sure(t('Sign out?'), t('Sign out'), t('You have no way to sign in yet, so you would need a new link'))) return;
     void api.logout().catch(() => undefined).then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
       window.location.assign('/');
@@ -498,10 +500,10 @@ function Account() {
         <>
           <Row name={t('Face')}><FacePicker look={person.avatar} size={36} onChange={(avatar) => { setPerson({ ...person, avatar }); rename({ avatar }); }} /></Row>
           <Row name={t('Your name')}><Line label={t('Your name')} value={person.name} check={(name) => (name ? { good: name } : { bad: t('Required') })} onSave={(name) => rename({ name })} /></Row>
-          <Row name={t('Email')}><Line label={t('Email')} value={person.email} check={(email) => (email ? { good: email } : { bad: t('Required') })} onSave={(email) => rename({ email })} /></Row>
+          <Row name={t('Email')}><Line label={t('Email')} value={person.email} placeholder={t('Add')} check={(email) => (email || !(person.password || library.owner) ? { good: email } : { bad: t('Required') })} onSave={(email) => rename({ email })} /></Row>
           <Row name={t('Password')}>
             {person.password && Boolean(seen?.passkeys.length) && <Button onClick={() => void api.dropPassword().then(() => { askAgain(ask.me); say(t('Removed')); }, failed)}>{t('Remove')}</Button>}
-            <Button kind="plain" onClick={() => setChanging(true)}>{person.password ? t('Change@password') : t('Set@password')}</Button>
+            <Button kind="plain" onClick={() => (person.email ? setChanging(true) : say(t('Fill in your email first'), { bad: true }))}>{person.password ? t('Change@password') : t('Set@password')}</Button>
           </Row>
           {changing && <PasswordDialog person={person} onClose={() => setChanging(false)} onDone={() => { setChanging(false); askAgain(ask.me); }} />}
         </>
@@ -536,7 +538,7 @@ function Account() {
 /** With the reader of block files, which nothing else needs. */
 const Blocks = React.lazy(() => late(() => import('./Blocks.tsx')).then((page) => ({ default: page.Blocks })));
 
-const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, people: People, blocks: Blocks, sites: Sites, speech: SpeechPage, agents: Agents, storage: StoragePage, transfer: Transfer };
+const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { look: Look, account: Account, site: General, authors: Authors, people: Members, blocks: Blocks, sites: Sites, speech: SpeechPage, agents: Agents, storage: StoragePage, transfer: Transfer };
 
 export function Settings({ section, item, sideOpen }: { section: Section; item?: string; sideOpen: boolean }) {
   const world = useWorld();

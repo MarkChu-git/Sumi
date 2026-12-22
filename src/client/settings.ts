@@ -17,7 +17,7 @@ export function opensTo(world: World, section: Section): boolean {
   if (section === 'people' || section === 'agents') return world.library.owner;
   // The demo spends nobody's money.
   if (section === 'speech' && world.library.demo) return false;
-  return allows(world, section === 'transfer' ? 'write' : 'manage', section !== 'transfer');
+  return section === 'transfer' ? world.sync.spaces.some(({ id }) => allows(world, 'write', id)) : allows(world, 'manage', 'all');
 }
 export const scopesFor = (world: World) => SCOPES.map((scope) => ({ ...scope, sections: scope.sections.filter(([id]) => opensTo(world, id)) })).filter(({ sections }) => sections.length);
 export const SECTION_NAMES = Object.fromEntries(SCOPES.flatMap(({ sections }) => sections.map(([id, name]) => [id, name]))) as Record<Section, string>;

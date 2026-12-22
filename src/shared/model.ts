@@ -68,6 +68,12 @@ export interface SpaceFields {
 }
 /** The one that is always there: the site this server was set up for. */
 export const MAIN = 'default';
+/**
+ * Where a post seems to be kept to somebody it was shared with alone: they are
+ * not told of the space it is in.
+ */
+export const LENT = { site: 'shared-site', notes: 'shared-notes' } as const;
+export const isLent = (space: string): boolean => space === LENT.site || space === LENT.notes;
 export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '' };
 
 /** How far along a draft is, in the order it goes through them. Once it is out, the site tells. */
@@ -279,13 +285,17 @@ export const ID = /^[A-Za-z0-9_-]{6,64}$/u;
 /** That of a change, and how often its writer went on with it. */
 export const TX = /^[A-Za-z0-9_-]{6,64}(?:\.\d{1,9})?$/u;
 export const LANG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/u;
-export const SLUG = /^[\p{Ll}\p{Lo}\p{N}]+(?:-[\p{Ll}\p{Lo}\p{N}]+)*$/u;
+// The vowels of Hindi, Thai or Tamil are signs on the letter before them.
+export const SLUG = /^(?:[\p{Ll}\p{Lo}\p{N}]\p{M}*)+(?:-(?:[\p{Ll}\p{Lo}\p{N}]\p{M}*)+)*$/u;
 
 /** Whoever signs in, as the log names them. All the others in it are agents, a guest, or the server. */
 export const OWNER = 'owner';
 const PERSON = /^p_[0-9a-f-]{36}$/u;
 export const newPerson = () => `p_${crypto.randomUUID()}`;
 export const isPerson = (by: string): boolean => by === OWNER || PERSON.test(by);
+
+/** Which way it runs. */
+export const dirOf = (lang: string): 'rtl' | 'ltr' => (/^(?:ar|arc|ckb|dv|fa|he|iw|ks|ps|sd|ug|ur|yi)(?:-|$)|-(?:Arab|Hebr|Thaa)(?:-|$)/iu.test(lang) && !/-(?:Latn|Cyrl|Deva)(?:-|$)/iu.test(lang) ? 'rtl' : 'ltr');
 
 /** The document one language of a post is written in. */
 export const bodyId = (post: Pick<Post, 'id' | 'lang'>, lang: string) => (lang === post.lang ? post.id : `${post.id}:${lang}`);
@@ -441,7 +451,19 @@ export function readFields(model: Writable, input: unknown): { fields: Record<st
 
 /** An address made from a title: the words that can stand in one, joined. */
 export const slugify = (title: string) =>
-  (title.toLowerCase().normalize('NFKC').match(/[\p{Ll}\p{Lo}\p{N}]+/gu) ?? []).join('-').slice(0, 120).replace(/-+$/u, '');
+  // An apostrophe is no gap between words, and the dot a Turkish İ leaves behind
+  // no part of one. Thai and Lao write their am as one sign.
+  (title.toLowerCase().normalize('NFKC').replace(/(?<=\p{L})['’](?=\p{L})|\u0307/gu, '').replaceAll('\u0e4d\u0e32', '\u0e33').replaceAll('\u0ecd\u0eb2', '\u0eb3').match(/(?:[\p{Ll}\p{Lo}\p{N}]\p{M}*)+/gu) ?? []).join('-').slice(0, 120).replace(/-+$/u, '');
+
+/** The address a post without one is offered: from its title, and one that no other post has. */
+export function slugFor(post: Post, posts: readonly Post[], now = new Date()): string {
+  const words = slugify(post['title:en'] || post.title).split('-').slice(0, 8).join('-') || `post-${now.toISOString().slice(0, 10)}`;
+  const taken = new Set(posts.filter(({ id }) => id !== post.id).map(({ slug }) => slug));
+  for (let n = 1; ; n += 1) {
+    const slug = n === 1 ? words : `${words}-${n}`;
+    if (!taken.has(slug)) return slug;
+  }
+}
 
 /** What readers and search engines are told, with the usual stand-ins. */
 export function said(post: Post, lang: string, opening = '') {

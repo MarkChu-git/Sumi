@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { tongue } from '../shared/words.ts';
 import { answers } from './answers.ts';
 import { api, type Library, type Me } from './api.ts';
-import { App } from './App.tsx';
+import { App, keepUnsent } from './App.tsx';
 import { GuestDoor } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
 import { DocsDoor } from './Docs.tsx';
@@ -59,12 +59,14 @@ function Root() {
     const asked = window.location.pathname !== '/login' ? api.me().catch(() => null) : api.me();
     // Known here already: open from this browser's copy and ask on the way.
     if (kept && window.location.pathname !== '/login') {
-      setWorld(await openWorld(JSON.parse(kept) as Library));
+      const opened = await openWorld(JSON.parse(kept) as Library);
+      setWorld(opened);
       const answer = await asked;
       if (answer?.in) {
         localStorage.setItem(KEPT, JSON.stringify(answer));
         if ((answer.person?.id ?? 'owner') !== ((JSON.parse(kept) as Library).person?.id ?? 'owner') && !isNew(answer)) return window.location.reload();
       }
+      if (answer && !answer.in) void keepUnsent(opened);
       if (answer && (!answer.in || isNew(answer))) stop(answer);
       return;
     }
@@ -80,7 +82,7 @@ function Root() {
   // The session ran out while the page was open.
   React.useEffect(() => world?.sync.subscribe(() => {
     if (world.sync.status === 'signed-out') void api.me().then((answer) => {
-      if (!answer.in) return stop(answer);
+      if (!answer.in) { void keepUnsent(world); return stop(answer); }
       // Somebody else came in through another tab. This one still has the copy of who was here before.
       if (answer.person?.id !== world.library.person?.id) { localStorage.setItem(KEPT, JSON.stringify(answer)); window.location.reload(); }
     });
@@ -107,7 +109,7 @@ async function keepApp(): Promise<void> {
   const files = performance.getEntriesByType('resource').map((entry) => new URL(entry.name))
     .filter((url) => url.origin === window.location.origin && (/^\/(?:assets\/|theme\.js)/u).test(url.pathname));
   // And what it only loads when somebody goes there.
-  const later = [...document.querySelectorAll<HTMLLinkElement>('link[rel=prefetch]')].map((link) => new URL(link.href));
+  const later = [...document.querySelectorAll<HTMLLinkElement>('link[rel=later]')].map((link) => new URL(link.href));
   for (const file of new Set(['/', ...[...files, ...later].map((url) => url.pathname)])) if (!(await app.match(file))) await app.add(file);
 }
 if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {

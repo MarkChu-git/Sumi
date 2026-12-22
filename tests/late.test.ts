@@ -23,6 +23,7 @@ test('the page names everything it loads later', async () => {
     expect(asks.some((name) => name.startsWith('Docs-'))).toBe(true);
     expect(asks.filter((name) => /^(?:main|library|Writing|embeds|Desk)-/u.test(name))).toEqual([]);
     expect(code.filter((name) => !page.includes(`/assets/${name}`))).toEqual([]);
+    expect(page).not.toContain('prefetch');
   } finally { rmSync(dist, { recursive: true, force: true }); }
 }, 60_000);
 
