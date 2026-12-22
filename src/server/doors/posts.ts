@@ -38,9 +38,9 @@ export const posts = (house: House) => {
   const agreed = (c: Context<Env>, by?: string) => { const post = store.get('post', c.req.param('id')!); if (post && mayAt(c.get('me'), 'publish', post)) schedule.agree(post.id, by); };
 
   const share = async (c: Context<Env, '/:id'>, model: 'post' | 'space') => {
-    const { open, remarks, under } = await sent<{ open: boolean; remarks: boolean; under: boolean }>(c);
+    const { open, remarks, under, code } = await sent<{ open: boolean; remarks: boolean; under: boolean; code: boolean }>(c);
     const flag = (value: unknown) => (typeof value === 'boolean' ? value : undefined);
-    const shared = guests.share(model, c.req.param('id'), open === true, { remarks: flag(remarks), under: flag(under) }, c.get('me').id);
+    const shared = guests.share(model, c.req.param('id'), open === true, { remarks: flag(remarks), under: flag(under), code: flag(code) }, c.get('me').id);
     return shared === undefined ? no(404) : json({ shared });
   };
   const thrown = (c: Context<Env>, need: 'write' | 'delete') => people.trash(c.get('me'), need).map(({ id }) => id);

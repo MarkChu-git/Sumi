@@ -238,6 +238,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         already_out: [of('publish_post', 'already_out'), 'publish_post'],
         link: [flag('For a note, which never goes out: true makes a link with which anybody can read that one note, false ends it.'), 'share_note'],
         below: [flag('With link: whether every page under it comes along, also those made later.'), 'share_note'],
+        code: [flag('With link: whether it asks for a short access code, which the answer has.'), 'share_note'],
         space: [string('With link, instead of a post: a whole space in an order of its own, by its id or name.'), 'share_note'],
         comments: [flag('With link: whether they may write in the margin. They may when left out.'), 'share_note'],
       },
@@ -249,7 +250,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         if (ways.length > 1) throw new Mistake(`One thing at a time: ${ways.join(' or ')}.`);
         if (ways[0] === 'off') return [{ name: 'unpublish_post', input: post }];
         if (ways[0] === 'again') return [{ name: 'retry_release', input: post }];
-        if (ways[0] === 'link') return [{ name: 'share_note', input: { ...post, open: input.link, ...only(input, 'comments', 'below', 'space') } }];
+        if (ways[0] === 'link') return [{ name: 'share_note', input: { ...post, open: input.link, ...only(input, 'comments', 'below', 'code', 'space') } }];
         return [{ name: 'publish_post', input: without(input, 'off', 'again') }];
       },
     },
