@@ -4,7 +4,7 @@ A space holds either the posts of a site or notes. A draft is on its way out, a 
 
 ## Open a space
 
-**New space**, at the end of the sidebar. Begin its name with an emoji and that becomes its icon. Double-click a name to change it.
+**New space**, at the end of the sidebar. Double-click a name to change it; a press on the icon beside it changes the icon, and so does an emoji typed in front of the name.
 
 ## Notes inside notes
 

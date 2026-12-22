@@ -131,6 +131,13 @@ export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
     setAt(null);
   });
   const label = canSend ? (post.live ? t('Update') : t('Publish')) : STATE_NAMES[standing];
+  // Broken after a slash rather than in a word, where it has to be.
+  const shown = decodeURIComponent(address).replace(/^https?:\/\//u, '').split(/(?<=\/)/u).map((part, at) => <React.Fragment key={at}>{at > 0 && <wbr />}{part}</React.Fragment>);
+  const what = (
+    <p className="publish-what">
+      {langs.length > 1 && `${listed(langs.map(languageName))} · `}{post.live ? t('Replaces what is live now') : post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it')}
+    </p>
+  );
   return (
     <Pop
       label={t('Publish')}
@@ -147,14 +154,12 @@ export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
     >
       {(close) => (
         <>
-          <Ask of="publish" onOpen={close} />
-          {slug && (
-            <p className="publish-url">
-              {post.live
-                ? <a href={address} target="_blank" rel="noopener">{decodeURIComponent(address).replace(/^https?:\/\//u, '')}<Icon name="out" size={12} /></a>
-                : decodeURIComponent(address).replace(/^https?:\/\//u, '')}
-            </p>
-          )}
+          <div className="publish-top">
+            {slug
+              ? <p className="publish-url">{post.live ? <a href={address} target="_blank" rel="noopener">{shown}</a> : shown}</p>
+              : what}
+            <Ask of="publish" onOpen={close} />
+          </div>
           {at !== null ? (
             <form className="publish-time" onSubmit={(event) => { event.preventDefault(); void schedule(at); }}>
               <input type="datetime-local" autoFocus required aria-label={t('Time')} min={asLocal(new Date())} value={at} onChange={(event) => setAt(event.target.value)} />
@@ -176,9 +181,7 @@ export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
             </>
           ) : canSend ? (
             <>
-              <p className="publish-what">
-                {langs.length > 1 && `${listed(langs.map(languageName))} · `}{post.live ? t('Replaces what is live now') : post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it')}
-              </p>
+              {slug && what}
               {issues.length > 0 && <Issues issues={issues} onIssue={onIssue} />}
               <Still post={post} seeing={seeing} onDone={close} />
               <div className="publish-foot">
