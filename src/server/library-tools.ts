@@ -364,13 +364,16 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     },
     ...(backups ? [{
       name: 'set_backups',
-      description: 'How often all of this is copied, and how many copies stay. Says how it stands and which copies there are. They lie beside the library, and only the owner can take one away.',
+      description: 'How often all of this is copied, and how many copies stay. Says how it stands and which copies there are: beside the library, and in a drive elsewhere when the owner has connected one. Only the owner can connect a drive, take a copy away or go back to one.',
       needs: 'manage',
-      properties: { every: string('A day, a week, or not at all.', { enum: ['day', 'week', 'off'] }), keep: { type: ['integer', 'null'], description: 'How many. null for all of them.' } },
-      run: (input) => {
+      properties: { every: string('A day, a week, or not at all.', { enum: ['day', 'week', 'off'] }), keep: { type: ['integer', 'null'], description: 'How many. null for all of them.' }, now: { type: 'boolean', description: 'Sends a copy to the drive now.' } },
+      run: ({ now, ...input }) => {
         if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
         if (!backups.set(input as Partial<Plan>)) throw new Mistake('every is day, week or off, and keep is a number of copies or null.');
-        return { ...backups.plan, copies: backups.list() };
+        if (now === true && !backups.drive?.state().drive) throw new Mistake('No drive is connected. Only the owner can connect one.');
+        if (now === true) backups.drive!.copy();
+        const { drive, ...rest } = backups.now();
+        return { ...rest, drive: drive?.drive ? { ...drive, kinds: undefined } : null };
       },
     } satisfies Tool] : []),
     {
