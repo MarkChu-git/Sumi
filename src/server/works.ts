@@ -5,6 +5,7 @@ import { asBibtex, keyFor, placeOf, readBibtex, type Work } from '../shared/text
 import { begin, fetchOut, lettersOf, plain, readFace } from './face.ts';
 
 const TIMEOUT = 12_000;
+const WAIT = 1500;
 /** A page of a publisher is long before its head ends. */
 const LIMIT = 2 * 1024 * 1024;
 /** What a list can use. An abstract or a licence is not for it. */
@@ -61,8 +62,10 @@ export async function workAt(given: string, get: typeof fetchOut = fetchOut): Pr
   const place = placeOf(given);
   if (!place) return null;
   const signal = AbortSignal.timeout(TIMEOUT);
-  const ask = async (address: string): Promise<Work | null> => {
+  const ask = async (address: string, again = true): Promise<Work | null> => {
     const found = await get(address, signal, { Accept: 'application/x-bibtex, text/html;q=0.5', 'Accept-Language': 'en,zh;q=0.9' }).catch(() => null);
+    // Several asked for at once are too fast for Crossref.
+    if (again && found?.response.status === 429) { await found.response.body?.cancel(); await new Promise((then) => { setTimeout(then, WAIT); }); return ask(address, false); }
     if (!found?.response.ok) { await found?.response.body?.cancel(); return null; }
     const type = found.response.headers.get('content-type') ?? '';
     if (!/bibtex|html|text\/plain/iu.test(type)) { await found.response.body?.cancel(); return null; }
