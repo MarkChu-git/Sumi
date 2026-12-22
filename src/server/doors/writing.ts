@@ -9,7 +9,7 @@ import type { House } from '../app.ts';
 import { answerQuestion, designBlock, designWidget } from '../ask.ts';
 import { zip } from '../export.ts';
 import { faceOf, fetchOut } from '../face.ts';
-import { asNamed } from '../files.ts';
+import { asNamed, PREVIEW_LIMIT } from '../files.ts';
 import { allModels, providerMark, searchModels } from '../outside.ts';
 import { previewPiece } from '../preview.ts';
 import { WidgetTrouble } from '../widgets/index.ts';
@@ -32,6 +32,10 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
   return new Hono<Env>()
     // --- Files, and what is found elsewhere ---
     .post('/media', writes, ({ req }) => keep(req.raw))
+    .put('/media/:name/preview', writes, async ({ req }) => {
+      if (!(Number(req.header('content-length')) <= PREVIEW_LIMIT)) return no(413, 'size');
+      return files.keepPreview(req.param('name'), new Uint8Array(await req.arrayBuffer())) ? done() : no(400, 'preview');
+    })
     .post('/media/from', writes, async (c) => {
       const { url } = await sent<{ url: unknown }>(c);
       const found = await fetchOut(String(url ?? ''), AbortSignal.timeout(120_000), { Accept: 'image/*,audio/*,video/*' }).catch(() => null);

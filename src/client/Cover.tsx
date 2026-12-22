@@ -10,6 +10,7 @@ import { Pictures } from './Pictures.tsx';
 import { Area } from './parts.tsx';
 import { keepPicture, whyNotSent } from './sync/files.ts';
 import { Button, say } from './ui/ui.tsx';
+import { Img } from './ui/Img.tsx';
 
 export const NO_COVER: Partial<PostFields> = { shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null };
 
@@ -43,7 +44,7 @@ export function Cover({ post, fixed, onChange, onDown }: { post: Post; fixed: bo
     <figure className="cover">
       {bad === src
         ? <p className="cover-bad" title={src}>{t('The cover will not open')}</p>
-        : <img src={atWidth(src, 1600)} alt={post.shareImageAlt} referrerPolicy="no-referrer" onError={() => setBad(src)} />}
+        : <Img src={atWidth(src, 1600)} alt={post.shareImageAlt} referrerPolicy="no-referrer" onError={() => setBad(src)} />}
       {!fixed && <div className="ed-tools">
         <Alt value={post.shareImageAlt} onSave={(shareImageAlt) => sync.update('post', post.id, { shareImageAlt })} />
         <Button icon="swap" label={t('Replace')} onClick={onChange} />

@@ -9,6 +9,7 @@ import { api } from '../../api.ts';
 import { Icon } from '../../icons.tsx';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
 import { AddressField, Ask, Caption, isAddress, Tools, useCard, useFile, Widths } from './parts.tsx';
+import { Img } from '../../ui/Img.tsx';
 
 const hostOf = (url: string) => URL.parse(url)?.hostname.replace(/^www\./u, '') ?? url;
 const FACE: { name: keyof LinkFace; label: string }[] = [
@@ -58,7 +59,7 @@ function BookmarkView(props: NodeViewProps) {
               {[face.site || hostOf(url), face.author].filter(Boolean).join(' · ')}
             </small>
           </span>
-          {image.url && <img className="ed-link-image" src={image.url} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} />}
+          {image.url && <Img className="ed-link-image" src={image.url} alt="" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.hidden = true; }} />}
         </div>
         {card.live && (
           <Tools>
