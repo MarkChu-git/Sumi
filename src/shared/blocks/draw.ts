@@ -28,7 +28,7 @@ export interface Blocks {
   theirs: Set<string>;
 }
 
-const ruleOf = ({ type, required, options, min, max }: BlockFields['fields'][number]): AttributeRule => ({
+export const ruleOf = ({ type, required, options, min, max }: BlockFields['fields'][number]): AttributeRule => ({
   ...(required ? { required, minLength: 1 } : {}),
   ...(type === 'number' ? { pattern: min !== undefined && min >= 1 ? '^[1-9]\\d*(?:\\.\\d+)?$' : '^-?\\d+(?:\\.\\d+)?$', ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) } : {}),
   ...(type === 'choice' && options?.length ? { enum: options } : {}),

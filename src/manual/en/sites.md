@@ -28,12 +28,34 @@ Many feeds only give the latest posts. To bring all of them, [import an export](
 | Deploy after publishing | Calls an address, the deploy hook, when a post goes out or comes back. It builds the site anew. |
 | Access key | Lets your site read the posts. Not needed with a repository. |
 | Drawn by the site | Blocks that your site has a look of its own for. |
+| Fields | What your site asks of each post [besides](#fields-of-your-own). |
 
 ## The preview in your own design
 
 Once your site has a published post, the preview borrows its page and puts the draft in its place. There is nothing to install.
 
 Parts of the page may still speak of the other post, such as its tags and its number of words. The colours in code may differ a little, and scripts of your theme do not run. A site with a **Draft preview** of its own shows drafts exactly.
+
+## Fields of your own
+
+A site of book reviews wants a rating, one about travel a place. **Add field** under **Fields** makes one: what it is called, and what it takes, such as words, a number, a choice or a picture. Every post of that site then asks for it, under **Fields** in the panel beside the text.
+
+- **Name for the site** is what your site knows it by. Use a name such as `rating`, and leave it once your theme goes by it.
+- **Required** keeps a post from going out while the field is empty.
+- An answer holds for every language of the post.
+- Readers get a new answer when the post is next published.
+- A deleted field leaves its answers in the posts. Make it again under the same name, and they are back.
+
+Your site shows them in its own way:
+
+| Site | Where they are |
+| --- | --- |
+| Hugo, Hexo | Among the lines on top of each page, such as `rating: 4`. In Hugo that is `.Params.rating`. |
+| Astro | In `post.data`, once `schema` names them: `rating: z.number().optional()`. |
+| Next.js | `post.fields.rating`. |
+| Your own | `fields` in [the API](api.md). |
+
+The pages of Inkstone itself at `/read` do not show them.
 
 ## More than one site
 

@@ -1,12 +1,14 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
+import { ownKey } from '../shared/fields.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isLent, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
+import { Answer } from './Fields.tsx';
 import { Icon } from './icons.tsx';
-import { allows, languageName, publicUrl, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
+import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
 import { Area, Dot, Face, Line, Row, STATE_NAMES, useStanding } from './parts.tsx';
 import { go, to } from './route.ts';
@@ -41,6 +43,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
   const room = useRoom(post);
   const note = room.kind === 'notes';
   const { languages, credits, comments } = useSettings();
+  const fields = useFields(post);
   const glimpses = useGlimpses();
   const posts = usePosts();
   const root = React.useRef<HTMLDivElement>(null);
@@ -139,6 +142,11 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
             />
           </div>
           {(credits || post.credits.length > 0) && <Credits credits={post.credits} onChange={(value) => set({ credits: value })} />}
+          {fields.length > 0 && (
+            <Section name={t('Fields')} id="own" start force={focus?.startsWith('own:')}>
+              {fields.map((field) => <Answer key={field.key} post={post} field={field} onChange={(answer) => set({ [ownKey(field.key)]: answer })} />)}
+            </Section>
+          )}
           <Section name={t('Search and sharing')} id="seo" start force={focus !== null && SEO_FIELDS.includes(focus)}>
             <Seo post={post} lang={lang} opening={reading.texts[lang]?.opening ?? ''} />
           </Section>

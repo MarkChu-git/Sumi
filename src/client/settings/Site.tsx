@@ -13,6 +13,7 @@ import { ask, askAgain, useAskAgain } from '../answers.ts';
 import { api, type SiteLinks } from '../api.ts';
 import { CardLooks, CardPicks } from '../Card.tsx';
 import { useHost } from '../editor/host.ts';
+import { SiteFields } from '../Fields.tsx';
 import { Icon, type IconName } from '../icons.tsx';
 import { homeUrl, usePosts, useSettings, useWorld } from '../library.tsx';
 import { isInk } from '../look.ts';
@@ -254,6 +255,7 @@ function One({ space, links }: { space: Space; links: SiteLinks | undefined }) {
       <About space={space} links={links} />
       <Addresses space={space} links={links} onLinks={onLinks} />
       <Shared space={space} />
+      <SiteFields space={space} />
       {main && <Extras />}
       {main && <Authors />}
       {links && <Ties space={space} links={links} onLinks={onLinks} />}

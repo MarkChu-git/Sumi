@@ -6,7 +6,7 @@
 // is a field per language: `title` in the post's own, `title:en` in English.
 
 import { CARD_SERVICE, readCard } from './card.ts';
-import { BLOCK_CHECKS, NEW_BLOCK, type BlockFields } from './blocks/define.ts';
+import { BLOCK_CHECKS, FIELD_KEY, NEW_BLOCK, type BlockField, type BlockFields } from './blocks/define.ts';
 
 export interface Credit {
   /** `provider/model`. */
@@ -72,6 +72,8 @@ export interface SpaceFields {
   card: string;
   /** The look it is asked for. Empty for its usual one. */
   cardTheme: string;
+  /** What the site wants to know of a post besides, see fields.ts. */
+  fields: BlockField[];
 }
 type Manner = Pick<SpaceFields, 'kind' | 'sort' | 'steps'>;
 /** Whether somebody puts them in order and under one another. */
@@ -89,7 +91,7 @@ export const MAIN = 'default';
  */
 export const LENT = { site: 'shared-site', notes: 'shared-notes' } as const;
 export const isLent = (space: string): boolean => space === LENT.site || space === LENT.notes;
-export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', zone: '', translation: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '' };
+export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', zone: '', translation: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '', fields: [] };
 
 /** How far along a draft is, in the order it goes through them. Once it is out, the site tells. */
 export const STAGES = ['idea', 'writing', 'revising', 'ready'] as const;
@@ -138,6 +140,8 @@ export interface PostFields {
   seoTitle: string;
   seoDescription: string;
   [byLanguage: `${ByLanguage}:${string}`]: string;
+  /** The answer to a field its site has, one for every language. */
+  [own: `own:${string}`]: string;
 }
 
 export const BY_LANGUAGE = ['title', 'excerpt', 'seoTitle', 'seoDescription'] as const;
@@ -439,9 +443,10 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     excerpt: text(2000),
     seoTitle: text(500),
     seoDescription: text(2000),
+    own: text(5000),
   },
   tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string) },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields },
   block: BLOCK_CHECKS,
   settings: {
     name: (value) => text(80)(value) && value !== '',
@@ -480,7 +485,7 @@ export function readFields(model: Writable, input: unknown): { fields: Record<st
   const fields: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input)) {
     const [name, lang] = key.split(':', 2) as [string, string | undefined];
-    const known = Object.hasOwn(CHECKS[model], name) && (lang === undefined || (SPLIT[model].includes(name) && LANG.test(lang)));
+    const known = Object.hasOwn(CHECKS[model], name) && (name === 'own' ? FIELD_KEY.test(lang ?? '') && key === `own:${lang}` : lang === undefined || (SPLIT[model].includes(name) && LANG.test(lang)));
     if (!known || !CHECKS[model][name]!(value)) return { bad: key };
     fields[key] = value;
   }

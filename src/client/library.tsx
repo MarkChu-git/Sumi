@@ -9,6 +9,7 @@ import * as Y from 'yjs';
 
 import type { BlockFields } from '../shared/blocks/define.ts';
 import { blocksOf } from '../shared/blocks/draw.ts';
+import { fieldsOf } from '../shared/fields.ts';
 import { checkPost, languageName, type CheckedText, type Issue } from '../shared/checks.ts';
 import { addressOf, bodyId, dayOf, hasNews, inLang, isLent, isPerson, langsOf, MAIN, NEW_SPACE, OWNER, type Block, type Post, type Release, type SettingsFields, type Space, type SpaceFields, type Tag } from '../shared/model.ts';
 import { may, mayAt, mayIn, maySome, type Ability, type Permission } from '../shared/may.ts';
@@ -140,6 +141,9 @@ export const roomOf = ({ sync }: World, post: Post): SpaceFields => sync.spaces.
 export const useRoom = (post: Post | undefined): SpaceFields => useSpaces().find((space) => space.id === post?.space) ?? NEW_SPACE;
 export const useKind = (post: Post | undefined): Space['kind'] => useRoom(post).kind;
 
+/** What the site of a post asks of it besides. */
+export const useFields = (post: Post) => fieldsOf(useSpaces().find((space) => space.id === post.space));
+
 /**
  * What whoever is at this screen may do: in a space, by its id, or with a post.
  * `'all'`: what takes somebody who is let into every space. Left out: whether
@@ -237,6 +241,9 @@ export function useReading(post: Post): Reading {
   const [reading, setReading] = React.useState<Reading>(NOTHING);
   const latest = React.useRef(post);
   React.useLayoutEffect(() => { latest.current = post; });
+  const asks = useFields(post);
+  const fields = React.useRef(asks);
+  React.useLayoutEffect(() => { fields.current = asks; });
   const again = React.useRef<() => void>(() => undefined);
   const langs = langsOf(post).join(',');
   const epochs = React.useSyncExternalStore(sync.subscribe, () => langsOf(post).map((lang) => sync.epoch(bodyId(post, lang))).join());
@@ -251,7 +258,7 @@ export function useReading(post: Post): Reading {
         return { lang, node, opening: openingOf(node) };
       });
       setReading({
-        issues: checkPost(latest.current, texts, host.grammar),
+        issues: checkPost(latest.current, texts, host.grammar, fields.current),
         texts: Object.fromEntries(texts.map(({ lang, node, opening }) => [lang, {
           words: wordsIn(node), opening, empty: node.textContent === '' && node.childCount <= 1 && !node.firstChild?.isAtom,
         }])),
@@ -273,7 +280,7 @@ export function useReading(post: Post): Reading {
       }
     };
   }, [sync, host, read, post.id, langs, epochs]);
-  React.useEffect(() => again.current(), [post]);
+  React.useEffect(() => again.current(), [post, asks]);
   return reading;
 }
 

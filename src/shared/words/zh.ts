@@ -821,6 +821,8 @@ export const zh = {
   'Fields': '字段',
   'Add field': '添加字段',
   'New field': '新字段',
+  'Name for the site': '标识',
+  'None@choice': '不选',
   'Type': '类型',
   'Saved': '已保存',
   'Required': '必填',

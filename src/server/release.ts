@@ -5,6 +5,7 @@
 import { createHmac } from 'node:crypto';
 
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
+import { fieldsFor, fieldsOf, type FieldValue } from '../shared/fields.ts';
 import { authorLook } from '../shared/face/address.ts';
 import { addressOf, authorsOf, bodyId, byPlace, hasNews, inLang, isByHand, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import { former, lead } from './addresses.ts';
@@ -61,6 +62,8 @@ export interface Published {
   titles: Record<string, string>;
   /** In a list that somebody put in order: the id of the one it lies under, or nothing at the top. */
   under?: string;
+  /** What the site asks of its posts, by the names it gave. */
+  fields?: Record<string, FieldValue>;
 }
 
 /** What whoever publishes has before them. What is not said goes out as it stands. */
@@ -128,8 +131,10 @@ export class Releases {
   }
 
   check(post: Post): Issue[] {
-    return checkPost(post, this.read(post), this.shelf.now.grammar);
+    return checkPost(post, this.read(post), this.shelf.now.grammar, this.fields(post));
   }
+
+  private fields = (post: Post) => fieldsOf(this.store.get('space', post.space));
 
   url(post: Post, lang: string): string {
     return addressOf(post, lang, this.store.get('space', post.space), this.config.site, this.config.origin);
@@ -159,7 +164,7 @@ export class Releases {
     await this.ready(post, texts);
     // While others were asked it may have been moved to where nothing goes out from.
     if (!this.outgoing(id)) return null;
-    const issues = checkPost(post, texts, this.shelf.now.grammar).filter((issue) => issue.level === 'stop');
+    const issues = checkPost(post, texts, this.shelf.now.grammar, this.fields(post)).filter((issue) => issue.level === 'stop');
     if (issues.length) return { issues };
     const { release, url } = this.record(post, texts, by);
     this.begin(release, { post: id, space: post.space, kind: 'publish', by, url });
@@ -201,6 +206,7 @@ export class Releases {
       canonical: post.canonical,
       noindex: post.noindex,
       comments: post.comments,
+      fields: fieldsFor(post, this.fields(post)),
       publishedAt: post.publishedAt ?? now,
       updatedAt: now,
       lang: post.lang,

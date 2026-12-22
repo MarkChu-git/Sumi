@@ -4,6 +4,8 @@
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
+import type { BlockField } from './blocks/define.ts';
+import { answerTo, ownKey, whyNotAnswer } from './fields.ts';
 import { inLang, said, type Post } from './model.ts';
 import type { Picture } from './text/cards.ts';
 import type { DirectiveGrammar } from './text/grammar.ts';
@@ -35,12 +37,17 @@ export const TITLE_ROOM = 60;
 export const DESCRIPTION_ROOM = 160;
 export { room };
 
-export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGrammar): Issue[] {
+export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGrammar, fields: BlockField[] = []): Issue[] {
   const issues: Issue[] = [];
   const add = (level: Issue['level'], lang: string, message: string, more: Partial<Issue> = {}) => issues.push({ level, lang, message, ...more });
 
   if (!post.slug) add('stop', post.lang, t('No address'), { field: 'slug' });
   if (post.featured && post.visibility === 'unlisted') add('warn', post.lang, t('Pinned, but unlisted'), { field: 'visibility' });
+  for (const field of fields) {
+    const answer = answerTo(post, field.key);
+    const message = answer.trim() ? whyNotAnswer(field, answer) : field.required && !field.start && field.type !== 'switch' ? t('{key} is empty', { key: field.label || field.key }) : null;
+    if (message) add('stop', post.lang, message, { field: ownKey(field.key) });
+  }
 
   for (const { lang, node, opening } of texts) {
     const main = lang === post.lang;

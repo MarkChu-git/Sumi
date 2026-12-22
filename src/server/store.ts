@@ -405,7 +405,8 @@ export class Store {
   /** Puts words that gave way in the margin, where a click brings them back. */
   private layBeside(post: string, field: string, words: string, by: string): SyncAction[] {
     if (by === 'server') return [];
-    const lang = field.split(':')[1];
+    const [name, part] = field.split(':');
+    const lang = name === 'own' ? undefined : part;
     const body = lang ? `${post}:${lang}` : post;
     const open = this.list('remark').filter((remark) => remark.post === post && remark.by === by && remark.wish?.field === field && !remark.closed);
     if (open.some(({ wish }) => holds(wish!.words, words))) return [];
