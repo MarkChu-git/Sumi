@@ -6,7 +6,7 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, VISIBILITIES, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
 import { bring, pick } from '../shared/merge.ts';
@@ -108,7 +108,7 @@ const REFUSED: Record<string, string> = {
 /** What a list shows of each. Of the rest it says nothing, so an agent does not know it from there. */
 const SHOWN: Partial<Record<ModelName, string[]>> = {
   post: ['title', 'space', 'under', 'tags', 'lang', 'langs', 'slug', 'visibility', 'featured', 'authors', 'publishedAt', 'archivedAt', 'stage', 'deferred'],
-  space: ['name', 'icon', 'kind', 'sort', 'steps', 'address', 'translation', 'draft', 'draws', 'card', 'cardTheme', 'fields'],
+  space: ['name', 'icon', 'kind', 'sort', 'steps', 'address', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'fields'],
   tag: ['name', 'slug'],
   block: ['label', 'form', 'about', 'example'],
 };
@@ -485,7 +485,7 @@ export class Agents {
       slug: string('The last part of the address, one for all languages. Words joined by hyphens.'),
       tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, the main one first. New names become new tags; look at list_tags before making one.' },
       featured: flag('Kept at the top of lists.'),
-      visibility: string('unlisted: anyone with the address can read it, no list or search shows it.', { enum: ['public', 'unlisted'] }),
+      visibility: string('page: for everybody, but no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it.', { enum: [...VISIBILITIES] }),
       stage: string('How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does.', { enum: [...STAGES] }),
       deferred: string('Puts a draft out of the way: a day such as 2026-05-01 on which it comes back by itself, or "someday". Empty brings it back now. Its stage stays.'),
       share_image: string('The cover: address of the picture for lists, link previews and the top of the page.'),

@@ -68,7 +68,7 @@ table{display:block;margin:1.5em 0;border-spacing:0;font-size:.94em;line-height:
 .prose .kg-btn{min-width:88px;padding:7px 18px;border-radius:9px;background:var(--ink);color:var(--page);font:550 15px/22px var(--sans);text-align:center}
 audio::-webkit-media-controls-enclosure{background:none}.kg-audio-card{font-family:var(--sans)}
 .notes{margin:3em 0 0;padding-top:1.5em;border-top:1px solid var(--line);font-size:14px;line-height:1.7;color:var(--ink-2)}sup{line-height:0;font-size:.72em;vertical-align:.42em}sup a{padding:0 .15em;color:var(--accent);text-decoration:none}
-ul.posts{margin:28px 0 0;padding:0;list-style:none}ul.posts li{display:flex;gap:16px;justify-content:space-between;padding:8px 0}ul.posts a{text-decoration:none}ul.posts a:hover{text-decoration:underline 1.5px}ul.laid.laid li{display:block;padding:4px 0}ul.laid ul{margin:4px 0;padding-inline-start:22px;list-style:none}ul.posts time{font:450 13px/28px var(--sans);color:var(--ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}
+nav.pages{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px}ul.posts{margin:28px 0 0;padding:0;list-style:none}ul.posts li{display:flex;gap:16px;justify-content:space-between;padding:8px 0}ul.posts a{text-decoration:none}ul.posts a:hover{text-decoration:underline 1.5px}ul.laid.laid li{display:block;padding:4px 0}ul.laid ul{margin:4px 0;padding-inline-start:22px;list-style:none}ul.posts time{font:450 13px/28px var(--sans);color:var(--ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:860px){main{padding:28px 20px 80px}}
 `;
 
@@ -116,7 +116,9 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   const credit = by ? (/^https?:/u.test(by.url) ? `<a href="${escape(by.url)}">${escape(by.name)}</a>` : escape(by.name)) : '';
   const caption = [escape(post.shareImageCaption ?? ''), credit].filter(Boolean).join(' · ');
   const cover = post.shareImage ? `<figure class="cover"><img src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
-  return page(lang, look, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>${others}</p><div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
+  // Who wrote an About and when is no news.
+  const meta = `${post.visibility === 'page' ? '' : `${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>`}${others}`;
+  return page(lang, look, head, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
 }
 
 export function renderList(posts: Published[], settings: SettingsFields, feed: string): string {
@@ -128,5 +130,6 @@ export function renderList(posts: Published[], settings: SettingsFields, feed: s
   const laid = shown.some(({ under }) => under !== undefined) && shown.filter(({ under }) => !shown.some(({ id }) => id === under)).map((post) => `<li>${link(post)}${tree(post.id)}</li>`).join('');
   const rows = laid || shown.sort((a, b) => Number(b.featured) - Number(a.featured) || b.publishedAt.localeCompare(a.publishedAt))
     .map((post) => `<li>${link(post)}<time>${day(post.publishedAt, post.lang)}</time></li>`).join('');
-  return page(languages[0]!, settings, `<title>${escape(name)}</title><link rel="alternate" type="application/atom+xml" title="${escape(name)}" href="${escape(feed)}">`, `<h1>${escape(name)}</h1><ul class="posts${laid ? ' laid' : ''}">${rows}</ul>`);
+  const pages = posts.filter((post) => post.visibility === 'page').sort((a, b) => a.publishedAt.localeCompare(b.publishedAt)).map(link).join('');
+  return page(languages[0]!, settings, `<title>${escape(name)}</title><link rel="alternate" type="application/atom+xml" title="${escape(name)}" href="${escape(feed)}">`, `<h1>${escape(name)}</h1>${pages && `<nav class="pages">${pages}</nav>`}<ul class="posts${laid ? ' laid' : ''}">${rows}</ul>`);
 }
