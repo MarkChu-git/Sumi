@@ -220,6 +220,8 @@ export function useShortcuts(does: Does[], onMenu: (aim: Aim, items: MenuItem[])
       }
       const own = all.find(({ keys, always }) => !keys.includes(' ') && (!over || always) && !(typing && ofText(keys)) && pressed(keys, event));
       const held = event.metaKey || event.ctrlKey || event.altKey;
+      // It is saved already; the browser would save the page itself, as a file.
+      if (!own && pressed('⌘S', event)) event.preventDefault();
       if (over) { if (own) done(own.run); return; }
 
       const lead = event.key.toUpperCase();

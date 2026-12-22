@@ -8,6 +8,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
+import { dirOf } from '../../shared/model.ts';
 import { photoBlock } from '../../shared/pictures.ts';
 import { LINED, type Picture } from '../../shared/text/cards.ts';
 import { CjkTyping } from '../../shared/text/cjk.ts';
@@ -151,7 +152,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
-      attributes: { class: 'prose', lang, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: lang.startsWith('zh') ? 'false' : 'true' },
+      attributes: { class: 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: lang.startsWith('zh') ? 'false' : 'true' },
     }), [lang]),
   }, [doc]);
 

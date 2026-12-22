@@ -2,7 +2,7 @@
 // shortest example of what a site has to do: show what is published, and carry
 // the release id so that Inkstone can see it arrived.
 
-import type { SettingsFields } from '../shared/model.ts';
+import { dirOf, type SettingsFields } from '../shared/model.ts';
 import { withFootnotes } from './body.ts';
 import type { Config } from './config.ts';
 import type { Published, PublishedText } from './release.ts';
@@ -26,7 +26,7 @@ table{display:block;margin:1.75rem 0;border-spacing:0;font-size:.92rem;line-heig
 .cover{margin-top:0}.cover img{display:block;width:100%;aspect-ratio:2;object-fit:cover}
 figcaption{color:var(--soft);font-size:.9rem;text-align:center;margin-top:.5rem}
 blockquote{margin:1.5rem 0;padding-inline-start:1rem;border-inline-start:2px solid var(--line)}
-pre{overflow:auto;padding:1rem;border-radius:8px;background:var(--line);font-size:.85rem;line-height:1.6}
+p,h1,h2,h3{unicode-bidi:plaintext}pre{direction:ltr;text-align:left;overflow:auto;padding:1rem;border-radius:8px;background:var(--line);font-size:.85rem;line-height:1.6}
 hr{border:0;border-top:1px solid var(--line);margin:2.5rem 0}
 li>p{margin:.25em 0}
 ul.posts{list-style:none;padding:0}ul.posts li{display:flex;gap:1rem;justify-content:space-between;padding:.6rem 0}ul.posts time{color:var(--soft);font-size:.9rem;white-space:nowrap}
@@ -34,7 +34,7 @@ ul.posts{list-style:none;padding:0}ul.posts li{display:flex;gap:1rem;justify-con
 `;
 
 const page = (lang: string, head: string, body: string) => `<!doctype html>
-<html lang="${escape(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
+<html lang="${escape(lang)}" dir="${dirOf(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 
 /** Published by an earlier version, a post names nobody. */
 const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {

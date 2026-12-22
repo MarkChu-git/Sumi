@@ -203,6 +203,8 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
       ref={field}
       rows={1}
       lang={lang}
+      // It goes by the first letter, whatever language the post says it is in.
+      dir="auto"
       className={`area ${className}`}
       data-lines={lines || undefined}
       value={shown}

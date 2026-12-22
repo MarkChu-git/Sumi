@@ -1,13 +1,13 @@
 import * as React from 'react';
 
 import type { Issue } from '../shared/checks.ts';
-import type { Post } from '../shared/model.ts';
+import { slugFor, type Post } from '../shared/model.ts';
 import { listed, relay, t } from '../shared/words.ts';
 import { takeDown } from './actions.ts';
 import { api, Refused } from './api.ts';
 import { Ask } from './Docs.tsx';
 import { Icon } from './icons.tsx';
-import { languageName, publicUrl, useLastRelease, useStatus, useWorld, type Reading } from './library.tsx';
+import { languageName, publicUrl, useLastRelease, usePosts, useStatus, useWorld, type Reading } from './library.tsx';
 import { Dot, useStanding } from './parts.tsx';
 import { Button, moment, Pop, say } from './ui/ui.tsx';
 
@@ -63,7 +63,11 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
   const status = useStatus();
   const release = useLastRelease(post.id);
   const [busy, setBusy] = React.useState(false);
-  const stops = reading.issues.filter((issue) => issue.level === 'stop');
+  // One without an address gets the one shown here as it goes out.
+  const posts = usePosts();
+  const slug = post.slug || post.live?.fields.slug || (post.title.trim() ? slugFor(post, posts) : '');
+  const issues = reading.issues.filter(({ field }) => field !== 'slug');
+  const stops = issues.filter((issue) => issue.level === 'stop');
   const langs = Object.entries(reading.texts).filter(([lang, text]) => lang === post.lang || !text.empty).map(([lang]) => lang);
 
   // The moment it is really out there deserves a word, wherever the eye is by then.
@@ -87,6 +91,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
     }
   };
   const publish = () => act(async () => {
+    if (!post.slug) sync.update('post', post.id, { slug });
     // What was typed a moment ago has to be there before it is sent out.
     for (let tries = 0; sync.status === 'sending' && tries < 40; tries += 1) await new Promise((resolve) => { window.setTimeout(resolve, 100); });
     await api.publish(post.id, sync.sight(post.id));
@@ -94,6 +99,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
 
   const label = { draft: t('Publish'), news: t('Update'), live: t('Live'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Publish') }[standing];
   if (standing === 'archived') return null;
+  const address = publicUrl(world, { ...post, slug });
   const canSend = standing === 'draft' || standing === 'news';
   return (
     <Pop
@@ -112,11 +118,11 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
       {(close) => (
         <>
           <Ask of="publish" onOpen={close} />
-          {post.slug && (
+          {slug && (
             <p className="publish-url">
               {post.live
-                ? <a href={publicUrl(world, post)} target="_blank" rel="noopener">{decodeURIComponent(publicUrl(world, post)).replace(/^https?:\/\//u, '')}<Icon name="out" size={12} /></a>
-                : decodeURIComponent(publicUrl(world, post)).replace(/^https?:\/\//u, '')}
+                ? <a href={address} target="_blank" rel="noopener">{decodeURIComponent(address).replace(/^https?:\/\//u, '')}<Icon name="out" size={12} /></a>
+                : decodeURIComponent(address).replace(/^https?:\/\//u, '')}
             </p>
           )}
           {canSend ? (
@@ -124,7 +130,7 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
               <p className="publish-what">
                 {langs.length > 1 && `${listed(langs.map(languageName))} · `}{post.live ? t('Replaces what is live now') : post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it')}
               </p>
-              {reading.issues.length > 0 && <Issues issues={reading.issues} onIssue={onIssue} />}
+              {issues.length > 0 && <Issues issues={issues} onIssue={onIssue} />}
               <div className="publish-foot">
                 {post.live && <Button className="take-down" disabled={busy || status === 'offline'} onClick={() => { close(); void takeDown(post); }}>{t('Unpublish')}</Button>}
                 <Button kind="main" disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => void publish()}>

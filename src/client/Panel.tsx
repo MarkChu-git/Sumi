@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { authorsOf, bodyId, inLang, langField, langsOf, SLUG, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
+import { authorsOf, bodyId, inLang, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
@@ -60,8 +60,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
     if (text && posts.some((other) => other.id !== post.id && other.slug === text)) return { bad: t('Taken') };
     return { good: text };
   };
-  const suggested = slugify(post['title:en'] || post.title).split('-').slice(0, 8).join('-');
-  const free = suggested && !posts.some((other) => other.id !== post.id && other.slug === suggested);
+  const offer = post.title.trim() ? slugFor(post, posts) : '';
   const moved = post.live && post.live.fields.slug !== post.slug;
 
   const others = [...new Set([...langsOf(post), ...languages])].filter((code) => code !== post.lang);
@@ -84,8 +83,8 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
           <Row icon="tag" name={t('Tags')} field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Row>
           <Row icon="clock" name={t('Date')} field="publishedAt"><When post={post} onChange={(publishedAt) => set({ publishedAt })} /></Row>
           <Row icon="link" name={t('Address')} field="slug">
-            <Line label={t('Address')} value={post.slug} placeholder={free ? suggested : 'my-post'} check={readSlug} onSave={(slug) => set({ slug })} />
-            {!post.slug && free && <Button className="prop-use" onClick={() => set({ slug: suggested })}>{t('Use this')}</Button>}
+            <Line label={t('Address')} value={post.slug} placeholder={offer || 'my-post'} check={readSlug} onSave={(slug) => set({ slug })} />
+            {!post.slug && offer && <Button className="prop-use" onClick={() => set({ slug: offer })}>{t('Use this')}</Button>}
             {moved && <p className="prop-note">{t('The old address stops working')}</p>}
           </Row>
           <Row icon="eye" name={t('Visibility')} field="visibility">

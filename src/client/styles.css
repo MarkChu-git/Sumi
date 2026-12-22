@@ -546,6 +546,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-date span { font-size: 11.5px; color: var(--ink-3); }
 .entry-text { grid-area: text; }
 .entry-title { font-size: 17px; line-height: 28px; }
+:is(.entry-title > a, .entry-opening) { unicode-bidi: plaintext; text-align: match-parent; }
 .entry-opening { margin-top: 1px; font-size: 13.5px; line-height: 21px; }
 .entry-tags { grid-area: tags; }
 .entry-cover { grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
@@ -922,6 +923,9 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose h3 { margin: 1.6em 0 0.5em; font-size: 18px; }
 .prose h4 { margin: 1.4em 0 0.4em; font-size: 16px; }
 .prose > :first-child { margin-top: 0; }
+/* Every paragraph runs the way its own words do, so one in Arabic may stand in an English text. */
+.prose :is(p, h2, h3, h4) { unicode-bidi: plaintext; }
+.prose :is(pre, code) { direction: ltr; unicode-bidi: isolate; text-align: left; }
 .prose strong { font-weight: 640; }
 .prose a { text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 60%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 0.22em; }
 .prose a:hover { text-decoration-color: var(--accent); }
