@@ -12,7 +12,7 @@ import {
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 
-import { isFace, newFaces } from '../shared/face.ts';
+import { isLook, newLook } from '../shared/face/address.ts';
 import { ABILITIES, LEVELS, may, type Ability, type Permission } from '../shared/may.ts';
 import { ID, isPerson, OWNER } from '../shared/model.ts';
 import type { Database } from './db.ts';
@@ -48,7 +48,7 @@ export const cleanName = (name: string) => {
 };
 
 export { may, OWNER, type Ability, type Permission };
-export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; face: number }
+export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; /** What they look like: shared/face/address.ts. */ avatar: string }
 
 /** As it is compared: nobody has two accounts that differ in capitals. */
 export const cleanEmail = (email: string): string => {
@@ -86,22 +86,26 @@ export class Auth {
   // --- People ------------------------------------------------------------------
 
   person(id: string): Person | null {
-    const row = this.db.query<{ id: string; name: string; email: string; password: string | null; face: number }, [string]>('SELECT id, name, email, password, face FROM people WHERE id = ? AND left_at IS NULL').get(id);
+    const row = this.db.query<{ id: string; name: string; email: string; password: string | null; avatar: string }, [string]>('SELECT id, name, email, password, avatar FROM people WHERE id = ? AND left_at IS NULL').get(id);
     return row && { ...row, password: row.password !== null };
   }
 
   /** The faces that are taken, for a new one that is like none of them. */
-  faces = (): number[] => this.db.query<{ face: number }, []>('SELECT face FROM people WHERE left_at IS NULL').all().map(({ face }) => face);
+  looks = (): string[] => this.db.query<{ avatar: string }, []>('SELECT avatar FROM people WHERE left_at IS NULL AND avatar IS NOT NULL').all().map(({ avatar }) => avatar);
 
   /** What they go by, and the face they chose. Says which of the two names will not do. */
-  setPerson(id: string, name: string, email: string, face?: unknown): 'name' | 'email' | null {
+  setPerson(id: string, name: string, email: string, avatar?: unknown): 'name' | 'email' | null {
     const [clean, address] = [name.replace(/\s+/gu, ' ').trim().slice(0, 80), cleanEmail(email)];
     if (!clean) return 'name';
     if (!address || this.db.query('SELECT 1 FROM people WHERE email = ? AND id <> ?').get(address, id)) return 'email';
-    this.db.query(`INSERT INTO people (id, name, email, created_at, face) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT (id) DO UPDATE SET name = excluded.name, email = excluded.email`).run(id, clean, address, new Date().toISOString(), newFaces(1, this.faces())[0]!);
-    if (isFace(face)) this.db.query('UPDATE people SET face = ? WHERE id = ?').run(face, id);
+    this.db.query(`INSERT INTO people (id, name, email, created_at, avatar) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET name = excluded.name, email = excluded.email`).run(id, clean, address, new Date().toISOString(), newLook(this.looks()));
+    this.setLook(id, avatar);
     return null;
+  }
+
+  setLook(id: string, avatar: unknown): boolean {
+    return isLook(avatar) && this.db.query('UPDATE people SET avatar = ? WHERE id = ?').run(avatar, id).changes > 0;
   }
 
   async setPassword(id: string, password: string): Promise<boolean> {

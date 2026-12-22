@@ -1,7 +1,7 @@
 import { startAuthentication } from '@simplewebauthn/browser';
 import * as React from 'react';
 
-import { newFaces } from '../shared/face.ts';
+import { newLook } from '../shared/face/address.ts';
 import { chooseTongue, t, tongue, TONGUES } from '../shared/words.ts';
 import { api, Refused, type Me } from './api.ts';
 import { FacePicker } from './face/FacePicker.tsx';
@@ -40,7 +40,7 @@ function firstStep(me: Me): Step {
 
 /** What was typed before the page was loaded anew in another language. A password is typed again. */
 const KEPT = 'door';
-interface Typed { went: Step | null; site: string; name: string; email: string; face: number }
+interface Typed { went: Step | null; site: string; name: string; email: string; avatar: string }
 function typedBefore(): Partial<Typed> {
   try {
     return JSON.parse(sessionStorage.getItem(KEPT) ?? '{}') as Partial<Typed>;
@@ -67,9 +67,9 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   const [site, setSite] = React.useState(before.site ?? (me.demo ? me.name : ''));
   const [name, setName] = React.useState(before.name || (me.person?.name ?? ''));
   const [email, setEmail] = React.useState(me.person?.email || (before.email ?? ''));
-  const [picked, setFace] = React.useState(before.face);
-  const [first] = React.useState(() => newFaces(1)[0]!);
-  const face = picked ?? me.person?.face ?? first;
+  const [picked, setPicked] = React.useState(before.avatar);
+  const [first] = React.useState(() => newLook());
+  const avatar = picked ?? me.person?.avatar ?? first;
   const [password, setPassword] = React.useState('');
   const able = hasPasskeys();
   const [typed, setTyped] = React.useState(!able || (!me.in && me.passkeys === 0));
@@ -144,7 +144,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     if (step === 'you' && me.demo) return void attempt(async () => {
       setWent('making');
       try {
-        await Promise.all([api.makeDemo({ site, name, face }), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
+        await Promise.all([api.makeDemo({ site, name, avatar }), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
       } catch (error) {
         setWent('you');
         throw error;
@@ -152,7 +152,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       onIn();
     });
     if (step === 'you') return void attempt(async () => {
-      await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email, face });
+      await api.saveAccount({ ...(site.trim() ? { site } : {}), name, email, avatar });
       setBusy(false);
       if (me.ways) onIn(); else turn('way');
     });
@@ -186,7 +186,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         {TONGUES.map(([id, own]) => (
           <button key={id} type="button" lang={id} aria-pressed={id === tongue} disabled={busy} onClick={() => {
             if (id === tongue) return;
-            sessionStorage.setItem(KEPT, JSON.stringify({ went, site, name, email, face } satisfies Typed));
+            sessionStorage.setItem(KEPT, JSON.stringify({ went, site, name, email, avatar } satisfies Typed));
             chooseTongue(id);
           }}>{own}</button>
         ))}
@@ -206,7 +206,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
               ? <header><h1>{t('Who writes {name}?', { name: called })}</h1><p>{t('Your name goes on posts, the email is to sign in with')}</p></header>
               : <header><h1>{me.people?.owner ? t('{name} invites you to write {site}', { name: me.people.owner, site: called }) : t('You are invited to write {site}', { site: called })}</h1><p>{t('What should the others call you?')}</p></header>}
             <div className="door-you">
-              <FacePicker face={face} onChange={setFace} />
+              <FacePicker look={avatar} files={me.in} onChange={setPicked} />
               <Field label={t('Your name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={(event) => setName(event.target.value)} />
             </div>
             {!me.demo && address}

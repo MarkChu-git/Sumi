@@ -7,22 +7,30 @@ import { OWNER } from '../auth.ts';
 import { SETTINGS } from '../../shared/model.ts';
 import { done, json, no, reads, sent, type Env } from './door.ts';
 
-export const account = ({ store, auth, introduce, hangUp }: House) => new Hono<Env>()
+const PICTURE_LIMIT = 10 * 1024 * 1024;
+
+export const account = ({ store, auth, files, introduce, hangUp }: House) => new Hono<Env>()
   // From the owner at first what the site is called as well.
   .post('/account', reads, async (c) => {
     const me = c.get('me');
-    const { site, name, email, face } = await sent<{ site: string; name: string; email: string; face: number }>(c);
+    const { site, name, email, avatar } = await sent<{ site: string; name: string; email: string; avatar: string }>(c);
     const first = !auth.person(me.id);
-    const wrong = auth.setPerson(me.id, String(name ?? ''), String(email ?? ''), face);
+    const wrong = auth.setPerson(me.id, String(name ?? ''), String(email ?? ''), avatar);
     if (wrong) return no(400, wrong);
     const person = auth.person(me.id)!;
     introduce();
     if (me.id !== OWNER) return json({ person });
     const called = typeof site === 'string' ? site.trim().slice(0, 80) : '';
     // Whoever sets it up is most likely who writes.
-    const authors = first && !store.settings.authors.length ? { authors: [{ id: crypto.randomUUID(), name: person.name, url: '', avatar: '', bio: '' }] } : {};
+    const authors = first && !store.settings.authors.length ? { authors: [{ id: crypto.randomUUID(), name: person.name, url: '', avatar: '', bio: '', person: OWNER }] } : {};
     if (called || 'authors' in authors) store.set('settings', SETTINGS, { ...(called ? { name: called } : {}), ...authors }, 'owner');
     return json({ person });
+  })
+  // A picture of themselves, from whoever is let in, also where they may not write.
+  .post('/account/picture', reads, async ({ req }) => {
+    if (!req.header('content-type')?.startsWith('image/')) return no(415, 'type');
+    const kept = await files.keep(req.raw, PICTURE_LIMIT);
+    return 'error' in kept ? no(kept.status, kept.error) : json({ url: kept.url }, 201);
   })
   .post('/account/password', reads, async (c) => {
     const { password } = await sent<{ password: string }>(c);

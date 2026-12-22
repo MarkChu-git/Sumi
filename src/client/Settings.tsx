@@ -2,18 +2,19 @@ import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { MAIN, type Author, type SettingsFields } from '../shared/model.ts';
+import { authorLook } from '../shared/face/address.ts';
 import { chosenTongue, chooseTongue, listed, t, TONGUES, type Tongue } from '../shared/words.ts';
 import { Agents } from './Agents.tsx';
 import { ask, askAgain, heard } from './answers.ts';
 import { api, Refused, type Person } from './api.ts';
 import { Ask } from './Docs.tsx';
-import { FacePicker } from './face/FacePicker.tsx';
+import { FacePicker, Portrait } from './face/FacePicker.tsx';
 import { Icon } from './icons.tsx';
 import { languageName, ownName, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES, isInk, loadFace } from './look.ts';
 import { Logo } from './Marks.tsx';
 import type { Imported, Shelf } from './outside/import.ts';
-import { Area, Face, Group, Head, Line, NoAnswer, SetRow as Row, Tabs } from './parts.tsx';
+import { Area, Group, Head, Line, NoAnswer, SetRow as Row, Tabs } from './parts.tsx';
 import { addPasskey } from './passkey.ts';
 import { go, Link, to, type Section } from './route.ts';
 import { KEYS } from './shortcuts.ts';
@@ -71,27 +72,18 @@ function Site() {
 // --- Who posts are by ------------------------------------------------------------------
 
 function Writer({ author, first, onChange, menu }: { author: Author; first: boolean; onChange: (set: Partial<Author>) => void; menu: (close: () => void) => React.ReactNode }) {
-  const files = React.useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = React.useState(false);
-  const take = (file: File | undefined) => {
-    if (!file?.type.startsWith('image/')) return;
-    setBusy(true);
-    keepPicture(file).then((avatar) => onChange({ avatar }), (error: unknown) => say(whyNotSent(error), { bad: true })).finally(() => setBusy(false));
+  const { data: me } = useQuery(ask.me);
+  const { library } = useWorld();
+  const look = authorLook(author, library.faces ?? {});
+  // Somebody who signs in here chooses their own.
+  const theirs = author.person && library.faces?.[author.person] ? author.person : null;
+  const wear = (avatar: string) => {
+    if (!theirs) onChange({ avatar });
+    else void api.saveAccount({ name: me!.name, email: me!.email, avatar }).then(() => askAgain(ask.me), failed);
   };
   return (
     <li className="writer">
-      <button
-        type="button"
-        className="writer-face"
-        aria-label={t('Change picture')}
-        disabled={busy}
-        onClick={() => files.current?.click()}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => { event.preventDefault(); take(event.dataTransfer.files[0]); }}
-      >
-        <Face of={author} size={44} />
-      </button>
-      <input ref={files} type="file" accept="image/*" hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />
+      {theirs && theirs !== me?.id ? <Portrait look={look} size={44} /> : <FacePicker look={look} size={44} onChange={wear} />}
       <div className="writer-text">
         <div className="writer-name">
           <Line label={t('Name')} placeholder={t('Name')} value={author.name} autoFocus={!author.name} onSave={(name) => onChange({ name: name.slice(0, 80) })} />
@@ -119,7 +111,12 @@ function Authors() {
   const { authors } = useSettings();
   const posts = usePosts();
   const save = (next: Author[]) => sync.set({ authors: next });
-  const add = () => save([...authors, { id: crypto.randomUUID().replaceAll('-', '').slice(0, 16), name: '', url: '', avatar: '', bio: '' }]);
+  const add = (as?: { id: string; name: string }) => save([...authors, { id: crypto.randomUUID().replaceAll('-', '').slice(0, 16), name: as?.name ?? '', url: '', avatar: '', bio: '', ...(as ? { person: as.id } : {}) }]);
+  // Whoever writes here can be put on posts as they are, with their own name and face.
+  const { library } = useWorld();
+  const { data: members = [] } = useQuery({ ...ask.people, enabled: library.owner });
+  const here = [...(library.person ? [{ id: library.person.id, name: library.people?.[library.person.id] ?? library.person.name }] : []), ...members]
+    .filter(({ id, name }) => name && !authors.some(({ person }) => person === id));
   const remove = async (author: Author) => {
     const by = posts.filter((post) => post.authors?.includes(author.id));
     if (by.length && !await sure(t('Remove {name}?', { name: author.name }), t('Remove'), t('{n} post is by them|{n} posts are by them', { n: by.length }))) return;
@@ -141,8 +138,7 @@ function Authors() {
                   onDone={close}
                   items={[
                     ...(index ? [{ id: 'first', label: t('Make default'), icon: 'check' as const, run: () => save([author, ...authors.filter(({ id }) => id !== author.id)]) }] : []),
-                    ...(author.avatar ? [{ id: 'bare', label: t('Remove picture'), icon: 'image' as const, run: () => save(authors.map((other) => (other.id === author.id ? { ...other, avatar: '' } : other))) }] : []),
-                    { id: 'remove', label: t('Remove'), icon: 'trash', danger: true, apart: Boolean(index || author.avatar), run: () => void remove(author) },
+                    { id: 'remove', label: t('Remove'), icon: 'trash', danger: true, apart: index > 0, run: () => void remove(author) },
                   ]}
                 />
               )}
@@ -150,7 +146,21 @@ function Authors() {
           ))}
         </ul>
       )}
-      <div className="set-add"><Button icon="plus" kind="plain" onClick={add}>{t('Add author')}</Button></div>
+      <div className="set-add">
+        {here.length ? (
+          <Pop label={t('Add author')} placement="bottom-start" button={(props) => <Button icon="plus" kind="plain" {...props}>{t('Add author')}</Button>}>
+            {(close) => (
+              <Menu
+                onDone={close}
+                items={[
+                  ...here.map((one) => ({ id: one.id, label: one.name, icon: <Portrait look={library.faces?.[one.id]} size={18} />, run: () => add(one) })),
+                  { id: 'new', label: t('Somebody else'), icon: 'plus' as const, apart: true, run: () => add() },
+                ]}
+              />
+            )}
+          </Pop>
+        ) : <Button icon="plus" kind="plain" onClick={() => add()}>{t('Add author')}</Button>}
+      </div>
     </Group>
   );
 }
@@ -451,7 +461,7 @@ function Account() {
   const setPerson = (next: Person) => void heard(ask.me, next);
   const [changing, setChanging] = React.useState(false);
   const { sync } = useWorld();
-  const rename = (set: Partial<Pick<Person, 'name' | 'email' | 'face'>>) => {
+  const rename = (set: Partial<Pick<Person, 'name' | 'email' | 'avatar'>>) => {
     if (!person) return;
     api.saveAccount({ name: person.name, email: person.email, ...set }).then(setPerson, (error) => {
       if (error instanceof Refused && error.data.error === 'email') say(t('Check the email address'), { bad: true });
@@ -482,7 +492,7 @@ function Account() {
       <NoAnswer to={me} />
       {person && (
         <>
-          <Row name={t('Face')}><FacePicker face={person.face} size={36} onChange={(face) => { setPerson({ ...person, face }); rename({ face }); }} /></Row>
+          <Row name={t('Face')}><FacePicker look={person.avatar} size={36} onChange={(avatar) => { setPerson({ ...person, avatar }); rename({ avatar }); }} /></Row>
           <Row name={t('Your name')}><Line label={t('Your name')} value={person.name} check={(name) => (name ? { good: name } : { bad: t('Required') })} onSave={(name) => rename({ name })} /></Row>
           <Row name={t('Email')}><Line label={t('Email')} value={person.email} check={(email) => (email ? { good: email } : { bad: t('Required') })} onSave={(email) => rename({ email })} /></Row>
           <Row name={t('Password')}>

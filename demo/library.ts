@@ -7,11 +7,11 @@ import type { Song } from '../src/shared/outside.ts';
 export const SETTINGS_HERE: Partial<SettingsFields> = {
   name: 'Rain Check', languages: ['zh', 'en'], music: true, credits: true, comments: true,
   authors: [
-    { id: 'demo-yan', name: '阿檐', url: '', avatar: 'media/cat-face.jpg', bio: '住过几座多雨的城市。' },
+    { id: 'demo-yan', name: '阿檐', url: '', avatar: '', bio: '住过几座多雨的城市。', person: 'owner' },
     { id: 'demo-moss', name: 'Moss Keller', url: 'https://example.com/moss', avatar: '', bio: 'Keeps a bucket on the roof.' },
   ],
 };
-export const OWNER_HERE = { name: '阿檐', email: 'yan@example.com' };
+export const OWNER_HERE = { name: '阿檐', email: 'yan@example.com', avatar: 'cat-face.jpg' };
 
 /** By the folder their posts are in. */
 export const SPACES: Record<string, { id: string; set: Partial<SpaceFields> }> = {
