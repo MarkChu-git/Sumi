@@ -372,7 +372,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* --- Hung panels, menus, pickers -------------------------------------------------------- */
 
 .hang, .ed-floating { z-index: 50; width: max-content; border-radius: 10px; background: var(--raise); box-shadow: var(--shadow); }
-.hang { position: fixed; top: 0; left: 0; max-width: calc(100vw - 16px); animation: open 160ms var(--ease); }
+.hang { position: fixed; top: 0; left: 0; outline: 0; max-width: calc(100vw - 16px); animation: open 160ms var(--ease); }
 .hang { transform-origin: top left; }
 .hang[data-side^='top'] { transform-origin: bottom left; }
 .hang[data-side='bottom-end'] { transform-origin: top right; }
@@ -2035,11 +2035,17 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sheet, .app:not([data-side]) .sheet { height: 100dvh; margin: 0; border: 0; border-radius: 0; }
 
   .head { gap: 2px; padding: 0 8px; }
-  .head .tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .head-lang { gap: 4px; padding: 0 8px; }
+  .head-lang .icon { color: var(--ink-3); }
   .around-agent { font-size: 0; gap: 0; }
   .head-new { width: 36px; padding: 0; font-size: 0; gap: 0; }
   .head-now { padding: 0 4px; font-size: 0; }
-  .kept:is([data-at='saved'], [data-at='saving']) .kept-word { display: none; }
+  /* Without room for all of it, only what comes before the comma. The rest is a tap away. */
+  .kept { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .kept > span { min-width: 0; }
+  .kept-word { display: flex; flex-wrap: wrap; height: 1lh; overflow: hidden; white-space: pre; }
+  /* Of `stuck` the red line on the page tells in full. */
+  .kept:is([data-at='saved'], [data-at='saving'], [data-at='stuck']) .kept-word { display: none; }
   .around > span:not(.around-agent, .around-people) { overflow: hidden; max-width: 5em; text-overflow: ellipsis; }
 
   .edge { display: none; }
