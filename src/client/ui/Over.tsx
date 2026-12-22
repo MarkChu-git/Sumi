@@ -7,10 +7,12 @@ import { t } from '../../shared/words.ts';
 import { Button, Dialog, Hang, Menu, type MenuItem, type Spot } from './ui.tsx';
 
 interface Opened { spot: Spot; items: MenuItem[]; label: string; back: HTMLElement | null }
+interface DayQuestion { title: string; action: string; from: string; day: string; answer: (day: string | null) => void }
 interface Question { title: string; text?: string; action: string; back: string; kind: 'danger' | 'main'; answer: (yes: boolean) => void }
 
 let menu: Opened | null = null;
 let question: Question | null = null;
+let days: DayQuestion | null = null;
 const listeners = new Set<() => void>();
 const tell = () => { for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); };
@@ -28,9 +30,32 @@ export const sure = (title: string, action: string, text?: string, back: string 
   tell();
 });
 
+/** Asks for a day, `from` the first there is. */
+export const pickDay = (title: string, action: string, from: string, day = from): Promise<string | null> => new Promise((resolve) => {
+  days = { title, action, from, day, answer: (picked) => { days = null; tell(); resolve(picked); } };
+  tell();
+});
+
+function PickDay({ title, action, from, day, answer }: DayQuestion) {
+  const [picked, setPicked] = React.useState(day);
+  return (
+    <Dialog label={title} className="dialog-sure" onClose={() => answer(null)}>
+      <form onSubmit={(event) => { event.preventDefault(); if (picked >= from) answer(picked); }}>
+        <h2>{title}</h2>
+        <input type="date" autoFocus aria-label={title} min={from} value={picked} onChange={(event) => setPicked(event.target.value)} />
+        <div>
+          <Button kind="plain" onClick={() => answer(null)}>{t('Cancel')}</Button>
+          <Button kind="main" type="submit" disabled={picked < from}>{action}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 export function Over() {
   const shown = React.useSyncExternalStore(subscribe, () => menu);
   const asked = React.useSyncExternalStore(subscribe, () => question);
+  const asksDay = React.useSyncExternalStore(subscribe, () => days);
   const close = () => {
     const back = menu?.back;
     menu = null;
@@ -44,6 +69,7 @@ export function Over() {
           <Menu items={shown.items} onDone={close} />
         </Hang>
       )}
+      {asksDay && <PickDay {...asksDay} />}
       {asked && (
         <Dialog label={asked.title} className="dialog-sure" onClose={() => asked.answer(false)}>
           <h2>{asked.title}</h2>

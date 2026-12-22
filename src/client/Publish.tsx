@@ -8,7 +8,7 @@ import { api, Refused } from './api.ts';
 import { Ask } from './Docs.tsx';
 import { Icon } from './icons.tsx';
 import { languageName, publicUrl, useLastRelease, useStatus, useWorld, type Reading } from './library.tsx';
-import { Dot, useStanding } from './parts.tsx';
+import { Dot, STATE_NAMES, useStanding } from './parts.tsx';
 import { Button, moment, Pop, say } from './ui/ui.tsx';
 
 export function Issues({ issues, onIssue }: { issues: Issue[]; onIssue: (issue: Issue) => void }) {
@@ -92,9 +92,9 @@ export function Publish({ post, reading, open, onOpen, onIssue }: {
     await api.publish(post.id, sync.sight(post.id));
   });
 
-  const label = { draft: t('Publish'), news: t('Update'), live: t('Live'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Publish') }[standing];
   if (standing === 'archived') return null;
-  const canSend = standing === 'draft' || standing === 'news';
+  const canSend = !post.live || standing === 'news';
+  const label = canSend ? (post.live ? t('Update') : t('Publish')) : STATE_NAMES[standing];
   return (
     <Pop
       label={t('Publish')}

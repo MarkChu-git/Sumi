@@ -111,6 +111,9 @@ test('a file made here says everything it needs to come back', () => {
   expect(post).toMatchObject({ translates: { lang: 'en', slug: 'by-the-sea' }, authors: ['Ada', 'Lin'], archived: true, seoTitle: 'Sea', cover: { by: { name: 'Ada', url: 'https://a.b/ada' } } });
   expect(readMarkdown('a.md', '---\nid: "post-one-1"\n---\nx')).toMatchObject({ id: 'post-one-1', translates: null });
   expect(readMarkdown('a.md', '---\nid: 7\n---\nx').id).toBeUndefined();
+  expect(readMarkdown('a.md', '---\nstatus: "draft"\nstage: "revising"\ndeferred: "2026-05-01"\n---\nx')).toMatchObject({ stage: 'revising', deferred: '2026-05-01' });
+  // Others mean something of their own by these words.
+  expect(readMarkdown('a.md', '---\nstage: "beta"\ndeferred: "yes"\n---\nx')).not.toHaveProperty('stage');
 });
 
 test('blocks come along with an export', async () => {
