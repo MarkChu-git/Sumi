@@ -274,7 +274,7 @@ export { Segments as Tabs };
 
 export type Level = Permission;
 /** What an agent may do. */
-export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Everything@may') };
+export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Full@may') };
 /** None is lit when it is something in between. */
 export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; names?: Record<Level, string>; onChange: (level: Level) => void }) =>
   <Segments label={t('Permission')} className="levels" value={value} options={Object.entries(names) as [Level, string][]} onChange={onChange} />;
