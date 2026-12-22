@@ -33,6 +33,11 @@ export function doors(house: House): Hono<Env> {
     console.error(req.method, req.path, error);
     return no(500);
   });
+  // What is not there now may be there in a moment, as after an update. What stands in front must not remember otherwise.
+  app.use(async (c, next) => {
+    await next();
+    if (c.finalized && c.res.status === 404) c.res.headers.set('Cache-Control', 'no-store');
+  });
   // The app's own files, and its page for every address that is not another one.
   app.notFound(({ req }) => (req.method === 'GET' || req.method === 'HEAD' ? pages.file(new URL(req.url).pathname, req.raw, guard()) : no(404)));
   app.use(methodNotAllowed({ app, onMethodNotAllowed: (_, methods) => json({ error: 'method' }, 405, { Allow: methods.join(', ') }) }));

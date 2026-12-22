@@ -306,6 +306,13 @@ test('a draft is seen with its key and in no other way', async () => {
   app.store.set('post', id, { title });
 });
 
+test('nothing in between remembers that something was not there', async () => {
+  for (const path of ['/theme-of-tomorrow.js', '/assets/index-tomorrow.js', '/media/none.png', '/face/none.svg', '/widget/none.js', '/read/none', '/api/none']) {
+    const answer = await fetch(`${origin}${path}`, { headers: { cookie } });
+    expect([path, answer.status, answer.headers.get('cache-control')]).toEqual([path, 404, 'no-store']);
+  }
+});
+
 test('all of it leaves as a zip any other program opens', async () => {
   const response = await call('/api/export');
   expect(response.headers.get('content-type')).toBe('application/zip');
@@ -899,10 +906,10 @@ test('each site has its own address, hook and key, and reads only what is its ow
   await tool('set_post', { post: first.id, slug: 'both-sites' });
   expect(await (await post(`/api/posts/${first.id}/publish`)).json()).toHaveProperty('release');
 
-  const links = async () => ((await (await call('/api/sites')).json()) as { sites: { space: string; hook: string | null; key: boolean; own: object; outlet: object | null }[] }).sites.find(({ space }) => space === 'space-second');
+  const links = async () => ((await (await call('/api/sites')).json()) as { sites: { space: string; hook: string | null; key: boolean; own: object; outlet: object | null; notices: object[] }[] }).sites.find(({ space }) => space === 'space-second');
   const patch = (space: string, hook: string) => call(`/api/sites/${space}`, { method: 'PATCH', body: JSON.stringify({ hook }) });
   expect((await fetch(`${origin}/api/sites`)).status).toBe(401);
-  expect(await links()).toEqual({ space: 'space-second', hook: null, key: false, own: { hook: false, key: false }, outlet: null });
+  expect(await links()).toEqual({ space: 'space-second', hook: null, key: false, own: { hook: false, key: false }, outlet: null, notices: [] });
   expect((await patch('space-second', 'javascript:alert(1)')).status).toBe(400);
   expect((await patch('space-open', `${elsewhere}/hook`)).status).toBe(404);
   // The address of a hook is not told in full again.

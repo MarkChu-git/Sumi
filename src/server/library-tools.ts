@@ -16,6 +16,7 @@ import { faceOf, fetchOut, leadsOut } from './face.ts';
 import type { Files, Refusal } from './files.ts';
 import { Mistake, missing } from './mistake.ts';
 import { searchModels } from './outside.ts';
+import type { Notices } from './notices.ts';
 import type { Outlets } from './outlets.ts';
 import { looksIn } from './people.ts';
 import { BLANKS, GENERATORS } from './pages.ts';
@@ -42,6 +43,7 @@ export interface Desk {
   store: Store;
   sites: Sites;
   outlets: Outlets;
+  notices: Notices;
   files: Files;
   texts: Texts;
   config: Config;
@@ -112,7 +114,7 @@ const readSettings = ({ settings, db }: Store) => {
 /** Where a note that is handed out can be read. */
 export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
 
-export function libraryTools({ store, sites, outlets, files, texts, config, songs: shop, post, posts, share, own: { wear, likes, prefer, backups }, change }: Desk, agent: Agent): Tool[] {
+export function libraryTools({ store, sites, outlets, notices, files, texts, config, songs: shop, post, posts, share, own: { wear, likes, prefer, backups }, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
@@ -126,7 +128,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
     return { address: home?.post ?? address, translation: home?.translation ?? translation, draft: sites.draft(id) ?? '' };
   };
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: space.zone || 'UTC', draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: space.fields ?? [], hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: space.zone || 'UTC', draws: space.draws, card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: space.fields ?? [], hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
   });
 
@@ -184,6 +186,9 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         place: string('Where a post goes, such as content/posts/{slug}.{lang}.md. The site\'s usual language does without the {lang} part.'),
         front: string(`The lines on top of a page, in YAML, as the site's theme wants them. Blanks: ${BLANKS.map((name) => `{${name}}`).join(' ')}, and {fields.rating} for a field of the site's own, which goes in under its name when it is not placed. A line with nothing to say is left out.`),
         send_all: flag('Writes every published post to the repository, in one commit. For after connecting it or changing how pages are written.'),
+        notify: string('An address that is told when a post is out, and unlike the hook only once readers have it: a Slack, Discord, Feishu or Lark webhook gets a line for each new post, any other a signed event for each new, changed or unpublished one. Its secret is given this once. Those there stay.'),
+        stop_notifying: string('Id of one of notifies, to take it away.'),
+        try_notifying: string('Id of one of notifies: sends it a line to see whether it comes through.'),
         new_key: flag('Makes a key and gives it, this once. The one before goes on until a day after the site first used the new one.'),
         drop_key: flag('Ends every key of the site at once: it can read nothing here until it has a new one.'),
       },
@@ -196,6 +201,17 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
           if (hook && !await leadsOut(hook)) throw new Mistake('A hook has to be an https address out on the web. The owner can set one inside their own network under settings.');
           if (!sites.setHook(id, hook)) throw new Mistake('That is not an address.');
         }
+        let told: { id: string; secret: string | null } | null = null;
+        if (input.notify !== undefined) {
+          const address = String(input.notify).trim();
+          if (!await leadsOut(address)) throw new Mistake('That has to be an address out on the web. The owner can add one inside their own network under settings.');
+          told = notices.add(id, address);
+          if (!told) throw new Mistake('That is not an address, or it is there already.');
+        }
+        if (input.stop_notifying !== undefined && !notices.remove(id, String(input.stop_notifying))) throw missing('Nobody by that id is told. list_spaces shows them.');
+        const trouble = input.try_notifying === undefined ? null : await notices.test(id, String(input.try_notifying));
+        if (trouble === undefined) throw missing('Nobody by that id is told. list_spaces shows them.');
+        if (trouble) throw new Mistake(`It did not come through: ${trouble}.`);
         const about = ['repository', 'repository_key', 'branch', 'generator', 'place', 'front'].filter((name) => input[name] !== undefined);
         if (input.repository === '') outlets.leave(id);
         else if (about.length) {
@@ -210,7 +226,7 @@ export function libraryTools({ store, sites, outlets, files, texts, config, song
         if (sent?.error) throw new Mistake(`${sent.error}.`);
         if (input.drop_key === true) sites.dropKey(id);
         const key = input.new_key === true ? { new_key: sites.newKey(id) } : {};
-        return { ...describe(store.get('space', id)!), reads_from: `${config.origin}/api/site/posts`, ...key, ...(sent ? { sent: sent.sent } : {}) };
+        return { ...describe(store.get('space', id)!), reads_from: `${config.origin}/api/site/posts`, ...key, ...(told ? { notify: { id: told.id, ...(told.secret ? { secret: told.secret } : {}) } } : {}), ...(sent ? { sent: sent.sent } : {}) };
       },
     },
     {

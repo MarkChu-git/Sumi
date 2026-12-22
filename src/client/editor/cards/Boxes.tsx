@@ -6,6 +6,7 @@ import * as React from 'react';
 import { ButtonNode, CALLOUT_COLORS, CalloutNode, ToggleNode, type CalloutColor } from '../../../shared/text/cards.ts';
 import { t } from '../../../shared/words.ts';
 import { Icon } from '../../icons.tsx';
+import { Emojis } from '../../ui/Emojis.tsx';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
 import { Ask, isAddress, Tools, useCard } from './parts.tsx';
 
@@ -30,22 +31,7 @@ function CalloutView(props: NodeViewProps) {
           <div className="ed-colors" role="group" aria-label={t('Colour')}>
             {CALLOUT_COLORS.map((name) => <button key={name} type="button" className={`ed-tint-${name}`} aria-label={COLOR_NAMES[name]} aria-pressed={name === color} onClick={() => updateAttributes({ color: name })} />)}
           </div>
-          <div className="ed-emojis" role="group" aria-label={t('Icon')}>
-            {EMOJI.map((one) => <button key={one} type="button" aria-pressed={one === emoji} onClick={() => { updateAttributes({ emoji: one }); setOpen(false); }}>{one}</button>)}
-          </div>
-          <div className="ed-emoji-own">
-            <input
-              className="field"
-              placeholder={t('Another emoji')}
-              aria-label={t('Another emoji')}
-              onChange={(event) => {
-                const own = [...new Intl.Segmenter().segment(event.target.value.trim())].at(-1)?.segment;
-                if (own && !(event.nativeEvent as InputEvent).isComposing) updateAttributes({ emoji: own });
-              }}
-              onKeyDown={(event) => { if (event.key === 'Enter' && !composing(event)) setOpen(false); }}
-            />
-            {emoji && <Button onClick={() => { updateAttributes({ emoji: '' }); setOpen(false); }}>{t('None')}</Button>}
-          </div>
+          <Emojis of={EMOJI} value={emoji} onPick={(one) => updateAttributes({ emoji: one })} onDone={() => setOpen(false)} />
         </Hang>
       )}
       <NodeViewContent className="ed-callout-text" />

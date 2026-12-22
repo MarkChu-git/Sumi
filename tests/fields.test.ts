@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
-import { dataOf } from '../packages/astro/src/index.ts';
+import { dataOf } from '../packages/astro/src/data.ts';
 import type { Post as Told } from '../packages/reach.ts';
 import { inkstone } from '../packages/site/src/index.ts';
 import type { BlockField } from '../src/shared/blocks/define.ts';

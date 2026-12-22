@@ -67,7 +67,9 @@ export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
 export interface VersionInfo { id: number; title: string; before: string; at: string }
 
 /** How a site is told of a post, and whether it can read them. */
-export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null }
+export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null; notices: Listener[] }
+/** Whoever is told when a post is out. */
+export interface Listener { id: string; name: string; address: string; chat: boolean; at: string | null; trouble: string | null }
 /** One that is somewhere already: what it calls itself, what it is built with, and the feed of its posts. */
 export interface SiteFace { address: string; name: string; icon: string; generator: string; feed: string | null }
 /** The repository of a site that is built from files, and how a page in it is written. */
@@ -171,6 +173,9 @@ export const api = {
   /** What a site that is not here yet says of itself. Null where nobody answers. */
   lookAt: (address: string, signal?: AbortSignal) => ask<SiteFace>('POST', 'sites/look', { address }, signal).catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
   setHook: (space: string, hook: string) => ask<SiteLinks>('PATCH', `sites/${space}`, { hook }),
+  addListener: (space: string, url: string) => post<{ id: string; secret: string | null }>(`sites/${space}/notices`, { url }),
+  testListener: (space: string, id: string) => post<{ trouble: string | null }>(`sites/${space}/notices/${id}/test`),
+  dropListener: (space: string, id: string) => ask<SiteLinks>('DELETE', `sites/${space}/notices/${id}`),
   newSiteKey: (space: string) => post<{ key: string }>(`sites/${space}/key`).then(({ key }) => key),
   dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
 
