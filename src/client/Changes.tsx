@@ -80,7 +80,7 @@ export function Changes({ post, lang, editor, called, onLook, seeing }: {
 
   const now = needs.find(({ kind }) => kind === (unread ? 'changes' : 'publish'));
   if (!now) return needs.some(({ kind }) => kind === 'back') ? <BackBar post={post} /> : null;
-  const rest = needs.filter((need) => need !== now && need.kind !== 'back');
+  const rest = needs.filter((need) => need !== now && need.kind !== 'back' && need.kind !== 'late');
   const more = rest.length > 0 && (
     <Pop label={t('For you')} placement="top-end" button={(props) => <button type="button" className="button button-quiet entry-rest" aria-label={t('{n} more', { n: countOf(rest) })} {...props}>+{countOf(rest)}</button>}>
       {(shut) => <Menu items={needItems(post, rest, seeing)} onDone={shut} />}

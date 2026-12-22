@@ -41,7 +41,7 @@ const partOf = (id: string) => Number(id.split('.')[1] ?? 0);
 /** How a space is sorted and whether it has steps, said outright. */
 const mannerOf = (space: Space) => ({ sort: isByHand(space) ? 'hand' : 'date', steps: hasSteps(space) });
 /** Where a post stays nobody can ask to publish it. */
-const settle = ({ asked }: Post, goesOut: boolean): Fields => (!goesOut && asked ? { asked: null } : {});
+const settle = ({ asked, due }: Post, goesOut: boolean): Fields => (goesOut ? {} : { ...(asked ? { asked: null } : {}), ...(due ? { due: null } : {}) });
 
 export interface VersionInfo { id: number; title: string; before: string; at: string }
 export class Store {

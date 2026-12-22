@@ -223,6 +223,8 @@ export const api = {
 
   /** `seen`: what of it was on the screen, which is what goes out. */
   publish: (post_: string, seen: { sync: number; revisions: Record<string, number> }) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`, { seen }),
+  schedule: (id: string, at: string) => post<{ at: string } | { issues: Issue[] }>(`posts/${id}/schedule`, { at }),
+  unschedule: (id: string) => post(`posts/${id}/unschedule`),
   unpublish: (id: string) => post(`posts/${id}/unpublish`),
   /** The address of the post as readers will see it. */
   draft: (id: string, lang: string) => post<{ url: string }>(`posts/${id}/draft`, { lang }).then(({ url }) => url),

@@ -14,7 +14,7 @@ import { useLastRelease, useNews, useRoom, useToday, useWorld } from './library.
 import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
 import { Segments } from './ui/Segments.tsx';
-import { Button, day, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
+import { Button, day, Menu, moment, Pop, say, type MenuItem } from './ui/ui.tsx';
 
 export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), unlisted: t('Unlisted'), archived: t('Archived') };
 /** What stands in a part of the list. What was put away is only among its own. */
@@ -26,11 +26,11 @@ export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post, today: str
 
 /** When it came out, or was last touched. */
 export const dateOf = (post: Post): string => (post.live ? post.publishedAt! : post.updatedAt);
-const rankOf = (post: Post, steps: boolean) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : steps ? 3 - STAGES.indexOf(post.stage) : 0);
+const rankOf = (post: Post, steps: boolean) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : post.due ? -1 : steps ? 3 - STAGES.indexOf(post.stage) : 0);
 /** What is still being written first, the furthest along on top where there are `steps`, then what is out, and in each the latest. What was put off goes by when it is back. */
 export function inOrder(posts: readonly Post[], steps = true): Post[] {
   const rank = new Map(posts.map((post) => [post, rankOf(post, steps)]));
-  return posts.toSorted((a, b) => rank.get(a)! - rank.get(b)! || (rank.get(a) === 5 && a.deferred.localeCompare(b.deferred)) || dateOf(b).localeCompare(dateOf(a)));
+  return posts.toSorted((a, b) => rank.get(a)! - rank.get(b)! || (rank.get(a) === 5 && a.deferred.localeCompare(b.deferred)) || (rank.get(a) === -1 && a.due!.at.localeCompare(b.due!.at)) || dateOf(b).localeCompare(dateOf(a)));
 }
 /** What stays in here by when it was begun: a diary is not shuffled by reading it again. */
 export const byDay = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -48,9 +48,9 @@ export function Row({ icon, name, field, children }: { icon?: IconName; name: st
   return <div className="prop" data-field={field}><span className="prop-name">{icon && <Icon name={icon} />}<span>{name}</span></span><div className="prop-value">{children}</div></div>;
 }
 
-export type Standing = Stage | 'deferred' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
+export type Standing = Stage | 'deferred' | 'due' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
 export const STATE_NAMES: Record<Standing, string> = {
-  idea: t('Idea'), writing: t('Writing@stage'), revising: t('Revising'), ready: t('Ready'), deferred: t('Deferred'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archived'),
+  idea: t('Idea'), writing: t('Writing@stage'), revising: t('Revising'), ready: t('Ready'), deferred: t('Deferred'), due: t('Scheduled'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archived'),
 };
 
 /** Until when something is out of the way, or was. */
@@ -71,6 +71,7 @@ export function useStanding(post: Post): Standing {
     if (release.state === 'sent') return 'going';
     if (release.state === 'failed' || release.state === 'late') return 'trouble';
   }
+  if (post.due) return post.due.trouble ? 'trouble' : 'due';
   // Only what is to go out can be put off, and only where that is said is it said how far along something is.
   if (!post.live) return room.kind === 'site' && isDeferred(post, today) ? 'deferred' : hasSteps(room) ? post.stage : 'writing';
   return news ? 'news' : 'live';
@@ -85,6 +86,7 @@ export function Dot({ state }: { state: Standing }) {
       <circle cx="7" cy="7" r="5.25" />
       {FULL[state] && <circle cx="7" cy="7" r="1.5" pathLength="4" strokeDasharray={`${FULL[state]} 4`} className="dot-pie" />}
       {state === 'deferred' && <path d="M7 4.2V7l1.900 1.300" />}
+      {state === 'due' && <path d="M7 9.700V4.500M4.800 6.600 7 4.400l2.200 2.200" />}
       {state === 'archived' && <path d="M4.800 7h4.400" />}
       {state === 'live' && <path d="m4.6 7.2 1.7 1.7 3.2-3.6" />}
       {(state === 'news' || state === 'trouble') && <circle cx="7" cy="7" r="2" className="dot-in" />}
@@ -103,6 +105,7 @@ export function useStandingWords(post: Post): string {
   const standing = useStanding(post);
   const room = useRoom(post);
   const back = isBack(post, useToday()) && room.kind === 'site';
+  if (post.due) return post.due.trouble ? t('Did not go out on time') : t('Goes out {when}', { when: moment(post.due.at) });
   if (back || standing === 'deferred') return untilWords(post.deferred);
   if (standing === 'writing' && !hasSteps(room)) return t('Draft');
   return STAGES.includes(standing as Stage) ? stageName(standing as Stage, room) : STATE_NAMES[standing];

@@ -190,5 +190,9 @@ export function start(config: Config, { db = openDatabase(), dist = join(import.
     websocket: sockets,
   });
   app.resume();
+  const clock = setInterval(() => void app.keepTime().catch((error: unknown) => console.error('schedule', error)), 1000);
+  clock.unref();
+  const stop = server.stop.bind(server);
+  server.stop = (now) => { clearInterval(clock); return stop(now); };
   return { app, server };
 }

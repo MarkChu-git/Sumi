@@ -104,6 +104,10 @@ await Bun.sleep(process.env.SLEEP ? Number(process.env.SLEEP) : 0);
 const before = two.heard.length;
 one.socket.send(JSON.stringify({ type: 'tx', tx: { id: crypto.randomUUID(), model: 'post', record: id, op: 'update', set: { title: 'A long walk' }, at: new Date().toISOString() } }));
 is('after a rest they still hear each other', await until(() => two.heard.length > before));
+// Nobody asks for anything until it is time. It waits a little for whoever wrote just now.
+const timed = await read(`posts/${id}/schedule`, 'POST', { at: new Date(Date.now() + 2000).toISOString() });
+is('a time can be set', timed.at, timed);
+is('and it goes out by itself', await until(() => two.heard.some((said) => said.type === 'sync' && said.actions.some(({ record, set }) => record === id && (set as { live?: object; due?: null }).live && (set as { due?: null }).due === null)), 40_000));
 is('a post goes with all that belongs to it', !(await tool('unpublish_post', { post: id })).error && !(await tool('set_post', { post: id, archived: true })).error && !(await tool('delete', { post: id })).error);
 one.socket.close();
 two.socket.close();

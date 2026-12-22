@@ -7,7 +7,7 @@ import { takeDown } from './actions.ts';
 import { api, Refused } from './api.ts';
 import { Ask } from './Docs.tsx';
 import { Icon } from './icons.tsx';
-import { languageName, publicUrl, useLastRelease, usePosts, useStatus, useWorld, type Reading } from './library.tsx';
+import { languageName, nameOf, publicUrl, useLastRelease, usePosts, useStatus, useWorld, type Reading } from './library.tsx';
 import { Dot, STATE_NAMES, useStanding } from './parts.tsx';
 import { Faces, inShort, needItems, useNeeds, type Seeing } from './Waiting.tsx';
 import { Button, moment, Pop, say } from './ui/ui.tsx';
@@ -51,6 +51,10 @@ function Progress({ post }: { post: Post }) {
   );
 }
 
+/** As a field for a time wants it. */
+const asLocal = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+const nextMorning = (now = new Date()) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9);
+
 /** What somebody still waits for here. It stops nothing, and is good to know before it goes out. */
 function Still({ post, seeing, onDone }: { post: Post; seeing: Seeing; onDone: () => void }) {
   const needs = (useNeeds().get(post.id) ?? []).filter(({ kind }) => kind === 'answer' || kind === 'changes');
@@ -79,6 +83,8 @@ export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
   const status = useStatus();
   const release = useLastRelease(post.id);
   const [busy, setBusy] = React.useState(false);
+  /** The time that is being chosen. */
+  const [at, setAt] = React.useState<string | null>(null);
   // One without an address gets the one shown here as it goes out.
   const posts = usePosts();
   const slug = post.slug || post.live?.fields.slug || (post.title.trim() ? slugFor(post, posts) : '');
@@ -106,16 +112,24 @@ export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
       setBusy(false);
     }
   };
+  /** What was typed a moment ago has to be there before it is sent out. */
+  const sent = async () => { for (let tries = 0; sync.status === 'sending' && tries < 40; tries += 1) await new Promise((resolve) => { window.setTimeout(resolve, 100); }); };
   const publish = () => act(async () => {
     if (!post.slug) sync.update('post', post.id, { slug });
-    // What was typed a moment ago has to be there before it is sent out.
-    for (let tries = 0; sync.status === 'sending' && tries < 40; tries += 1) await new Promise((resolve) => { window.setTimeout(resolve, 100); });
+    await sent();
     await api.publish(post.id, sync.sight(post.id));
   });
 
   if (standing === 'archived') return null;
   const address = publicUrl(world, { ...post, slug });
-  const canSend = !post.live || standing === 'news';
+  const { due } = post;
+  const canSend = !due && (!post.live || standing === 'news');
+  const schedule = (at: string) => act(async () => {
+    if (!post.slug) sync.update('post', post.id, { slug });
+    await sent();
+    await api.schedule(post.id, new Date(at).toISOString());
+    setAt(null);
+  });
   const label = canSend ? (post.live ? t('Update') : t('Publish')) : STATE_NAMES[standing];
   return (
     <Pop
@@ -141,7 +155,26 @@ export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
                 : decodeURIComponent(address).replace(/^https?:\/\//u, '')}
             </p>
           )}
-          {canSend ? (
+          {at !== null ? (
+            <form className="publish-time" onSubmit={(event) => { event.preventDefault(); void schedule(at); }}>
+              <input type="datetime-local" autoFocus required aria-label={t('Time')} min={asLocal(new Date())} value={at} onChange={(event) => setAt(event.target.value)} />
+              <div className="publish-foot">
+                <Button onClick={() => setAt(null)}>{t('Cancel')}</Button>
+                <Button kind="main" type="submit" disabled={busy || status === 'offline' || !(Date.parse(at) > Date.now())}>{t('Schedule')}</Button>
+              </div>
+            </form>
+          ) : due ? (
+            <>
+              <p className="publish-what">{due.trouble ? t('Did not go out on time') : t('Goes out {when}', { when: moment(due.at) })}</p>
+              {(due.trouble === 'right' || due.held.length > 0) && <p className="publish-held">{due.trouble === 'right' ? t('Whoever chose the time may no longer publish') : due.trouble ? t('{by} changed it', { by: listed(due.held.map((by) => nameOf(world, by))) }) : t('{by} changed it, choose the time again to agree', { by: listed(due.held.map((by) => nameOf(world, by))) })}</p>}
+              {issues.length > 0 && <Issues issues={issues} onIssue={onIssue} />}
+              <div className="publish-foot">
+                <Button disabled={busy || status === 'offline'} onClick={() => void act(() => api.unschedule(post.id))}>{t('Unschedule')}</Button>
+                <Button kind="plain" disabled={busy || stops.length > 0} onClick={() => setAt(asLocal(due.trouble ? nextMorning() : new Date(due.at)))}>{t('Change time')}</Button>
+                <Button kind={due.trouble ? 'main' : 'plain'} disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => void publish()}>{t('Publish now')}</Button>
+              </div>
+            </>
+          ) : canSend ? (
             <>
               <p className="publish-what">
                 {langs.length > 1 && `${listed(langs.map(languageName))} · `}{post.live ? t('Replaces what is live now') : post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it')}
@@ -150,6 +183,7 @@ export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
               <Still post={post} seeing={seeing} onDone={close} />
               <div className="publish-foot">
                 {post.live && <Button className="take-down" disabled={busy || status === 'offline'} onClick={() => { close(); void takeDown(post); }}>{t('Unpublish')}</Button>}
+                <Button kind="plain" disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => setAt(asLocal(nextMorning()))}>{t('Schedule')}</Button>
                 <Button kind="main" disabled={busy || stops.length > 0 || status === 'offline'} onClick={() => void publish()}>
                   {status === 'offline' ? t('Offline') : stops.length ? t('{n} thing to fix|{n} things to fix', { n: stops.length }) : post.live ? t('Update') : t('Publish')}
                 </Button>

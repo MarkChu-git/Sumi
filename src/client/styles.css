@@ -268,6 +268,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dot[data-state='archived'] { opacity: 0.6; }
 /* Most posts are out and settled; only what is on its way or waiting has colour. */
 .dot[data-state='live'] { opacity: 0.75; }
+.dot[data-state='due'] { stroke: var(--accent); }
 .dot[data-state='news'] { stroke: var(--accent); }
 .dot[data-state='news'] .dot-in { fill: var(--accent); stroke: none; }
 .dot[data-state='trouble'] { stroke: var(--danger); }
@@ -1759,6 +1760,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .publish-url a { display: inline-flex; align-items: center; gap: 4px; }
 .publish-url a:hover { color: var(--accent); }
 .publish-what { margin-bottom: 10px; color: var(--ink-2); }
+.publish-held { margin: -6px 0 10px; font-size: 12.5px; line-height: 18px; color: var(--ink-3); }
+.publish-time input { width: 100%; height: 34px; margin-top: 6px; padding: 0 10px; border-radius: 7px; background: var(--hover); }
 .publish-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 .take-down { color: var(--ink-2); }
 .publish-foot > :first-child:not(:only-child) { margin: 0 auto 0 -10px; }

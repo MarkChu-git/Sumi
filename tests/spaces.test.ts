@@ -94,10 +94,10 @@ test('what a space is for can change, and nothing goes out or is lost by it', ()
   store.set('post', 'restore', { live: { release: 'r', at: '', url: null, fields: {}, bodies: {} } });
   expect(tx('space', 'update', NOTES, { kind: 'notes' })).toBe('live');
   expect(tx('post', 'update', 'backup', { space: OTHER })).toBe('live');
-  store.set('post', 'restore', { live: null, asked: { by: 'Quill', at: '', note: '' } });
+  store.set('post', 'restore', { live: null, asked: { by: 'Quill', at: '', note: '' }, due: { at: '2099-01-01T00:00:00.000Z', by: 'owner', held: [], trouble: null } });
   expect(tx('space', 'update', NOTES, { kind: 'notes' })).toBe('done');
   expect(space()).toEqual(['notes', 'hand', true]);
-  expect(store.get('post', 'restore')!.asked).toBeNull();
+  expect(store.get('post', 'restore')).toMatchObject({ asked: null, due: null });
   // The first one is the site everything here was set up for.
   expect(tx('space', 'update', MAIN, { kind: 'notes' })).toBe('main');
   expect(tx('space', 'update', MAIN, { sort: 'hand' })).toBe('done');
