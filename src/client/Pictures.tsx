@@ -64,7 +64,8 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
   // Gone first, so that the text has the focus back before anything is put in it.
   const leave = () => flushSync(onClose);
   const take = (list: File[]) => { if (list.length) { leave(); onFiles(many ? list : list.slice(0, 1)); } };
-  const hint = trouble === 'key' ? (used.length || words ? t('Search pictures used before, or paste an image address') : t('Paste an image address')) : t('Search Unsplash, or paste an image address');
+  // What was used before can be searched without a key as well.
+  const hint = trouble === 'key' && !used.length && !words ? t('Paste an image address') : t('Search or paste a link');
   const why = trouble === 'key' ? (
     <Rich
       of="To search {unsplash}, set {key} on the server"

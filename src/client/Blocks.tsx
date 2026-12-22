@@ -408,7 +408,7 @@ function One({ name }: { name: string }) {
 
       <div className="block-out">
         <section>
-          <h2>{t('Published@out')}<Button icon="sun" label={dark ? t('On a light page') : t('On a dark page')} aria-pressed={dark} onClick={() => setDark(!dark)} /></h2>
+          <h2>{t('Published@out')}<Button icon={dark ? 'moon' : 'sun'} label={dark ? t('On a light page') : t('On a dark page')} onClick={() => setDark(!dark)} /></h2>
           {drawn && <Board drawn={drawn} dark={dark} />}
         </section>
         <section>

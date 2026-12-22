@@ -1,7 +1,7 @@
 import type { Issue } from '../shared/checks.ts';
 import type { Ability, Lent, Permission } from '../shared/may.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
-import type { Block, Part, Shared } from '../shared/model.ts';
+import type { Block, Part, Shared, ShareHow } from '../shared/model.ts';
 import type { Prefs } from '../shared/prefs.ts';
 import type { GuestNote } from '../shared/protocol.ts';
 import type { Says } from '../shared/says.ts';
@@ -276,11 +276,12 @@ export const api = {
   copyToDrive: () => post<Backups>('drive/copies'),
   goBackToDrive: (id: string) => post<unknown>(`drive/copies/${id}/restore`),
 
-  share: (id: string, how: { open: boolean; remarks?: boolean; under?: boolean }) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
-  /** A note by its link. Null when the link leads nowhere, or no longer does. */
-  shareAll: (space: string, how: { open: boolean; remarks?: boolean }) => post<{ shared: Shared | null }>(`spaces/${space}/share`, how),
+  share: (id: string, how: { open: boolean } & ShareHow) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
+  shareAll: (space: string, how: { open: boolean } & ShareHow) => post<{ shared: Shared | null }>(`spaces/${space}/share`, how),
+  /** A note by its link. Null when the link leads nowhere, or no longer does, and `code` when it asks for one. */
   readNote: (key: string, page: string) => ask<GuestNote & { own?: string; library: GuestLibrary }>('GET', `note/${key}${onPage(page)}`, undefined, undefined, 'no-cache')
-    .catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
+    .catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; if (error instanceof Refused && error.data.error === 'code') return 'code' as const; throw error; }),
+  openNote: (key: string, code: string) => post(`note/${key}/open`, { code }),
   sayOnNote: (key: string, page: string, said: object) => post(`note/${key}/remarks${onPage(page)}`, said),
   changeOnNote: (key: string, page: string, id: string, text: string) => ask('PATCH', `note/${key}/remarks/${id}${onPage(page)}`, { text }),
   removeOnNote: (key: string, page: string, id: string) => ask('DELETE', `note/${key}/remarks/${id}${onPage(page)}`),
