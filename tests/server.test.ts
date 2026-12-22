@@ -306,6 +306,13 @@ test('a draft is seen with its key and in no other way', async () => {
   app.store.set('post', id, { title });
 });
 
+test('nothing in between remembers that something was not there', async () => {
+  for (const path of ['/theme-of-tomorrow.js', '/assets/index-tomorrow.js', '/media/none.png', '/face/none.svg', '/widget/none.js', '/read/none', '/api/none']) {
+    const answer = await fetch(`${origin}${path}`, { headers: { cookie } });
+    expect([path, answer.status, answer.headers.get('cache-control')]).toEqual([path, 404, 'no-store']);
+  }
+});
+
 test('all of it leaves as a zip any other program opens', async () => {
   const response = await call('/api/export');
   expect(response.headers.get('content-type')).toBe('application/zip');
