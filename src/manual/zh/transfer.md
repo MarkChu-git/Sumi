@@ -8,10 +8,12 @@
 | --- | --- |
 | WordPress | 「工具 › 导出」得到的 `.xml` |
 | Ghost | 「Settings › Import/Export」得到的 `.json` |
-| Markdown | 单个文件，或者连图片一起打包的 zip：Hugo、Hexo、Jekyll、Obsidian、Notion |
+| Markdown | 单个文件，或者连图片一起打包的 zip：Hugo、Hexo、Jekyll、Docusaurus、VuePress、MkDocs、Obsidian、Notion |
 | HTML | 网页，或者打包的 zip，比如 Medium 的导出 |
 
 图集、视频、图注这些会变成可以直接编辑的内容，日期、标签和封面也会带过来，独立页面会成为[页面](publish.md#页面)。导入到不发布的空间时，文件夹会变成一层层的子页面。
+
+Hugo、Hexo、Jekyll 的图片、视频、代码、引用和提示短代码，以及 `:::tip`、`!!! note` 这类提示框，也会变成对应的内容。你自己写的短代码会原样留在正文里。
 
 网站设了[自定义字段](sites.md#自定义字段)的话，WordPress 里同名的自定义字段，或者文件开头同名的那一行，会填到对应的字段里。填不进去的内容会跳过。
 
@@ -38,4 +40,10 @@ WordPress 和 Ghost 的导出里没有图片和附件，Inkstone 要到旧站去
 
 **设置 › 数据**里的**导出**会给你一个 zip：每篇一个 Markdown 文件，加上图片和媒体，还有一个 JSON 记着 Markdown 写不下的信息。这个 zip 可以再导入 Inkstone。
 
-只要一篇的话，按 `⇧E`，或者在菜单里选「导出 Markdown」。
+只要一篇的话，按 `⇧E`，或者在菜单里选**导出**：
+
+- **PDF**：在新标签页里排好版，并弹出打印窗口，目标选「另存为 PDF」。在 iPhone 和 iPad 上，在打印页点「共享」，再存到「文件」。
+- **Word**：标题、脚注、表格和公式都能在 Word 里继续编辑。视频、录音和小组件会变成链接或文字。
+- **Markdown**：一个 zip，里面是每种语言的正文、写在开头的各项信息和图片。它可以再导入。
+
+PDF 和 Word 导出的是当前正在看的那个语言。三种都需要联网。部署在 Cloudflare 上时，Word 里没有 WebP 图片。

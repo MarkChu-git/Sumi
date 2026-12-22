@@ -22,6 +22,7 @@ import type { Config } from './config.ts';
 import type { Drafts } from './drafts.ts';
 import type { Events } from './events.ts';
 import type { Exports } from './export.ts';
+import { isKind, KINDS } from './sheets/index.ts';
 import type { Guests } from './guests.ts';
 import { libraryTools, linkTo, nameOf, sees, spaceOf, type Own } from './library-tools.ts';
 import { Mistake, missing } from './mistake.ts';
@@ -44,6 +45,7 @@ import { flag, list, string, type Done, type Input, type Outcome, type Tool } fr
 import type { UnreadEdits } from './unread.ts';
 import { canSet, inVerbs, toldInVerbs, verbs, withWords } from './verbs.ts';
 import type { Said, Wants } from './wants.ts';
+import { workAt } from './works.ts';
 
 export interface Message { id?: string | number | null; method?: string; params?: Input }
 /** Something that can be asked for by its name, as it is for the one it is offered to. */
@@ -786,6 +788,19 @@ export class Agents {
         },
       } satisfies Tool] : []),
       {
+        name: 'find_work',
+        description: 'A paper, book or page to cite, by its DOI, arXiv number or address: its BibTeX, for the fenced block "bibtex references" at the end of a text, and the mark that cites it. Look at what came: a page may not say who wrote it.',
+        needs: 'read',
+        outside: true,
+        properties: { at: string('A DOI such as 10.1000/182, an arXiv number such as 1706.03762, or an address.') },
+        required: ['at'],
+        run: async (input) => {
+          const work = await workAt(String(input.at));
+          if (!work) throw new Mistake('Nothing was found there. Write the BibTeX yourself if you know the work.');
+          return { bibtex: work.bibtex, cite: `[@${work.key}]` };
+        },
+      },
+      {
         name: 'check_post',
         description: 'What stands in the way of publishing (stop) and what is worth a look (warn).',
         needs: 'read',
@@ -873,14 +888,15 @@ export class Agents {
       },
       {
         name: 'export_post',
-        description: 'The post or note as a Markdown file with its fields on top, as the owner gets it from Export.',
+        description: 'The post or note as a file, as the owner gets it from Export: a Markdown file with its fields on top, or an address for a Word document or for pages that print themselves, to be kept as a PDF.',
         needs: 'read',
-        properties: { post: POST, lang: LANG },
+        properties: { post: POST, lang: LANG, as: string('markdown when left out.', { enum: ['markdown', ...KINDS] }) },
         required: ['post'],
         run: (input) => {
           const post = this.post(input, agent);
           const lang = this.lang(input, post);
-          return { name: this.exports.name(post, lang), markdown: this.exports.markdown(post, lang) };
+          if (!isKind(input.as)) return { name: this.exports.name(post, lang), markdown: this.exports.markdown(post, lang) };
+          return { url: this.drafts.file(post.id, lang, input.as), note: input.as === 'word' ? 'A Word document. Whoever has the address can fetch it for twelve hours.' : 'Give this address to the owner. Opened in a browser it asks to be printed, and Save as PDF keeps it. It opens for twelve hours.' };
         },
       },
       {
