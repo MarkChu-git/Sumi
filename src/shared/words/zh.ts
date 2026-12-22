@@ -1107,6 +1107,7 @@ export const zh = {
   'Laugh': '笑声',
   'Use the post’s text': '恢复原文',
   'The post was changed here': '原文已改，请核对朗读文本',
+  'Skip to content': '跳到正文',
   'Skipped': '已跳过',
   'Skip this paragraph': '跳过本段',
   'Read this paragraph': '朗读本段',
