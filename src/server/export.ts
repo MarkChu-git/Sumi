@@ -5,7 +5,7 @@ import { crc32 } from 'node:zlib';
 
 import { writeBlock } from '../shared/blocks/file.ts';
 import { fieldsFor, fieldsOf } from '../shared/fields.ts';
-import { authorsOf, bodyId, inLang, langsOf, MAIN, NEW_POST, type Post } from '../shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, langsOf, MAIN, NEW_POST, NEW_SPACE, type Post } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Files } from './files.ts';
 import type { Sight } from './people.ts';
@@ -39,7 +39,7 @@ export class Exports {
       ...line('date', post.publishedAt),
       ...line('updated', post.updatedAt),
       ...line('status', post.archivedAt ? 'archived' : post.live ? 'published' : 'draft'),
-      ...line('stage', post.live || post.archivedAt || post.stage === NEW_POST.stage || this.store.kindOf(post) !== 'site' ? '' : post.stage),
+      ...line('stage', post.live || post.archivedAt || post.stage === NEW_POST.stage || !hasSteps(this.store.get('space', post.space) ?? NEW_SPACE) ? '' : post.stage),
       ...line('deferred', post.live || this.store.kindOf(post) !== 'site' ? '' : post.deferred),
       ...line('unlisted', post.visibility === 'unlisted'),
       ...line('featured', post.featured),
@@ -60,13 +60,15 @@ export class Exports {
     return `---\n${front.join('\n')}\n---\n\n${this.texts.toMarkdown(this.texts.read(this.store.doc(bodyId(post, lang))))}\n`;
   }
 
-  /** Notes lie in folders the way they lie under one another. */
+  /** What is put in order lies in folders the way it lies there. */
   private folder(post: Post): string {
-    if (this.store.kindOf(post) === 'site') return post.space === MAIN ? 'posts' : `posts/${plain(this.store.get('space', post.space)?.name ?? '')}`;
+    const space = this.store.get('space', post.space);
+    const home = this.store.kindOf(post) === 'site' ? ['posts', ...(post.space === MAIN ? [] : [plain(space?.name ?? '')])] : ['notes', plain(space?.name ?? '')];
+    if (!isByHand(space ?? NEW_SPACE)) return home.join('/');
     const over: string[] = [];
     const seen = new Set<string>();
     for (let up = this.store.get('post', post.under); up && !seen.has(up.id); up = this.store.get('post', up.under)) { seen.add(up.id); over.unshift(up.slug || plain(up.title)); }
-    return ['notes', plain(this.store.get('space', post.space)?.name ?? ''), ...over].join('/');
+    return [...home, ...over].join('/');
   }
 
   name(post: Post, lang: string): string {

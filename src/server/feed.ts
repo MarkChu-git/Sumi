@@ -9,9 +9,9 @@ const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => `&#${lette
 const LATEST = 30;
 const isListed = ({ visibility }: Published) => visibility === 'public';
 
-/** Atom, with the whole of each text. `posts`: finished plainly, the newest first. */
+/** Atom, with the whole of each text, the newest first. `posts`: finished plainly. */
 export function feedOf(posts: Published[], { name, home, feed }: { name: string; home: string; feed: string }): string {
-  const listed = posts.filter(isListed).slice(0, LATEST);
+  const listed = posts.filter(isListed).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, LATEST);
   const updated = listed.map((post) => post.updatedAt).sort().at(-1) ?? new Date(0).toISOString();
   const entries = listed.map((post) => {
     const text = post.texts[post.lang]!;

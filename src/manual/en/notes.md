@@ -1,28 +1,48 @@
-# Notes and spaces
+# Spaces
 
-A space holds either the posts of a site or notes. A draft is on its way out, a note never is, so the two are kept apart.
+A space keeps things of one sort together: a blog, a book, a diary.
 
 ## Open a space
 
-**New space**, at the end of the sidebar. Double-click a name to change it; a press on the icon beside it changes the icon, and so does an emoji typed in front of the name.
+**New space**, at the end of the sidebar. Choose what it begins as. All of it can be changed later:
 
-## Notes inside notes
+| | Publish to site | Manual order | Writing status |
+| --- | --- | --- | --- |
+| Blog | ✓ | | ✓ |
+| Docs | ✓ | ✓ | ✓ |
+| Book | | ✓ | ✓ |
+| Notes | | ✓ | |
+| Diary | | | |
 
-The + beside a note makes one under it. Drag notes to reorder them, or onto one another to put them inside.
+Double-click a name to change it; a press on the icon beside it changes the icon, and so does an emoji typed in front of the name.
 
-## Turn a note into a post
+## Space settings
 
-Move it into your site's space: drag it there, or press `M`. It becomes a draft.
+Right-click a space, or press the dots at the top right of its page, and choose **Settings**:
+
+- **Publish to site**: everything in it is a draft, and readers see a post once you publish it. Unpublish its posts before you switch this off. The first site always goes out.
+- **Manual order**: switched off, it goes by date. What lay under something is remembered for when you switch it on again.
+- **Writing status**: each says [how far along it is](publish.md#how-far-along-it-is).
+
+## Manual order
+
+Drag a page to where it belongs, or onto another to put it inside. The + beside a title makes a page under it, and **Move up** and **Move down** are under **Move** in its menu. The page of a book or of docs is a table of contents with numbers: 1, 1.1, 1.2.
+
+Readers get a site in this order too.
+
+## Move something to another space
+
+Drag it there, or press `M`. Pages under it come along if that space is in manual order too. In a space for a site it becomes a draft.
 
 ## Share by link
 
-Open a post or a note, press **Share** and set **Anyone with the link** to **Read** or **Comment**. Whoever has the link can read it, without an account. To write together with somebody, see [People](people.md#share-one-post-or-one-space).
+Open a post or a page, press **Share** and set **Anyone with the link** to **Read** or **Comment**. Whoever has the link can read it, without an account. To write together with somebody, see [People](people.md#share-one-post-or-one-space).
 
 - They see it as it is now, with every change you make later.
-- Notes under it are not included.
+- Pages under it are not included.
 - With **Comment**, they can write in the margin under a name they type. Nobody checks that name.
 - Set it to **Off** and the link leads nowhere. Opened again, it gets a new link.
 
 ## Delete a space
 
-It has to be empty first. Move its notes elsewhere or delete them. The first site cannot be deleted.
+It has to be empty first. Move what is in it elsewhere or delete it. The first site cannot be deleted.

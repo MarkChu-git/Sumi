@@ -544,6 +544,41 @@ test('moved out of a shared space, a post is gone for them, unless it was shared
   expect(JSON.stringify(stays)).not.toContain('space-secret');
 });
 
+test('when a space begins to go out, whoever has one post of it hears of that post alone', async () => {
+  store.apply(tx('space', 'create', 'space-book', { name: '不说的书', kind: 'notes', sort: 'hand', steps: true }));
+  store.apply(tx('post', 'create', 'post-chapter', { space: 'space-book', title: '第一章' }));
+  store.apply(tx('post', 'create', 'post-hidden', { space: 'space-book', title: '不给看的', under: 'post-chapter' }));
+  const { data } = await owner('POST', 'places/post-chapter/people', { who: '阿页', may: 'write' });
+  const them = people.member(data.person.id)!;
+  const sight = new Sight(store, them);
+  const heard: SyncAction[] = [];
+  store.onActions((actions) => heard.push(...sight.actions(actions)));
+  const room = () => sight.records().filter(({ model }) => model === 'space').map(({ record }) => record);
+  // The stand-in is like any other of its kind, and does not say how the real one is kept.
+  expect(room()).toMatchObject([{ id: 'shared-notes', kind: 'notes', name: '' }]);
+  expect(Object.keys(room()[0]!)).not.toContain('sort');
+
+  store.apply(tx('space', 'update', 'space-book', { sort: 'date', steps: false }));
+  expect(heard.splice(0)).toEqual([]);
+  store.apply(tx('space', 'update', 'space-book', { kind: 'site' }));
+  const said = heard.splice(0);
+  expect(said.map(({ model, record, op }) => [model, record, op])).toEqual([['space', 'shared-site', 'create'], ['post', 'post-chapter', 'update']]);
+  expect(said.at(-1)).toMatchObject({ sync: store.last(), set: { space: 'shared-site' } });
+  for (const word of ['space-book', '不说的书', 'post-hidden', '不给看的']) expect(JSON.stringify([said, sight.records()])).not.toContain(word);
+  expect(room()).toMatchObject([{ id: 'shared-site', kind: 'site' }]);
+
+  // They cannot turn it themselves, or put anything in order there.
+  expect(people.trouble(them, tx('space', 'update', 'space-book', { kind: 'notes' }))).toBe('may');
+  expect(people.trouble(them, tx('space', 'update', 'shared-site', { sort: 'hand' }))).toBe('may');
+  expect(people.trouble(them, tx('post', 'update', 'post-chapter', { under: 'post-hidden' }))).toBe('may');
+  // Whoever has the whole space alone sees it as it is, and still does not change what it is for.
+  const { data: other } = await owner('POST', 'places/space-book/people', { who: '阿书', may: 'write' });
+  const beside = people.member(other.person.id)!;
+  expect(new Sight(store, beside).records().filter(({ model }) => model === 'space').map(({ record }) => record.id)).toEqual(['space-book']);
+  expect(people.trouble(beside, tx('space', 'update', 'space-book', { sort: 'hand' }))).toBe('may');
+  expect(people.trouble(beside, tx('post', 'update', 'post-hidden', { under: '', order: 1 }))).toBeNull();
+});
+
 test('how a text is read out is for whoever may write in that one, not in another', async () => {
   store.apply(tx('post', 'create', 'post-aloud', { space: 'space-secret', title: '念出来' }));
   store.apply(tx('post', 'create', 'post-theirs', { space: 'space-secret', title: '一起念' }));

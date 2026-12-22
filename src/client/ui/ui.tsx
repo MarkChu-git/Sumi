@@ -309,15 +309,17 @@ export interface MenuItem {
   apart?: boolean;
   /** Opens these beside it instead of doing something. */
   more?: MenuItem[];
+  /** More than one of those can be checked. */
+  many?: boolean;
   run?: () => void;
 }
 
 /** The menu beside a row of a menu. */
-function Beside({ row, items, onDone, onBack }: { row: HTMLElement; items: MenuItem[]; onDone: () => void; onBack: () => void }) {
+function Beside({ row, items, many, onDone, onBack }: { row: HTMLElement; items: MenuItem[]; many?: boolean; onDone: () => void; onBack: () => void }) {
   const panel = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const element = panel.current!;
-    void computePosition(row, element, { placement: 'right-start', strategy: 'fixed', middleware: [offset({ mainAxis: 4, crossAxis: -4 }), flip({ padding: 8 }), shift({ padding: 8 })] })
+    void computePosition(row, element, { placement: 'right-start', strategy: 'fixed', middleware: [offset({ mainAxis: 4, crossAxis: -4 }), flip({ padding: 8 }), shift({ padding: 8, crossAxis: true })] })
       .then(({ x, y }) => { element.style.left = `${Math.round(x)}px`; element.style.top = `${Math.round(y)}px`; element.dataset.placed = ''; });
   }, [row]);
   return (
@@ -330,7 +332,7 @@ function Beside({ row, items, onDone, onBack }: { row: HTMLElement; items: MenuI
         if (event.key !== 'Escape') event.stopPropagation();
       }}
     >
-      <Menu items={items} onDone={onDone} />
+      <Menu items={items} many={many} onDone={onDone} />
     </div>
   );
 }
@@ -341,7 +343,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
   const [beside, setBeside] = React.useState<{ id: string; row: HTMLElement } | null>(null);
   useMore(root);
   React.useEffect(() => { (root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true }); }, []);
-  const open = beside && items.find((item) => item.id === beside.id)?.more;
+  const open = beside && items.find((item) => item.id === beside.id);
   return (
     <>
       <div
@@ -401,7 +403,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
           </button>
         ))}
       </div>
-      {beside && open && <Beside key={beside.id} row={beside.row} items={open} onDone={onDone} onBack={() => setBeside(null)} />}
+      {beside && open?.more && <Beside key={beside.id} row={beside.row} items={open.more} many={open.many} onDone={onDone} onBack={() => setBeside(null)} />}
     </>
   );
 }

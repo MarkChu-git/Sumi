@@ -186,6 +186,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-more { margin-top: 14px; }
 .side-new, .side-others { color: var(--ink-3); }
 :is(.side-space, .side-note, .side-list) { position: relative; }
+.side-note > .side-row > .dot { margin-inline: 1px; }
 :is(.side-space, .side-note) > .button { position: absolute; top: 2px; right: 2px; color: var(--ink-3); }
 .side-note > .button { top: 1px; opacity: 0; }
 .side-note:is(:hover, :focus-within) > .button { opacity: 1; }
@@ -196,7 +197,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-fold .icon { transition: rotate 120ms var(--ease); }
 .side-fold[aria-expanded='true'] .icon { rotate: 90deg; }
 .side-fold[data-always], .side-space:hover > .side-fold, .side-fold:focus-visible { opacity: 1; }
-.side-note:has(> .side-fold) > .side-row > .icon:first-child, .side-space:is(:hover, :has(.side-fold:focus-visible)):has(.side-fold) > .side-row > :is(.icon, .emoji) { visibility: hidden; }
+.side-note:has(> .side-fold) > .side-row > :is(.icon, .dot):first-child, .side-space:is(:hover, :has(.side-fold:focus-visible)):has(.side-fold) > .side-row > :is(.icon, .emoji) { visibility: hidden; }
 .emoji { flex: none; width: 16px; font-size: 14px; line-height: 16px; text-align: center; }
 .side-naming { background: var(--hover); box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--accent) 45%, transparent); cursor: text; }
 .side-naming > input { flex: 1; min-width: 0; color: var(--ink); font-weight: inherit; }
@@ -659,6 +660,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry-opening { overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .entry-foot { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .entry-foot:empty { display: none; }
+.entry:has(> .entry-foot:empty) { row-gap: 0; }
 /* When there is too much of everything the tags go first, each as a whole: one that does not fit goes to a line that is not seen. */
 .entry-tags { display: flex; flex: 0 99999 auto; flex-wrap: wrap; gap: 6px; min-width: 0; height: 22px; margin-left: -6px; overflow: hidden; }
 .entry-tags::before { content: ''; height: 22px; }
@@ -707,6 +709,19 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .entry-cover { --round: 9px; --soft: 4px; grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
 .entry:hover .entry-cover { scale: 1.03; }
 .entry-more { top: 14px; right: -8px; }
+
+/* What somebody puts in order: its number, and what it belongs to by how far in it stands. */
+.contents { margin: 0; padding: 0; list-style: none; }
+.entries > .contents { padding-top: 12px; }
+.entries > .contents > li + li { margin-top: 10px; }
+.chapter { --in: calc(var(--depth) * 28px); display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 0 0 var(--in); }
+.chapter-number { flex: none; min-width: 28px; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.chapter .entry-title { flex: 1; font-size: 15px; font-weight: 450; }
+.entries > .contents > li > .chapter .entry-title { font-weight: 550; }
+.chapter .entry-foot { flex: none; max-width: 60%; }
+.chapter .entry-more { top: calc(50% - 15px); right: -8px; }
+.chapter[data-drop='in']::before { opacity: 1; box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--accent) 45%, transparent); }
+.chapter:is([data-drop='before'], [data-drop='after'])::after { left: var(--in); right: 0; }
 
 .blank { display: grid; justify-items: center; gap: 12px; padding: 22vh 24px 0; color: var(--ink-2); }
 /* What was just deleted is on its way out, and nobody is told that it is gone. */
@@ -829,11 +844,12 @@ button.set-row:hover { background: var(--hover); }
 
 /* What of each post is in the list. */
 .entries[data-no-covers] .entry-cover, .entries[data-no-openings] .entry-opening, .entries[data-no-tags] .entry-tags { display: none; }
-.entries[data-dense] .entry { padding: 10px 0; row-gap: 4px; }
-.entries[data-dense] .entry-title { font-size: 15.5px; line-height: 24px; }
+.entries[data-dense] .entry:not(.chapter) { padding: 10px 0; row-gap: 4px; }
+.entries[data-dense] .entry:not(.chapter) .entry-title { font-size: 15.5px; line-height: 24px; }
 .entries[data-dense] .entry-date b { font-size: 19px; line-height: 22px; }
 .entries[data-dense] .entry-cover { width: 84px; height: 56px; }
-.entries[data-dense] .entry-more { top: 8px; }
+.entries[data-dense] .chapter { min-height: 34px; }
+.entries[data-dense] .entry:not(.chapter) .entry-more { top: 8px; }
 
 /* What an agent would do, for the owner to say yes or no to. */
 .wants { margin-top: 12px; border-radius: 12px; background: var(--raise); box-shadow: 0 0 0 1px var(--line), 0 1px 2px light-dark(rgb(38 37 35 / 0.03), rgb(0 0 0 / 0.2)); }
@@ -2011,6 +2027,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   @keyframes up { from { translate: 0 40%; } }
   .under-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 4px 20px; background: var(--page); font-weight: 600; }
   .under .panel-in { width: auto; height: auto; padding-top: 0; padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+  /* There is room for one step up. */
+  .path > :not(:last-child) { display: none; }
   .sets { gap: 28px; padding: 24px 16px 72px; }
   .set-row:not(.set-tall, .site-top) { min-height: 56px; }
   .blocks .pics { --in-row: 2; }

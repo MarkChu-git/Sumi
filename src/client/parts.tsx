@@ -5,12 +5,12 @@ import * as React from 'react';
 
 import { authorLook } from '../shared/face/address.ts';
 import { mixWords } from '../shared/merge.ts';
-import { dayOf, isBack, isDeferred, STAGES, type Author, type Post, type Stage } from '../shared/model.ts';
+import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import type { Permission } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { useKind, useLastRelease, useNews, useToday, useWorld } from './library.tsx';
+import { useLastRelease, useNews, useRoom, useToday, useWorld } from './library.tsx';
 import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
 import { Segments } from './ui/Segments.tsx';
@@ -26,9 +26,14 @@ export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post, today: str
 
 /** When it came out, or was last touched. */
 export const dateOf = (post: Post): string => (post.live ? post.publishedAt! : post.updatedAt);
-const rank = (post: Post) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : post.due ? -1 : 3 - STAGES.indexOf(post.stage));
-/** What is still being written first, the furthest along on top, then what is out, and in each the latest. What was put off goes by when it is back. */
-export const inOrder = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => rank(a) - rank(b) || (rank(a) === 5 && a.deferred.localeCompare(b.deferred)) || (rank(a) === -1 && a.due!.at.localeCompare(b.due!.at)) || dateOf(b).localeCompare(dateOf(a)));
+const rankOf = (post: Post, steps: boolean) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : post.due ? -1 : steps ? 3 - STAGES.indexOf(post.stage) : 0);
+/** What is still being written first, the furthest along on top where there are `steps`, then what is out, and in each the latest. What was put off goes by when it is back. */
+export function inOrder(posts: readonly Post[], steps = true): Post[] {
+  const rank = new Map(posts.map((post) => [post, rankOf(post, steps)]));
+  return posts.toSorted((a, b) => rank.get(a)! - rank.get(b)! || (rank.get(a) === 5 && a.deferred.localeCompare(b.deferred)) || (rank.get(a) === -1 && a.due!.at.localeCompare(b.due!.at)) || dateOf(b).localeCompare(dateOf(a)));
+}
+/** What stays in here by when it was begun: a diary is not shuffled by reading it again. */
+export const byDay = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
 
 /** Han text is counted by the character, the rest by the word. */
 export const lengthOf = (n: number, lang: string) => (/^(?:zh|ja)/u.test(lang) ? t('{n} character|{n} characters', { n }) : t('{n} word|{n} words', { n }));
@@ -52,18 +57,23 @@ export const STATE_NAMES: Record<Standing, string> = {
 export const untilWords = (deferred: string): string => (deferred === 'someday' ? t('Deferred')
   : deferred === dayOf() ? t('Deferred until today') : t('Deferred until {day}', { day: day(`${deferred}T00:00`) }));
 
+/** What it is called when it is at that point. What goes nowhere is not ready for anything, only done. */
+export const stageName = (stage: Stage, { kind }: Pick<Space, 'kind'>) => (stage === 'ready' && kind === 'notes' ? t('Done@stage') : STATE_NAMES[stage]);
+
 /** How far along a post is, or once it is out how it stands with its readers, in one word. */
 export function useStanding(post: Post): Standing {
   const today = useToday();
   const news = useNews(post);
   const release = useLastRelease(post.id);
+  const room = useRoom(post);
   if (post.archivedAt) return 'archived';
   if (release && post.live?.release === release.id) {
     if (release.state === 'sent') return 'going';
     if (release.state === 'failed' || release.state === 'late') return 'trouble';
   }
   if (post.due) return post.due.trouble ? 'trouble' : 'due';
-  if (!post.live) return isDeferred(post, today) ? 'deferred' : post.stage;
+  // Only what is to go out can be put off, and only where that is said is it said how far along something is.
+  if (!post.live) return room.kind === 'site' && isDeferred(post, today) ? 'deferred' : hasSteps(room) ? post.stage : 'writing';
   return news ? 'news' : 'live';
 }
 
@@ -86,16 +96,19 @@ export function Dot({ state }: { state: Standing }) {
 
 export function PostDot({ post }: { post: Post }) {
   const standing = useStanding(post);
-  // A note is on its way nowhere.
-  return useKind(post) === 'notes' ? <Icon name="posts" /> : <Dot state={standing} />;
+  const room = useRoom(post);
+  return tellsState(room) ? <Dot state={standing} /> : <Icon name="posts" />;
 }
 
 /** The same in a word. Only a draft whose day has come says so. */
 export function useStandingWords(post: Post): string {
   const standing = useStanding(post);
-  const today = useToday();
+  const room = useRoom(post);
+  const back = isBack(post, useToday()) && room.kind === 'site';
   if (post.due) return post.due.trouble ? t('Did not go out on time') : t('Goes out {when}', { when: moment(post.due.at) });
-  return isBack(post, today) || standing === 'deferred' ? untilWords(post.deferred) : STATE_NAMES[standing];
+  if (back || standing === 'deferred') return untilWords(post.deferred);
+  if (standing === 'writing' && !hasSteps(room)) return t('Draft');
+  return STAGES.includes(standing as Stage) ? stageName(standing as Stage, room) : STATE_NAMES[standing];
 }
 
 /** A one-line field that keeps what is typed to itself until it is done. */

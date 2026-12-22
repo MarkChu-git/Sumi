@@ -12,7 +12,7 @@ import * as Y from 'yjs';
 
 import type { BlockFields } from '../../shared/blocks/define.ts';
 import { seesPost, seesSpace } from '../../shared/may.ts';
-import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '../../shared/model.ts';
+import { NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '../../shared/model.ts';
 import type { Prefs } from '../../shared/prefs.ts';
 import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx, type Want, type Whereabouts, type You } from '../../shared/protocol.ts';
 import { bring, pick } from '../../shared/merge.ts';
@@ -1370,7 +1370,7 @@ function topFirst(records: AnyRecord[]): AnyRecord[] {
 }
 
 /** A record with a change of this browser's on it, as the server will put it there. */
-const laid = (record: AnyRecord, { set, was, at }: Tx): AnyRecord => ({ ...record, ...bring(was ?? {}, set, record).set, updatedAt: at });
+const laid = (record: AnyRecord, { set, was, at }: Tx): AnyRecord => ({ ...record, ...bring(was ?? {}, set, record).set, ...(onlyMoves(set) ? {} : { updatedAt: at }) });
 
 const changeOf = (id: string) => id.split('.', 1)[0]!;
 /** The name of a change that its writer goes on with. */
