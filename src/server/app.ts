@@ -21,6 +21,8 @@ import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
 import { OAuth } from './oauth.ts';
 import { Outlets } from './outlets.ts';
+import { nameOf } from './library-tools.ts';
+import { Notices } from './notices.ts';
 import { People, Sight, type Member } from './people.ts';
 import { Photos } from './photos.ts';
 import { Releases } from './release.ts';
@@ -89,6 +91,8 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   const outlets = new Outlets(store, sites, shelf, files, cards);
   const speech = new Speech(db, store, texts, files, config);
   const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, times);
+  const notices = new Notices(db, store, (post) => files.outside(cards.give(post)), (id) => { const space = store.get('space', id); return space ? nameOf(store, space) : ''; });
+  releases.onLive = (release) => notices.reached(release);
   const drafts = new Drafts(db, store, releases, sites, config);
   const exports = new Exports(store, texts, config, files);
   const unread = new UnreadEdits(store);
@@ -159,7 +163,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   }));
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; });
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, notices, (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; });
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     const frame = writeBody({ kind: BODY.update, ...change });
@@ -274,14 +278,14 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   };
 
   return {
-    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech,
+    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, releases, schedule, outlets, auth, agents, files, events, speech, lines, leave, hear, whoIs } = house;
+  const { store, texts, releases, schedule, outlets, auth, agents, files, events, speech, notices, lines, leave, hear, whoIs } = house;
   const { fetch: open, routes } = doors(house);
 
   async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
@@ -294,13 +298,13 @@ export function createApp(config: Config, under: Under) {
   return {
     config, store, texts, releases, auth, agents, files, lines, leave, hear, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
-    resume: () => { moveIn(store, config.origin); releases.resume(); events.resume(); },
+    resume: () => { moveIn(store, config.origin); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } events.stop(); },
     /** When a post is to go out, and sending it once that is come. */
     get next() { return schedule.next; },
     keepTime: () => schedule.run(),
     /** Whether something is going on that no request waits for. */
-    get busy() { return releases.busy || outlets.busy || files.busy || events.busy || speech.busy; },
+    get busy() { return releases.busy || outlets.busy || files.busy || events.busy || speech.busy || notices.busy; },
   };
 }

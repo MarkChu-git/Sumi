@@ -63,7 +63,9 @@ export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
 export interface VersionInfo { id: number; title: string; before: string; at: string }
 
 /** How a site is told of a post, and whether it can read them. */
-export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null }
+export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null; notices: Listener[] }
+/** Whoever is told when a post is out. */
+export interface Listener { id: string; name: string; address: string; chat: boolean; at: string | null; trouble: string | null }
 /** The repository of a site that is built from files, and how a page in it is written. */
 export interface Outlet { address: string; branch: string; generator: Generator; place: string; front: string }
 export type Generator = 'hugo' | 'hexo' | 'other';
@@ -151,6 +153,9 @@ export const api = {
 
   sites: () => get<{ sites: SiteLinks[] }>('sites').then(({ sites }) => sites),
   setHook: (space: string, hook: string) => ask<SiteLinks>('PATCH', `sites/${space}`, { hook }),
+  addListener: (space: string, url: string) => post<{ id: string; secret: string | null }>(`sites/${space}/notices`, { url }),
+  testListener: (space: string, id: string) => post<{ trouble: string | null }>(`sites/${space}/notices/${id}/test`),
+  dropListener: (space: string, id: string) => ask<SiteLinks>('DELETE', `sites/${space}/notices/${id}`),
   newSiteKey: (space: string) => post<{ key: string }>(`sites/${space}/key`).then(({ key }) => key),
   dropSiteKey: (space: string) => ask<SiteLinks>('DELETE', `sites/${space}/key`),
 

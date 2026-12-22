@@ -58,6 +58,8 @@ export const titled = (title: string) => t('“{title}”', { title });
 export function relay(text: string): string {
   const status = text.match(/^The site answered (\d+)$/u)?.[1];
   if (status) return t('The site answered {status}', { status });
+  const said = text.match(/^It answered (.+)$/u)?.[1];
+  if (said) return t('It answered {what}', { what: said });
   const path = text.match(/^Somebody else wrote (.+): delete it there to have it from here$/u)?.[1];
   if (path) return t('Somebody else wrote {path}: delete it there to have it from here', { path });
   return Object.hasOwn(zh, text) ? t(text as Words) : text;

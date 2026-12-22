@@ -108,6 +108,21 @@ CREATE TABLE IF NOT EXISTS sites (
   key TEXT
 ) STRICT;
 
+/* Whoever is told when a post of a site is out, and what they have not heard yet. */
+CREATE TABLE IF NOT EXISTS listeners (
+  id TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  url TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  told_at TEXT,
+  trouble TEXT
+) STRICT;
+CREATE TABLE IF NOT EXISTS notices (
+  id TEXT PRIMARY KEY,
+  listener TEXT NOT NULL,
+  said TEXT NOT NULL
+) STRICT;
+
 /* The pages a site built from files was given, each by the post it shows. */
 CREATE TABLE IF NOT EXISTS filed (
   space TEXT NOT NULL,
