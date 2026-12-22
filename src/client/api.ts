@@ -245,6 +245,7 @@ export const api = {
 
   share: (id: string, how: { open: boolean; remarks?: boolean; under?: boolean }) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
   /** A note by its link. Null when the link leads nowhere, or no longer does. */
+  shareAll: (space: string, how: { open: boolean; remarks?: boolean }) => post<{ shared: Shared | null }>(`spaces/${space}/share`, how),
   readNote: (key: string, page: string) => ask<GuestNote & { own?: string; library: GuestLibrary }>('GET', `note/${key}${onPage(page)}`, undefined, undefined, 'no-cache')
     .catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
   sayOnNote: (key: string, page: string, said: object) => post(`note/${key}/remarks${onPage(page)}`, said),

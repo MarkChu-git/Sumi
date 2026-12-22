@@ -111,3 +111,25 @@ test('a page made later is there, and one that is moved, put away or deleted is 
   await share({ open: false });
   expect((await at(key)).status).toBe(404);
 });
+
+test('a whole space goes by one link, and no other space with it', async () => {
+  apply('create', 'space-other', { name: 'Drawer', icon: '', kind: 'notes', order: 10, address: '', translation: '' }, 'space');
+  apply('create', 'page-other', { title: 'Letters', space: 'space-other', lang: 'en' });
+  const all = async (how: object, as = cookie) => await fetch(`${origin}/api/spaces/space-shelf/share`, { method: 'POST', headers: { origin, cookie: as }, body: JSON.stringify(how) });
+  expect((await all({ open: true }, '')).status).toBe(401);
+  const { shared: { key } } = await (await all({ open: true, remarks: false })).json() as { shared: { key: string } };
+  expect((await read(key)).space).toBe('Shelf');
+  expect((await read(key)).note.title).toBe('Above all');
+  expect(await names(key)).toEqual(['Above all', 'The book', 'One', 'Deep', 'Secret plans', 'Late']);
+  expect((await at(key, 'page-other')).status).toBe(404);
+  // By date it has no order to be read in, and the link waits until it has one.
+  apply('update', 'space-shelf', { sort: 'date' }, 'space');
+  expect((await at(key)).status).toBe(404);
+  apply('update', 'space-shelf', { sort: 'hand' }, 'space');
+  apply('update', 'page-above', { space: 'space-other' });
+  expect((await at(key)).status).toBe(404);
+  apply('update', 'page-above', { space: 'space-shelf' });
+  expect((await at(key, 'page-deep')).status).toBe(200);
+  await all({ open: false });
+  expect((await at(key)).status).toBe(404);
+});

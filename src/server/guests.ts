@@ -2,7 +2,7 @@
 // and, where the owner lets them, say something in the margin under a name they
 // give. Nobody checks that name, so it is only ever shown as a guest's.
 
-import { ID, notesIn, type Post, type Remark, type Shared } from '../shared/model.ts';
+import { ID, isByHand, notesIn, type Post, type Remark, type Shared, type Space } from '../shared/model.ts';
 import type { GuestNote, GuestRemark } from '../shared/protocol.ts';
 import { findPlace, findWords, makePlace, type Quoted, type Range } from '../shared/text/places.ts';
 import { readPostLink } from '../shared/text/posts.ts';
@@ -23,7 +23,7 @@ const PACE = { guest: [10, MINUTE], note: [120, 60 * MINUTE] } as const;
 
 export interface Guest { id: string; name: string }
 /** One page that a link leads to, what it was shared as, and every page the same link leads to. */
-export interface Lent { post: Post; shared: Shared; all: Post[] }
+export interface Lent { post: Post; shared: Shared; all: Post[]; space: Space | null }
 export type Trouble = 'gone' | 'closed' | 'name' | 'text' | 'place' | 'pace' | 'full' | 'theirs';
 type Said = { name?: unknown; id?: unknown; text?: unknown; parent?: unknown; at?: { from?: unknown; to?: unknown } | null; quote?: unknown };
 const tidy = (value: unknown) => String(value ?? '').normalize('NFC').replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/gu, ' ').trim();
@@ -37,13 +37,13 @@ export class Guests {
 
   // --- The link, which is the owner's ----------------------------------------------
 
-  /** Opens a note to whoever has its link, or shuts it. Opened again it has another. */
-  share(id: string, open: boolean, { remarks, under }: { remarks?: boolean; under?: boolean }, by: string): Shared | null | undefined {
-    const post = this.store.get('post', id);
-    if (!post) return undefined;
-    const now = post.shared;
+  /** Opens a note, or a whole space, to whoever has its link, or shuts it. Opened again it has another. */
+  share(model: 'post' | 'space', id: string, open: boolean, { remarks, under }: { remarks?: boolean; under?: boolean }, by: string): Shared | null | undefined {
+    const place = this.store.get(model, id);
+    if (!place) return undefined;
+    const now = place.shared ?? null;
     const next = open ? { key: now?.key ?? secret().slice(0, 20), at: now?.at ?? new Date().toISOString(), remarks: remarks ?? now?.remarks ?? true, under: under ?? now?.under ?? false } : null;
-    if (JSON.stringify(next) !== JSON.stringify(now)) this.store.set('post', id, { shared: next }, by);
+    if (JSON.stringify(next) !== JSON.stringify(now)) this.store.set(model, id, { shared: next }, by);
     return next;
   }
 
@@ -51,11 +51,14 @@ export class Guests {
   lent(key: string, page = ''): Lent | null {
     const posts = this.store.list('post');
     const first = posts.find((post) => post.shared?.key === key && !post.archivedAt);
-    if (!first) return null;
     const down = (post: Post): Post[] => [post, ...notesIn(posts, post.space, post.id).flatMap(down)];
-    const all = first.shared!.under ? down(first) : [first];
-    const post = page ? all.find(({ id }) => id === page) : first;
-    return post ? { post, shared: first.shared!, all } : null;
+    // What goes by date has nothing under it, and no first page.
+    const space = first ? null : this.store.list('space').find((one) => one.shared?.key === key && isByHand(one)) ?? null;
+    const shared = (first ?? space)?.shared;
+    if (!shared) return null;
+    const all = space ? notesIn(posts, space.id).flatMap(down) : shared.under ? down(first!) : [first!];
+    const post = page ? all.find(({ id }) => id === page) : all[0];
+    return post ? { post, shared, all, space } : null;
   }
 
   // --- Who it is --------------------------------------------------------------------
@@ -106,7 +109,7 @@ export class Guests {
   }
 
   read(lent: Lent, guest: Guest | null): GuestNote {
-    const { post, shared, all } = lent;
+    const { post, shared, all, space } = lent;
     const doc = this.store.doc(post.id);
     const node = this.texts.read(doc);
     const place = (remark: Remark): GuestRemark['at'] => {
@@ -123,7 +126,8 @@ export class Guests {
       note: { title: post.title, lang: post.lang, updatedAt: post.updatedAt },
       // As it reads now, with nothing in it of how it was written or what was taken out.
       text: this.linked(node.toJSON(), lent) as object,
-      pages: all.length > 1 ? all.map(({ id, title, lang, under }) => ({ id, title, lang, under: id === all[0]!.id ? '' : under })) : [],
+      space: space?.name ?? '',
+      pages: all.length > 1 ? all.map(({ id, title, lang, under }) => ({ id, title, lang, under: all.some((other) => other.id === under) ? under : '' })) : [],
       page: post.id,
       me: guest?.name ?? null,
       remarks: shared.remarks ? this.threads(post).map((remark): GuestRemark => ({

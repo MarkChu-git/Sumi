@@ -41,6 +41,8 @@ export class GuestRoom {
   /** All that the link leads to, and which of it this is. */
   pages: GuestNote['pages'] = [];
   page = '';
+  /** What the space is called, where all of one was shared. */
+  whole = '';
   remarks: Remark[] = [];
   /** The library's own kinds of blocks. */
   blocks: Block[] = [];
@@ -105,6 +107,7 @@ export class GuestRoom {
     this.own = seen.own ?? null;
     this.pages = seen.pages;
     this.page = seen.page;
+    this.whole = seen.space;
     this.name = seen.me;
     this.open = seen.remarks !== null;
     this.theirs = seen.remarks ?? [];

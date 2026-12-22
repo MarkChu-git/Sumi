@@ -217,6 +217,8 @@ export interface GuestNote {
   of: Pick<SettingsFields, 'name' | 'logo' | 'logoInk' | 'accent' | 'font'>;
   note: { title: string; lang: string; updatedAt: string };
   text: object;
+  /** The space, where all of one was shared. */
+  space: string;
   /** All that the link leads to, in order, with the shared one first. Empty when it is alone. */
   pages: { id: string; title: string; lang: string; under: string }[];
   /** Which of them this is. */

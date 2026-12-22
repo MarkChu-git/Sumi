@@ -2230,6 +2230,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .guest[data-pages] { display: grid; grid-template: auto minmax(0, 1fr) / 248px minmax(0, 1fr); }
 .guest[data-pages] > .head { grid-column: 1 / -1; }
 .guest-pages { padding: 8px 10px 24px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; color: var(--ink-2); }
+.guest-pages h2 { padding: 4px 8px 8px; font-weight: 550; color: var(--ink); }
 :is(.guest-pages, .guest-fold) .side-row { padding-left: calc(8px + var(--depth) * 14px); }
 .guest-fold { margin-bottom: 24px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink-2); }
 .guest-fold summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; list-style: none; cursor: pointer; }

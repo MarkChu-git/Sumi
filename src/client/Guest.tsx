@@ -159,11 +159,11 @@ function Note({ onTurn }: { onTurn: Turn }) {
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={beside || docked} onClick={() => { if (!narrow) setWanted(!beside); else if (docked) undock(); else goTo(threads[0]!.first.id); }}>{threads.length || undefined}</Button>
         )}
       </header>
-      {!narrow && pages.length > 0 && <nav className="guest-pages" aria-label={t('Contents')}><PageList pages={pages} now={room.page} onTurn={onTurn} /></nav>}
+      {!narrow && pages.length > 0 && <nav className="guest-pages" aria-label={t('Contents')}>{room.whole && <h2>{room.whole}</h2>}<PageList pages={pages} now={room.page} onTurn={onTurn} /></nav>}
       <div className="desk" data-side={beside ? 'margin' : 'none'}>
         <div ref={setScroller} className="scroll spread">
           <div className="page"><article className="column" onClick={follow}>
-            {narrow && pages.length > 0 && <details className="guest-fold"><summary>{t('Contents')}<Icon name="down" size={12} /></summary><nav aria-label={t('Contents')}><PageList pages={pages} now={room.page} onTurn={onTurn} /></nav></details>}
+            {narrow && pages.length > 0 && <details className="guest-fold"><summary>{room.whole || t('Contents')}<Icon name="down" size={12} /></summary><nav aria-label={t('Contents')}><PageList pages={pages} now={room.page} onTurn={onTurn} /></nav></details>}
             <h1 className="title" lang={note.lang}>{title}</h1>
             <p className="meta"><span>{lengthOf(words, note.lang)}</span><span>{t('Edited {when}', { when: ago(note.updatedAt) })}</span></p>
             <Writing
