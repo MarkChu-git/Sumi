@@ -2,7 +2,7 @@
 // shortest example of what a site has to do: show what is published, and carry
 // the release id so that Inkstone can see it arrived.
 
-import type { SettingsFields } from '../shared/model.ts';
+import { dirOf, type SettingsFields } from '../shared/model.ts';
 import { withFootnotes } from './body.ts';
 import type { Config } from './config.ts';
 import type { Published, PublishedText } from './release.ts';
@@ -48,6 +48,7 @@ li>p{margin:0 0 .25em}
 .prose .task-list-item>input{appearance:none;flex:none;width:16px;height:16px;margin:calc((1lh - 16px)/2) 0 0;font:inherit;border:1.5px solid color-mix(in oklab,var(--ink-3) 60%,transparent);border-radius:5px}
 .prose .task-list-item>input:checked{border-color:var(--accent);background:var(--accent)}
 .prose .task-list-item>input:checked::after{content:'';display:block;height:100%;background:var(--on-accent);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13'%3E%3Cpath d='M3 6.8l2.4 2.4L10 4.2' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+p,h1,h2,h3,h4{unicode-bidi:plaintext}pre{direction:ltr;text-align:left}
 blockquote{margin-inline:0;padding-inline-start:18px;border-inline-start:2px solid var(--line);color:var(--ink-2)}blockquote>p{margin:0 0 .6em}blockquote>p:last-child{margin:0}
 code{padding:.12em .36em;border-radius:5px;background:var(--fill);font:.875em var(--code)}
 pre{padding:14px 16px;border-radius:9px;background:var(--fill);font:13px/1.65 var(--code);overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}pre code{padding:0;background:none;font:inherit}
@@ -73,7 +74,7 @@ ul.posts{margin:28px 0 0;padding:0;list-style:none}ul.posts li{display:flex;gap:
 const letters = (font: Look['font']) => [...new Set(['sans', font])].filter((face) => face !== 'mono').map((face) => `<link rel="stylesheet" href="/faces/face-${face}.css">`).join('');
 
 const page = (lang: string, { accent, font }: Look, head: string, body: string) => `<!doctype html>
-<html lang="${escape(lang)}" data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font)}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
+<html lang="${escape(lang)}" dir="${dirOf(lang)}" data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font)}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 
 /** Published by an earlier version, a post names nobody. */
 const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {
