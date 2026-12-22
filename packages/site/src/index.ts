@@ -35,6 +35,8 @@ export interface Entry {
   noindex: boolean;
   canonical: string;
   words: number;
+  /** The text read out by a machine, which readers have to be told. Null when there is no reading. */
+  audio: { url: string; seconds: number; parts: { from: number; to: number; begins: string }[] } | null;
   /** Where readers find it, as set in Inkstone. */
   url: string | null;
 }
@@ -48,7 +50,7 @@ export interface Options {
   key: string;
 }
 /** What Inkstone calls about. */
-export interface Call { event: 'publish' | 'unpublish' | 'blocks'; release?: string; post?: { id: string; slug: string; url: string | null }; posts?: { id: string; slug: string }[] }
+export interface Call { event: 'publish' | 'unpublish' | 'blocks' | 'speech'; release?: string; post?: { id: string; slug: string; url: string | null }; posts?: { id: string; slug: string }[] }
 
 function entryOf(post: Post, lang: string): Entry {
   const text = post.texts[lang]!;
@@ -59,7 +61,7 @@ function entryOf(post: Post, lang: string): Entry {
     tags: post.tags.map(({ slug, name, names }) => ({ slug, name: names[lang] || name })), authors: post.authors,
     cover: post.shareImage, coverAlt: post.shareImageAlt, shareImage: text.seo.image ?? '',
     featured: post.featured, unlisted: post.visibility === 'unlisted', noindex: post.noindex || post.visibility === 'unlisted',
-    canonical: post.canonical, words: text.words, url: text.url,
+    canonical: post.canonical, words: text.words, audio: text.audio ?? null, url: text.url,
   };
 }
 
