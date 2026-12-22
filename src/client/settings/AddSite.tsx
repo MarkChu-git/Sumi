@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
+import { isDated } from '../../shared/model.ts';
 import { freeName } from '../../shared/spaces.ts';
 import { listed, relay, sentence, t } from '../../shared/words.ts';
 import { ask, askAgain, useSettled } from '../answers.ts';
@@ -14,7 +15,7 @@ import { Group } from '../parts.tsx';
 import { go, to } from '../route.ts';
 import { Button, say } from '../ui/ui.tsx';
 import { bring, untilSynced } from './bring.ts';
-import { failed, SwitchRow } from './parts.tsx';
+import { failed, SwitchRow, zoneHere } from './parts.tsx';
 
 const TYPED_MS = 500;
 const PATIENCE_MS = 20_000;
@@ -53,7 +54,7 @@ export function AddSite() {
   const count = whole?.posts.length ?? 0;
   const name = repository ?? (found?.name || url?.host.replace(/^www\./u, '') || '');
 
-  const spaceNow = (fields: { name: string; address: string }) => {
+  const spaceNow = (fields: { name: string; address: string; zone?: string }) => {
     const { spaces } = sync;
     return sync.createSpace({ kind: 'site', ...fields, name: freeName(fields.name, spaces), order: Math.max(0, ...spaces.map(({ order }) => order)) + 1 });
   };
@@ -71,7 +72,8 @@ export function AddSite() {
         await untilSynced(world, PATIENCE_MS);
         await api.connectOutlet(id, { address: url.href, key, branch: '', generator: '', place: '', front: '' });
       } else {
-        id = spaceNow({ name, address: (feed && patternOf(feed)) || `${found?.address ?? url.origin}/{slug}` });
+        const address = (feed && patternOf(feed)) || `${found?.address ?? url.origin}/{slug}`;
+        id = spaceNow({ name, address, zone: isDated(address) ? zoneHere() : '' });
         const space = sync.spaces.find((one) => one.id === id)!;
         if (takes && whole && count) {
           setStep(`0/${count}`);

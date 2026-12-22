@@ -69,6 +69,10 @@ git push -u origin main
 
 网站有多种语言的话，`hugo.toml` 里的 `defaultContentLanguage` 要和 Inkstone 设置里的第一种语言一致。
 
+## 旧网址跳转
+
+文章改了网址以后，Hugo 会在旧网址上生成一个跳转页，靠的是**文件开头**里的 `aliases: {former}` 这一行。如果仓库是在有这一行之前连接的，需要自己加上。
+
 ## 出了问题
 
 | 看到什么 | 怎么回事 |

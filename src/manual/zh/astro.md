@@ -93,6 +93,26 @@ export const collections = { blog };
 
 再写一篇，点**发布**。Inkstone 会访问部署钩子，托管平台重新构建网站，等网页真的出现以后，Inkstone 显示**已上线**。要多久看托管平台，通常一两分钟。
 
+## 旧网址跳转
+
+文章的 `former` 里是它用过的旧网址。在 `schema` 里加上 `former: z.array(z.string()).optional()`，再到 `src/pages/blog/[...slug].astro` 里给每个旧网址生成一个跳转页：
+
+```astro
+---
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.flatMap((post) => [
+    { params: { slug: post.id }, props: { post } },
+    ...(post.data.former ?? []).map((slug) => ({ params: { slug }, props: { post, moved: true } })),
+  ]);
+}
+
+const { post, moved } = Astro.props;
+if (moved) return Astro.redirect(`/blog/${post.id}/`, 301);
+const { Content } = await render(post);
+---
+```
+
 ## 用自己的样式预览草稿
 
 这一步可以不做。草稿页是打开时才生成的，所以网站要装了[适配器](https://docs.astro.build/zh-cn/guides/on-demand-rendering/)才行。做法写在[这个包的说明](https://github.com/TuuHub/inkstone/tree/main/packages/astro#drafts-in-your-own-theme)里。

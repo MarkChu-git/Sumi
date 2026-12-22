@@ -7,7 +7,7 @@ import * as React from 'react';
 
 import { CARDS } from '../../shared/blocks/cards.ts';
 import { CARD_SERVICE, hasThemes, readCard } from '../../shared/card.ts';
-import { MAIN, type SettingsFields, type Space } from '../../shared/model.ts';
+import { isDated, isZone, MAIN, type SettingsFields, type Space } from '../../shared/model.ts';
 import { t } from '../../shared/words.ts';
 import { ask, askAgain, useAskAgain } from '../answers.ts';
 import { api, type SiteLinks } from '../api.ts';
@@ -28,7 +28,7 @@ import { remove } from '../undo.ts';
 import { AddSite } from './AddSite.tsx';
 import { Authors } from './Authors.tsx';
 import { Accents } from './Look.tsx';
-import { failed, showWhole, SwitchRow } from './parts.tsx';
+import { failed, showWhole, SwitchRow, zoneHere } from './parts.tsx';
 
 /** Where one is added has an address like the others. No space goes by this name. */
 const NEW = 'new';
@@ -142,7 +142,8 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
   const usual = main ? library.site : { post: here, translation: `${here}/{lang}` };
   return (
     <Group name={t('Posts@site')}>
-      <Row name={t('Post address')} icon="link"><Line label={t('Post address')} placeholder={shortly(usual.post)} value={shortly(space.address)} check={pattern('{slug}')} onSave={(address) => set({ address })} /></Row>
+      <Row name={t('Post address')} icon="link"><Line label={t('Post address')} placeholder={shortly(usual.post)} value={shortly(space.address)} check={pattern('{slug}')} onSave={(address) => set({ address, ...(isDated(address) && !space.zone ? { zone: zoneHere() } : {}) })} /></Row>
+      {isDated(space.address || usual.post) && <Row name={t('Time zone')} icon="clock"><Line label={t('Time zone')} placeholder="UTC" value={space.zone ?? ''} check={(zone) => (!zone || isZone(zone) ? { good: zone } : { bad: t('Not a time zone') })} onSave={(zone) => set({ zone })} /></Row>}
       {(languages.length > 1 || space.translation) && (
         <Row name={t('Translation address')} icon="tongue"><Line label={t('Translation address')} placeholder={shortly(space.address || usual.translation)} value={shortly(space.translation)} check={pattern('{slug}', '{lang}')} onSave={(translation) => set({ translation })} /></Row>
       )}

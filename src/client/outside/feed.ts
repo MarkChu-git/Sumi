@@ -52,14 +52,24 @@ export function readFeed(text: string, home: string): Shelf {
 /** Whether there is more to take over than names. */
 export const hasTexts = (shelf: Shelf): Shelf => ({ ...shelf, posts: shelf.posts.filter(({ html }) => html) });
 
+/** `/2026/06/01/` said as a pattern, where that is the day it went out, on whichever side of midnight. */
+function undated(path: string, publishedAt: string | null): string {
+  const days = publishedAt ? [0, -12, 12].map((hours) => new Date(Date.parse(publishedAt) + hours * 60 * 60_000).toISOString().split(/[-T]/u)) : [];
+  for (const marks of [['{year}', '{month}', '{day}'], ['{year}', '{month}'], ['{year}']]) {
+    const day = days.map((parts) => `/${parts.slice(0, marks.length).join('/')}/`).find((one) => path.includes(one));
+    if (day) return path.replace(day, `/${marks.join('/')}/`);
+  }
+  return path;
+}
+
 /** Where on the site a post is, when they all lie side by side: `https://example.com/blog/{slug}`. */
 export function patternOf(shelf: Shelf): string {
-  const all = new Set(shelf.posts.flatMap(({ address, slug }) => {
+  const all = new Set(shelf.posts.flatMap(({ address, slug, publishedAt }) => {
     const url = address ? URL.parse(address) : null;
     if (!url || !slug) return [];
     const steps = url.pathname.split('/');
     const at = steps.findLastIndex(Boolean);
-    return [`${url.origin}${steps.slice(0, at).join('/')}/{slug}${/\.html?$/iu.exec(steps[at]!)?.[0] ?? ''}${steps.slice(at + 1).length ? '/' : ''}`];
+    return [`${url.origin}${undated(`${steps.slice(0, at).join('/')}/`, publishedAt)}{slug}${/\.html?$/iu.exec(steps[at]!)?.[0] ?? ''}${steps.slice(at + 1).length ? '/' : ''}`];
   }));
   return all.size === 1 ? [...all][0]! : '';
 }

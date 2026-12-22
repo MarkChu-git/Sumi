@@ -58,6 +58,14 @@ From then on publishing commits a Markdown file there, and unpublishing takes it
 
 What you write after publishing stays with you until you press **Update**. Readers keep the version that went out.
 
+## Change the address
+
+A new address in the properties goes out with the next **Update**, and the old one does not have to die. On Inkstone's own pages it leads to the new one. A site of yours is told the former addresses with each post: how to use them is in the guides for [Next.js](nextjs.md#lead-old-addresses-on), [Astro](astro.md#lead-old-addresses-on) and [Hugo](hugo.md#lead-old-addresses-on).
+
+## Follow along
+
+Inkstone's own pages have a feed at `/read/feed.xml`, and a map for search engines at `/read/sitemap.xml`. Unlisted posts are in neither.
+
 ## Take a post back
 
 **Unpublish** removes the page. The post stays here as a draft. Copies in search engines and feed readers are out of reach and can stay for a while.

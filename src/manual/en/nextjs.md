@@ -179,6 +179,17 @@ Then tell Inkstone where the site is, under **Settings, Sites**:
 
 Write a second post and press **Publish**. When the page is really there, Inkstone says **Live**. That takes a few seconds, as nothing has to be built anew. The first visit to the list after that may still show the old one, the next shows the new.
 
+## Lead old addresses on
+
+A post asked for by an address it had before still comes, with the one it has now. In `app/blog/[slug]/page.tsx`, send the reader there: take `permanentRedirect` from `next/navigation` as well, and begin the page like this:
+
+```tsx
+const { slug } = await params;
+const post = await getPost(slug);
+if (!post) notFound();
+if (post.slug !== slug) permanentRedirect(`/blog/${post.slug}`);
+```
+
 ## See drafts in your own design
 
 This is optional. In `app/draft/[key]/[lang]/page.tsx`:

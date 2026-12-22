@@ -8,6 +8,7 @@ import { SetRow } from '../parts.tsx';
 import { say, Switch } from '../ui/ui.tsx';
 
 export const failed = (): void => void say(t('That did not work, try again'), { bad: true });
+export const zoneHere = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 /** For what comes up at the foot of a page, and is only there once. */
 export const showWhole = (element: HTMLElement | null): void => element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 

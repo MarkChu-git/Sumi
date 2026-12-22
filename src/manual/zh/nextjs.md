@@ -179,6 +179,17 @@ export const POST = ink.hook(() => revalidateTag('inkstone', 'max'));
 
 再写一篇，点**发布**。网页真的出现以后，Inkstone 会显示**已上线**。网站不用重新构建，几秒就好。之后第一次打开列表页，看到的可能还是旧的，再开就是新的。
 
+## 旧网址跳转
+
+用旧网址也能读到文章，返回的 `slug` 是现在的网址。在 `app/blog/[slug]/page.tsx` 里让读者跳过去：从 `next/navigation` 多引入一个 `permanentRedirect`，页面开头改成这样：
+
+```tsx
+const { slug } = await params;
+const post = await getPost(slug);
+if (!post) notFound();
+if (post.slug !== slug) permanentRedirect(`/blog/${post.slug}`);
+```
+
 ## 用自己的样式预览草稿
 
 这一步可以不做。新建 `app/draft/[key]/[lang]/page.tsx`：

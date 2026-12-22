@@ -19,7 +19,8 @@ Many feeds only give the latest posts. To bring all of them, [import an export](
 
 | Row | What it does |
 | --- | --- |
-| Post address | Where your site shows a post, with `{slug}` in the place of its name. Inkstone looks there to see whether a post is live. |
+| Post address | Where your site shows a post, with `{slug}` in the place of its name. Inkstone looks there to see whether a post is live. With the date in it: `{year}`, `{month}` and `{day}`. |
+| Time zone | Only with the date in the address: where a day begins and ends. The same as on your site. |
 | Translation address | The same for a translation, with `{lang}` as well. |
 | Draft preview | A page of your site that shows drafts. Without one, the preview puts the draft into [a page you have published](#the-preview-in-your-own-design). |
 | Share images | Draws the [picture for shared links](publish.md#the-picture-where-it-is-shared). |

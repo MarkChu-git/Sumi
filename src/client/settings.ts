@@ -55,7 +55,7 @@ const ROWS: [Section, string, string][] = [
   ['site', t('Name@site'), 'site name title mingcheng 名称 名字'],
   ['site', t('Icon'), 'logo icon mark tubiao 标志'],
   ['site', t('Site colour'), 'accent color colour yanse 颜色 强调色'],
-  ['site', t('Post address'), 'address url link domain wangzhi yuming duijie 网址 域名 对接'],
+  ['site', t('Post address'), 'address url link domain time zone wangzhi yuming shiqu duijie 网址 域名 时区 对接'],
   ['site', t('Draft preview'), 'draft preview yulan 预览'],
   ['site', t('Deploy after publishing'), 'deploy hook webhook build bushu gouzi 部署'],
   ['site', t('Share images'), 'og ogis share card cover fenxiang fengmian 分享 封面 卡片'],

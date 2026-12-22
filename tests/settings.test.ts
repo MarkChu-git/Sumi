@@ -210,6 +210,9 @@ test('its feed is read into posts that keep their addresses', async () => {
     expect(patternOf(atom)).toBe('https://a.example/{slug}.html');
     const mixed = { ...shelf, posts: [...shelf.posts, ...atom.posts] };
     expect(patternOf(mixed)).toBe('');
+    // The day in the address is that of the site, which may be the one after.
+    const days = { ...shelf, posts: ([['2026/06/01/one', '2026-06-01T10:00:00.000Z'], ['2026/07/01/two', '2026-06-30T20:00:00.000Z']] as const).map(([path, publishedAt]) => ({ ...shelf.posts[0]!, slug: path.split('/').at(-1)!, address: `https://a.example/${path}/`, publishedAt })) };
+    expect(patternOf(days)).toBe('https://a.example/{year}/{month}/{day}/{slug}/');
     expect(readFeed('<html>', 'https://a.example/').posts).toEqual([]);
   } finally {
     globals.DOMParser = before;

@@ -93,6 +93,26 @@ Make a deploy hook at the host. That is an address which builds the site anew wh
 
 Write a second post and press **Publish**. Inkstone calls the hook, the host builds the site, and when the page is really there, Inkstone says **Live**. How long that takes is up to the host, often a minute or two.
 
+## Lead old addresses on
+
+A post says in `former` which addresses it had before. Add `former: z.array(z.string()).optional()` to the `schema`, and in `src/pages/blog/[...slug].astro` make a page for each that leads to the post:
+
+```astro
+---
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.flatMap((post) => [
+    { params: { slug: post.id }, props: { post } },
+    ...(post.data.former ?? []).map((slug) => ({ params: { slug }, props: { post, moved: true } })),
+  ]);
+}
+
+const { post, moved } = Astro.props;
+if (moved) return Astro.redirect(`/blog/${post.id}/`, 301);
+const { Content } = await render(post);
+---
+```
+
 ## See drafts in your own design
 
 This is optional, and needs a site with an [adapter](https://docs.astro.build/en/guides/on-demand-rendering/), as the page is made when it is asked for. How is in [the package](https://github.com/TuuHub/inkstone/tree/main/packages/astro#drafts-in-your-own-theme).
