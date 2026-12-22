@@ -231,6 +231,12 @@ CREATE TABLE IF NOT EXISTS people (
   may TEXT NOT NULL DEFAULT 'publish',
   without TEXT,
   spaces TEXT,
+  /* What was shared with them one by one: shared/may.ts. */
+  places TEXT,
+  /* Whether they may put something to agents that see more than they do. */
+  agents INTEGER NOT NULL DEFAULT 0,
+  /* Not before they have said who they are. */
+  met INTEGER NOT NULL DEFAULT 1,
   /* How far the log was when what they may see last changed: a copy from before then is not theirs any more. */
   let_in INTEGER NOT NULL DEFAULT 0,
   /* They are gone, but what they wrote still says who it was. */
@@ -339,7 +345,7 @@ const SINCE: Record<string, Record<string, string>> = {
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
   links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
-  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT' },
+  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT', places: 'TEXT', agents: 'INTEGER NOT NULL DEFAULT 0', met: 'INTEGER NOT NULL DEFAULT 1' },
   agents: { spaces: 'TEXT', without: 'TEXT', asks: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
   // What the change took the place of, and what its writer sent where it came to something else.

@@ -75,7 +75,7 @@ function AsAuthor({ person }: { person: Person }) {
   const world = useWorld();
   const { authors } = useSettings();
   const mine = authors.find((author) => author.person === person.id);
-  if (!allows(world, 'manage', true)) return null;
+  if (!allows(world, 'manage', 'all')) return null;
   const save = (set: Partial<Author>) => world.sync.set({
     authors: mine ? authors.map((author) => (author === mine ? { ...author, ...set } : author)) : [...authors, { ...newAuthor(person), ...set }],
   });
@@ -93,7 +93,7 @@ const isPhone = ({ device }: Device) => /iPhone|iPad|Android/u.test(device);
 export function Account() {
   const me = useQuery(ask.me);
   const person = me.data;
-  const { sync } = useWorld();
+  const { sync, library } = useWorld();
   const { data: seen } = useQuery(ask.devices);
   const [dialog, setDialog] = React.useState<'password' | 'link' | null>(null);
   const [all, setAll] = React.useState(false);
@@ -122,6 +122,8 @@ export function Account() {
   const leave = async () => {
     const waits = sync.status !== 'synced' || (await Promise.all([sync.unsent(), filesWaiting()]).catch(() => [true])).some(Boolean);
     if (waits && !await sure(t('Sign out?'), t('Sign out'), t('Some changes are not synced yet and will be lost'))) return;
+    // Invited by a link that is good once, and with nothing to come back with.
+    if (person && seen && !person.password && !passkeys.length && !await sure(t('Sign out?'), t('Sign out'), t('You have no way to sign in yet, so you would need a new link'))) return;
     void api.logout().catch(() => undefined).then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
       forgetPrefs();
@@ -140,10 +142,10 @@ export function Account() {
             <AsAuthor person={person} />
           </Group>
           <Group name={t('Sign-in')}>
-            <Row name={t('Email')} icon="mail"><Line label={t('Email')} value={person.email} check={needed} onSave={(email) => rename({ email })} /></Row>
+            <Row name={t('Email')} icon="mail"><Line label={t('Email')} value={person.email} placeholder={t('Not set')} check={(email) => (email || !(person.password || library.owner) ? { good: email } : { bad: t('Required') })} onSave={(email) => rename({ email })} /></Row>
             <Row name={t('Password')} icon="lock">
               {person.password && passkeys.length > 0 && <Button onClick={() => void api.dropPassword().then(() => { askAgain(ask.me); say(t('Removed')); }, failed)}>{t('Remove')}</Button>}
-              <Button kind="plain" onClick={() => setDialog('password')}>{person.password ? t('Change@password') : t('Set@password')}</Button>
+              <Button kind="plain" onClick={() => (person.email ? setDialog('password') : say(t('Fill in your email first'), { bad: true }))}>{person.password ? t('Change@password') : t('Set@password')}</Button>
             </Row>
             <Row name={t('Passkey')} icon="key">
               {passkeys.length > 0 && (

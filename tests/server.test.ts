@@ -629,7 +629,7 @@ test('an account is a name, an address and a way in that needs no mail', async (
   expect(await (await post('/api/account', { name: ' ', email: 'lin@example.com' })).json()).toEqual({ error: 'name' });
   for (const email of ['', 'lin', 'lin@localhost', 'a b@example.com', 'lin@@example.com']) expect(await (await post('/api/account', { name: '林一', email })).json()).toEqual({ error: 'email' });
   const authors = app.store.settings.authors.length;
-  expect(await (await post('/api/account', { site: '海边', name: '林一', email: ' Lin@Example.com ' })).json()).toEqual({ person: { id: 'owner', name: '林一', email: 'lin@example.com', password: false, avatar: expect.stringMatching(/^\/face\//u) } });
+  expect(await (await post('/api/account', { site: '海边', name: '林一', email: ' Lin@Example.com ' })).json()).toEqual({ person: { id: 'owner', name: '林一', email: 'lin@example.com', password: false, avatar: expect.stringMatching(/^\/face\//u), isNew: false } });
   expect(app.store.settings.name).toBe('海边');
   expect(app.store.settings.authors.length).toBe(Math.max(1, authors));
   // Later changes leave the site and its authors alone.
@@ -973,7 +973,7 @@ test('a note is read by whoever has its link, and guests speak under a name they
   const first = (await share(true))!;
   expect(first).toMatchObject({ remarks: true });
   expect((await share(true, true))!.key).toBe(first.key);
-  expect((await post('/api/posts/post-one-1/share', { open: true })).status).toBe(404);
+  expect((await post('/api/posts/post-none-1/share', { open: true })).status).toBe(404);
 
   let guest = '';
   const at = (key: string, path = '', init: RequestInit = {}, as = guest) => fetch(`${origin}/api/note/${key}${path}`, { ...init, headers: { cookie: as, ...init.headers as Record<string, string> } });

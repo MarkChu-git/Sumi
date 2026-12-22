@@ -40,7 +40,7 @@ export function openFirst(world: World): void {
   switch (prefs().opens) {
     case 'waiting': return go(to.shelf('waiting'), 'replace');
     case 'new': {
-      if (!allows(world, 'write')) return;
+      if (!allows(world, 'write', MAIN)) return;
       // The one that was opened the last time and never written in will do.
       const blank = sync.posts.find((post) => isBlank(world, post));
       return blank ? go(to.post(blank.id), 'replace') : newPost(world);

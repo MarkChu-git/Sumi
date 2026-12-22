@@ -68,6 +68,12 @@ export interface SpaceFields {
 }
 /** The one that is always there: the site this server was set up for. */
 export const MAIN = 'default';
+/**
+ * Where a post seems to be kept to somebody it was shared with alone: they are
+ * not told of the space it is in.
+ */
+export const LENT = { site: 'shared-site', notes: 'shared-notes' } as const;
+export const isLent = (space: string): boolean => space === LENT.site || space === LENT.notes;
 export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '' };
 
 /** How far along a draft is, in the order it goes through them. Once it is out, the site tells. */

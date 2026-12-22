@@ -72,7 +72,7 @@ const PLACES: [string, string, string][] = [
 /** What was found in the files, and what is to become of it. */
 function Found({ shelf, onDone, onLeave }: { shelf: Shelf; onDone: (done: Imported) => void; onLeave: () => void }) {
   const world = useWorld();
-  const spaces = useSpaces();
+  const spaces = useSpaces().filter(({ id }) => allows(world, 'write', id));
   const [home, setHome] = React.useState(() => (world.library.site.post.startsWith(world.library.origin) ? '' : URL.parse(world.library.site.post)?.origin ?? ''));
   const [fetchFiles, setFetchFiles] = React.useState(true);
   const [adopt, setAdopt] = React.useState(true);
@@ -195,7 +195,7 @@ export function Data() {
   const world = useWorld();
   return (
     <>
-      {allows(world, 'manage', true) && <Storage />}
+      {allows(world, 'manage', 'all') && <Storage />}
       {world.library.owner && <Backups />}
       <Import />
       <Export />

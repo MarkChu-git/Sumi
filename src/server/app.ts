@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 import { isBody, postOfBody } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
-import { Auth, may, OWNER } from './auth.ts';
+import { Auth, OWNER } from './auth.ts';
 import type { Backups } from './backup.ts';
 import { Shelf } from './blocks.ts';
 import { Cards } from './cards.ts';
@@ -113,7 +113,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
     const person = auth.personIn(line.session);
     const me = person && people.member(person);
     if (!me) return null;
-    const end = { me, sight: new Sight(store, me.spaces) };
+    const end = { me, sight: new Sight(store, me) };
     ends.set(line, end);
     return end;
   }
@@ -127,7 +127,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   }
   const introduce = () => tell(({ me }) => youAre(me));
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
-  const youAre = ({ id, may: level, without, spaces }: Member): FromServer => ({ type: 'you', you: { id, may: level, without, spaces, people: people.names(), faces: people.looks() } });
+  const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', you: { id, may, without, spaces, places, ...people.known(me) } }; };
   const photos = new Photos(config);
   const likes = (person: string): FromServer => ({ type: 'prefs', prefs: prefs.of(person) });
   /** Every page of theirs that is open turns at once. Says what is wrong with it, or nothing. */
@@ -165,6 +165,8 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
     const theirs = sight.actions(actions);
     return theirs.length ? { type: 'sync', actions: theirs } : null;
   }));
+  // Whoever sees a post is known to the others who do, and that is not the same in another space.
+  store.onActions((actions) => { if (actions.some(({ model, op, set }) => model === 'post' && op === 'update' && 'space' in set) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
   const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null)));
@@ -236,7 +238,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
       let done: ReturnType<typeof store.apply>;
       try {
         const trouble = people.trouble(me, message.tx);
-        done = trouble ? { refused: trouble } : store.apply(message.tx, me.id, may(me, 'delete'));
+        done = trouble ? { refused: trouble } : store.apply(message.tx, me.id, people.clears(me, message.tx));
       } catch (error) {
         // A full disk is no reason to hang up: the page keeps it, and the rest may go through.
         console.error('Not put by:', message.tx.id, error);
@@ -264,10 +266,12 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   function answerBody(line: Line, frame: ReturnType<typeof readBody>, { me, sight }: { me: Member; sight: Sight }): void {
     // One they may not see is answered as one that is not there.
     const there = sight.post(postOfBody(frame.body));
-    if (there && frame.kind !== BODY.ask && !may(me, 'write')) {
+    if (there && frame.kind !== BODY.ask && !people.writes(me, frame.body)) {
       line.send(JSON.stringify({ type: 'barred', body: frame.body } satisfies FromServer));
     } else if (frame.kind === BODY.ask) {
-      const { rev, state } = there ? store.body(frame.body) : { rev: 0, state: Y.encodeStateAsUpdate(new Y.Doc()) };
+      const { rev, state: kept } = there ? store.body(frame.body) : { rev: 0, state: Y.encodeStateAsUpdate(new Y.Doc()) };
+      // Letters that were typed and deleted lie in it for a while, and are not for somebody who came later.
+      const state = there && sight.since(postOfBody(frame.body)) ? Y.encodeStateAsUpdate(store.docFrom(kept)) : kept;
       line.send(writeBody({
         kind: BODY.answer, body: frame.body, rev,
         data: frame.data.length ? Y.diffUpdate(state, frame.data) : state,

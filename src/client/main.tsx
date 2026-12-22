@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { tongue } from '../shared/words.ts';
 import { answers } from './answers.ts';
 import { api, type Library, type Me } from './api.ts';
-import { App } from './App.tsx';
+import { App, keepUnsent } from './App.tsx';
 import { GuestDoor } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
 import { DocsDoor, ready } from './Docs.tsx';
@@ -66,12 +66,14 @@ function Root() {
     const asked = window.location.pathname !== '/login' ? api.me().catch(() => null) : api.me();
     // Known here already: open from this browser's copy and ask on the way.
     if (kept && window.location.pathname !== '/login') {
-      setWorld(await openWorld(JSON.parse(kept) as Library));
+      const opened = await openWorld(JSON.parse(kept) as Library);
+      setWorld(opened);
       const answer = await asked;
       if (answer?.in) {
         localStorage.setItem(KEPT, JSON.stringify(answer));
         if ((answer.person?.id ?? 'owner') !== ((JSON.parse(kept) as Library).person?.id ?? 'owner') && !isNew(answer)) return window.location.reload();
       }
+      if (answer && !answer.in) void keepUnsent(opened);
       if (answer && (!answer.in || isNew(answer))) stop(answer);
       return;
     }
@@ -87,7 +89,7 @@ function Root() {
   // The session ran out while the page was open.
   React.useEffect(() => world?.sync.subscribe(() => {
     if (world.sync.status === 'signed-out') void api.me().then((answer) => {
-      if (!answer.in) return stop(answer);
+      if (!answer.in) { void keepUnsent(world); return stop(answer); }
       // Somebody else came in through another tab. This one still has the copy of who was here before.
       if (answer.person?.id !== world.library.person?.id) { localStorage.setItem(KEPT, JSON.stringify(answer)); window.location.reload(); }
     });

@@ -110,7 +110,7 @@ function NewPosts() {
   const world = useWorld();
   const { authors } = useSettings();
   const { author } = usePrefs();
-  const manages = allows(world, 'manage', true);
+  const manages = allows(world, 'manage', 'all');
   if (!manages && !authors.length) return null;
   const mine = authors.find(({ id }) => id === author) ?? authors[0];
   return (

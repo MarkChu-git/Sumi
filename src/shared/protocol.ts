@@ -11,7 +11,7 @@
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 
-import type { Ability, Permission } from './may.ts';
+import type { Ability, Lent, Permission } from './may.ts';
 import type { ModelName, Remark, SettingsFields, Writable } from './model.ts';
 import type { Prefs } from './prefs.ts';
 
@@ -102,7 +102,9 @@ export interface You {
   without: Ability[];
   /** The spaces they are let into, or null for all there are and will be. Whatever a page has from others is not theirs to keep. */
   spaces: string[] | null;
-  /** The name of everybody who writes or wrote here, by id. */
+  /** The spaces and posts that were shared with them one by one, each with a level of its own. */
+  places: Record<string, Lent>;
+  /** The name of everybody who writes or wrote here and whom they are to know of, by id. */
   people: Record<string, string>;
   /** What each looks like: shared/face/address.ts. */
   faces: Record<string, string>;
