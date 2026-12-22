@@ -1093,6 +1093,7 @@ button.agent-top:hover { background: var(--hover); }
 .set-key > div { display: flex; gap: 6px; }
 .set-key > div:last-child { justify-content: flex-end; }
 .set-key > div:not(:last-child) > .button { margin-left: -10px; }
+.set-more { display: grid; gap: 12px; }
 .set-key label { display: grid; gap: 6px; }
 .set-key textarea.set-code { height: auto; padding-block: 8px; font: 13px/1.6 var(--code); resize: vertical; white-space: pre; }
 .set-bad { margin-left: 10px; color: var(--danger); }
@@ -1721,6 +1722,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-html-source .area { min-height: 92px; padding: 14px 16px; border-radius: 9px; background: var(--hover); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 55%, transparent); font: 13px/1.65 var(--code); }
 /* --- As readers will see it ---------------------------------------------------------------------- */
 
+.publish-time, .views { animation: unfold 180ms var(--ease); }
 .views { display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; height: 40px; padding: 0 12px; }
 .views .tabs button { display: flex; align-items: center; gap: 6px; }
 .desk { position: relative; }
