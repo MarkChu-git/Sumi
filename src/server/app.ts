@@ -328,7 +328,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, releases, schedule, outlets, auth, agents, files, exports, events, speech, notices, lines, leave, hear, whoIs } = house;
+  const { store, texts, releases, schedule, outlets, auth, agents, files, exports, events, speech, notices, oauth, backups, lines, leave, hear, whoIs } = house;
   const { fetch: open, routes } = doors(house);
 
   async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
@@ -339,7 +339,7 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, releases, auth, agents, files, exports, lines, leave, hear, fetch, routes,
+    config, store, texts, releases, auth, agents, files, exports, speech, notices, outlets, oauth, backups, lines, leave, hear, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); store.sweep(); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */

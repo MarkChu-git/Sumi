@@ -12,6 +12,7 @@ import { former, lead } from './addresses.ts';
 import type { Audio } from '../shared/speech.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
+import type { Heading } from './headings.ts';
 import type { Outlets } from './outlets.ts';
 import { looksIn } from './people.ts';
 import type { Sites } from './sites.ts';
@@ -28,6 +29,8 @@ export interface PublishedText {
   html: string;
   /** Where the blocks are in it. Not for the site: see `Shelf.give`. */
   blocks?: Placed[];
+  /** Put in as it is read out: see headings.ts. */
+  headings?: Heading[];
   markdown: string;
   words: number;
   url: string | null;
@@ -221,7 +224,7 @@ export class Releases {
           title: (main ? post.title : post[`title:${lang}`]) ?? '',
           excerpt: (main ? post.excerpt : post[`excerpt:${lang}`]) ?? '',
           seo: said(post, lang, opening),
-          ...this.shelf.finish(node),
+          ...this.shelf.finish(node, lang),
           markdown: this.texts.toMarkdown(node),
           words: this.texts.words(node),
           url: this.url(post, lang),

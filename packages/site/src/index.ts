@@ -3,9 +3,9 @@
 // so caching stays with the site, which has its own ways.
 
 import { withFootnotes } from '../../../src/server/body.ts';
-import { following, reach, type Fields, type Post } from '../../reach.ts';
+import { following, reach, type Fields, type Heading, type Post } from '../../reach.ts';
 
-export type { Fields, Post, Text } from '../../reach.ts';
+export type { Fields, Heading, Post, Text } from '../../reach.ts';
 
 /** What a list and a page's head want to know. Plain values only, so any cache can hold it. */
 export interface Entry {
@@ -45,7 +45,11 @@ export interface Entry {
   fields: Fields;
 }
 /** With its text, finished. Which version it is stands in it too, for Inkstone to see when it is live. */
-export interface Whole extends Entry { html: string }
+export interface Whole extends Entry {
+  html: string;
+  /** Those in the text, in order, for its contents: `#id` leads to one. */
+  headings: Heading[];
+}
 
 export interface Options {
   /** Where Inkstone is. */
@@ -97,7 +101,7 @@ export function inkstone({ url, key }: Options) {
       const { post } = await response.json() as { post: Post };
       // The API also knows a post by its id: not an address for readers.
       const text = post.slug === slug || post.former?.includes(slug) ? post.texts[lang ?? post.lang] : undefined;
-      return text ? { ...entryOf(post, lang ?? post.lang), html: `${withFootnotes(text.html)}<div hidden data-inkstone-release="${post.release}"></div>` } : null;
+      return text ? { ...entryOf(post, lang ?? post.lang), headings: text.headings ?? [], html: `${withFootnotes(text.html)}<div hidden data-inkstone-release="${post.release}"></div>` } : null;
     },
 
     /** For the page set as Draft page in Inkstone: the post as it stands. Null when it is no longer open. */
@@ -106,7 +110,7 @@ export function inkstone({ url, key }: Options) {
       if (!response.ok) return null;
       const { post } = await response.json() as { post: Post };
       const chosen = lang && post.texts[lang] ? lang : post.lang;
-      return { ...entryOf(post, chosen), noindex: true, html: `${withFootnotes(post.texts[chosen]!.html)}${following(origin)}` };
+      return { ...entryOf(post, chosen), noindex: true, headings: post.texts[chosen]!.headings ?? [], html: `${withFootnotes(post.texts[chosen]!.html)}${following(origin)}` };
     },
 
     /** Answers the deploy hook: does something when Inkstone says that posts changed, and nothing for anybody else. */
