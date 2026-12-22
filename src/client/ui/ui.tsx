@@ -174,11 +174,13 @@ export function fadeOut(element: HTMLElement): void {
   void shade.animate({ opacity: 0, scale: 0.98 }, { duration: 90, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => shade.remove());
 }
 
-/** Something that opens downwards in its place and closes the same way. */
+/** Something that opens downwards in its place and closes the same way, with what was last in it. */
 export function Unfold({ open, className, children }: { open: boolean; className?: string; children: React.ReactNode }) {
   const box = React.useRef<HTMLDivElement>(null);
   const [here, setHere] = React.useState(open);
   const was = React.useRef(open);
+  const last = React.useRef(children);
+  if (open) last.current = children;
   if (open && !here) setHere(true);
   React.useLayoutEffect(() => {
     const element = box.current;
@@ -197,7 +199,7 @@ export function Unfold({ open, className, children }: { open: boolean; className
     );
     if (!open) moving.onfinish = () => setHere(false);
   }, [open]);
-  return here ? <div ref={box} className={className} inert={!open}>{children}</div> : null;
+  return here ? <div ref={box} className={className} inert={!open}>{last.current}</div> : null;
 }
 
 /** A place on the screen, for what opens where the pointer was. */

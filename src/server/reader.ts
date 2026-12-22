@@ -61,7 +61,7 @@ pre{padding:14px 16px;border-radius:10px;background:color-mix(in oklab,var(--pag
 :where(.prose)>pre{margin-block:1.4em}pre:has(>.lines){display:grid;grid-template-columns:auto minmax(0,1fr);padding:0}pre>.lines{min-width:48px;padding:14px 16px;font-size:12px;line-height:22.1px;color:var(--ink-3);opacity:.55;text-align:end;font-variant-numeric:tabular-nums;user-select:none}pre>.lines+code{padding:14px 16px 14px 0;border-radius:0;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .ink-key{color:light-dark(#8a4a7d,#cfa0c6)}.ink-text{color:light-dark(#3c7350,#9cc7a6)}.ink-value{color:light-dark(#a05a26,#dda97c)}.ink-name{color:light-dark(#3f5fa8,#9db4e6)}.ink-type{color:light-dark(#2c7480,#8cc3cb)}.ink-mark{color:light-dark(#7a6424,#cdb987)}.ink-quiet{color:var(--ink-3)}.ink-added{color:light-dark(#3c7350,#93c3a0);background:light-dark(rgb(60 115 80/.12),rgb(147 195 160/.15))}.ink-removed{color:light-dark(#a8402f,#e29283);background:light-dark(rgb(168 64 47/.07),rgb(226 146 131/.1))}
 hr{margin:2em 0;border:0;border-top:1px solid var(--line)}
-img,video,iframe{max-width:100%}img,video{height:auto}iframe{width:100%;border:0;border-radius:8px}
+body{overflow-x:clip}img,video,iframe,svg{max-width:100%}img,video{height:auto}iframe{width:100%;border:0;border-radius:8px}
 :where(.prose)>:is(figure,.kg-card){margin:1.6em 0}
 .kg-image-card img{display:block;margin-inline:auto;border-radius:8px}.kg-image-card:not(.kg-width-wide,.kg-width-full) img{width:auto;max-height:78vh}.kg-image-card:is(.kg-width-wide,.kg-width-full) img{width:100%}
 @media(min-width:960px){.prose>.kg-width-wide{margin-inline:-80px}.prose>.kg-width-full{margin-inline:calc(376px - 50vw)}}
@@ -80,7 +80,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px}ul.posts{marg
 /** Letters that come as files are only asked for where they are used. Inter is what stands beside any of them. */
 const letters = (font: Look['font']) => [...new Set(['sans', font])].filter((face) => face !== 'mono').map((face) => `<link rel="stylesheet" href="/faces/face-${face}.css">`).join('');
 
-const page = (lang: string, { accent, font }: Look, head: string, body: string) => `<!doctype html>
+export const page = (lang: string, { accent, font }: Look, head: string, body: string) => `<!doctype html>
 <html lang="${escape(lang)}" dir="${dirOf(lang)}" data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font)}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 
 /** Published by an earlier version, a post names nobody. */

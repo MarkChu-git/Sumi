@@ -83,10 +83,89 @@ https://vimeo.com/123456`, { attached })))).toEqual([
   ]);
 });
 
+test('WordPress: what was written by hand, with and without empty lines', () => {
+  expect(outline(read(readWordPressText(`Before
+<h2>A title</h2>
+right under it
+in two lines
+<p style="text-align:center"><img src="https://a.b/1.jpg"></p>
+After the picture.
+
+&nbsp;
+
+<ul>
+	<li>one
+<ul>
+	<li>in one</li>
+	<li>and two</li>
+</ul>
+</li>
+	<li>two</li>
+</ul>
+<div class="box"><div>deep
+
+down</div>
+and up</div>
+<hr />
+[audio http://a.b/old.mp3]
+
+[audio]
+
+<p>never closed`, { id: '3', attached: new Map([['9', { under: '3', src: 'https://a.b/9.mp3', alt: '', caption: '', w: null, h: null }]]) })))).toEqual([
+    'paragraph Before', 'heading A title', 'paragraph right under itin two lines', 'figure https://a.b/1.jpg', 'paragraph After the picture.', 'bulletList onein oneand twotwo',
+    'paragraph deep', 'paragraph down', 'paragraph and up', 'horizontalRule', 'audio http://a.b/old.mp3', 'audio https://a.b/9.mp3', 'paragraph never closed',
+  ]);
+});
+
 test('a file of Markdown says what it is on top', () => {
   expect(readFront('---\ntitle: "A: b"\ntags: [one, two]\ndraft: true\ncategories:\n  - three\n---\nText').about).toEqual({ title: 'A: b', tags: ['one', 'two'], draft: true, categories: ['three'] });
   const post = readMarkdown('posts/2024-05-01-by-the-sea.md', '# By the sea\n\nIt was ![[shore.png|300]] late.');
-  expect(post).toMatchObject({ title: 'By the sea', slug: 'by-the-sea', publishedAt: '2024-05-01T00:00:00.000Z', folder: 'posts', markdown: '\nIt was ![](<shore.png>) late.' });
+  expect(post).toMatchObject({ title: 'By the sea', slug: 'by-the-sea', publishedAt: '2024-05-01T00:00:00.000Z', folder: 'posts', markdown: 'It was ![](<shore.png>) late.' });
+});
+
+test('what is said of the writer is not said of the post, and words can go over lines', () => {
+  const { about } = readFront('---\ntitle: Boxes\ndescription: >-\n  Words over\n  two lines\nauthors:\n  - name: Joel\n    title: Boss\n    url: https://a.b\n  - Ada\ntags: [\n  one,\n  two\n]\ncategories:\n- [web, dev]\ncover:\n  image: /c.png\n  title: inner\n---\nText');
+  expect(about).toMatchObject({ title: 'Boxes', description: 'Words over two lines', authors: ['Joel', 'Ada'], tags: ['one', 'two'], categories: ['web', 'dev'], image: '/c.png' });
+  expect(readFront('+++\ntitle = "A"\n[params]\ntitle = "B"\nx = 1\n+++\n').about).toMatchObject({ title: 'A', x: '1' });
+  const id = 'a'.repeat(32);
+  expect(readMarkdown(`Rain ${id}.md`, '# Rain\n\nTags: sea, wind\nCreated: December 1, 2026 10:00 AM\n\nText')).toMatchObject({ title: 'Rain', tags: [{ name: 'sea' }, { name: 'wind' }], markdown: 'Text' });
+  expect(readMarkdown(`Rain ${id}.md`, '# Rain\n\nNote: it rains\n\nText').markdown).toBe('Note: it rains\n\nText');
+});
+
+test('what generators read beside Markdown becomes what it shows', () => {
+  const of = (text: string, path = 'a.md') => readMarkdown(path, `---\ntitle: x\n---\n${text}`).markdown;
+  for (const [before, after] of [
+    // Hugo
+    ['a\n\n<!--more-->\n\nb', 'a\n\nb'],
+    ['{{< figure src="/a.jpg" title="T" caption="Under *it*" alt="Alt" >}}', '![Alt](</a.jpg>)\n*Under it*'],
+    ['{{< youtube id="abc" autoplay="true" >}}', 'https://www.youtube.com/watch?v=abc'],
+    ['{{< highlight go "linenos=table" >}}\nx := `a`\n{{< /highlight >}}', '```go\nx := `a`\n```'],
+    ['{{% notice tip "Look" %}}\nHere\n{{% /notice %}}', '> [!tip]\n> Here'],
+    ['{{< callout type="warning" >}}\nMind **this**.\n{{< /callout >}}', '> [!warning]\n> Mind **this**.'],
+    ['{{< tweet user="ada" id="12" >}}', 'https://twitter.com/ada/status/12'],
+    // Jekyll
+    ['{% highlight ruby linenos %}\nputs 1\n{% endhighlight %}', '```ruby\nputs 1\n```'],
+    ['![a]({{ site.baseurl }}/a.png) ![b]({% link b.png %}){: width="3" }', '![a](/a.png) ![b](</b.png>)'],
+    ['{% include figure.html src="x.png" caption="y" %}', '![](<x.png>)\n*y*'],
+    ['## Title {#my-id}\n\n[TOC]\n\nb', '## Title\n\n\n\nb'],
+    // Hexo
+    ['{% asset_img left a.jpg 300 200 "说 明" %}', '![说 明](<a.jpg>)'],
+    ['{% codeblock 标题 lang:js %}\nlet a\n{% endcodeblock %}', '```js\nlet a\n```'],
+    ['一\n{% note info %}\n提示\n{% endnote %}\n二', '一\n\n> [!info]\n> 提示\n\n二'],
+    ['{% blockquote 某人 %}\n引用\n{% endblockquote %}', '> 引用\n>\n> — 某人'],
+    // Docusaurus, VuePress, MkDocs
+    [':::tip[My tip]\nUse\n\n```js\n:::\n```\n:::', '> [!tip] My tip\n> Use\n>\n> ```js\n> :::\n> ```'],
+    ['::: details More\nIn\n:::', ':::toggle More\nIn\n:::'],
+    ['!!! warning "Watch"\n    One\n\n    Two\n\nAfter', '> [!warning] Watch\n> One\n>\n> Two\n\nAfter'],
+    // Obsidian and Notion
+    ['Seen %%not seen%% 100%% ^abc12', 'Seen  100%%'],
+    ['<aside>\n💡 Mind\n\n</aside>', ':::callout 💡\nMind\n:::'],
+    // Left as they are
+    ['`{{< youtube abc >}}` {{< unknown a >}} {% unknown %} {{ page.title }}', '`{{< youtube abc >}}` {{< unknown a >}} {% unknown %} {{ page.title }}'],
+    [':::callout 💡 {color="blue"}\nOwn\n:::', ':::callout 💡 {color="blue"}\nOwn\n:::'],
+    ['x ^2\n\n\n\ny', 'x ^2\n\n\n\ny'],
+  ] as const) expect(of(before)).toBe(after);
+  expect(of("import Tabs from '@theme/Tabs';\nexport const A = () => (\n  <b/>\n);\n\nText {/* note */}", 'a.mdx')).toBe('Text');
 });
 
 test('folders become notes that lie under one another', () => {

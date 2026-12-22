@@ -8,10 +8,12 @@ Under **Settings, Data**, press where your posts come from and choose the file, 
 | --- | --- |
 | WordPress | The `.xml` from Tools, Export |
 | Ghost | The `.json` from Settings, Import/Export |
-| Markdown | Files, or a zip of a folder with its pictures: Hugo, Hexo, Jekyll, Obsidian, Notion |
+| Markdown | Files, or a zip of a folder with its pictures: Hugo, Hexo, Jekyll, Docusaurus, VuePress, MkDocs, Obsidian, Notion |
 | HTML | Pages, or a zip of them, such as Medium's |
 
 Galleries, videos, captions and the like become blocks you can edit. Dates, tags and covers come along, and pages come in as [pages](publish.md#pages). In a space that is not published, folders become pages inside pages.
+
+What a generator reads beside Markdown comes along too: the shortcodes for pictures, videos, code, quotes and notes in Hugo, Hexo and Jekyll, and the `:::tip` and `!!! note` boxes of the others. A shortcode of your own stays in the text as it is written.
 
 If the site has [fields of its own](sites.md#fields-of-your-own), a post's custom field in WordPress, or a line on top of its file, fills in the field of the same name. An answer that does not fit is left out.
 
@@ -38,4 +40,10 @@ A post whose address is taken is skipped, so the same file can be brought in aga
 
 **Export**, under **Settings, Data**, gives you a zip: a Markdown file for each text, the pictures and media, and a JSON file with what Markdown cannot say. Inkstone can read it back in.
 
-A single post: `⇧E`, or Export Markdown in its menu.
+A single post: `⇧E`, or **Export** in its menu.
+
+- **PDF** opens the pages in a new tab and asks to print them. Choose Save as PDF as the printer. On an iPhone or iPad, open Share in the print sheet and save it to Files.
+- **Word** gives a document whose headings, footnotes, tables and formulas can be edited in Word. A film, a recording or a widget becomes a link or words.
+- **Markdown** gives a zip with the text in every language, its fields on top and its pictures beside it. This one can be read back in.
+
+The language you are looking at is the one that is exported to PDF and Word. All three need a connection. On Cloudflare, WebP pictures are left out of Word.
