@@ -126,32 +126,38 @@ const daysOf = (date: string, lang: string): string[] => {
   return [iso, iso.replaceAll('-', '/'), iso.replaceAll('-', '.'), ...styles];
 };
 
-/** The list of what is in the text: an entry for each heading, made as the ones there are. */
+/** The lists of what is in the text, one for a phone perhaps: an entry for each heading, made as the ones there are. */
 function relist(page: Node, body: Set<Node>, ids: Set<string>, headings: Element[]): void {
-  const links = elements(page, body).filter((element) => element.tagName === 'a' && ids.has(anchorOf(element) ?? ''));
-  if (!links.length) return;
-  const entryOf = (link: Element): Element => {
-    for (let at: Node | null = link; at && isElement(at); at = at.parentNode) if (at.tagName === 'li') return at;
-    return link;
-  };
-  let list: Parent | null = entryOf(links[0]!).parentNode;
-  while (list && !links.every((link) => holds(list!, link))) list = 'parentNode' in list ? list.parentNode as Parent | null : null;
-  // Straight in the page's own box there is more than the list.
-  if (!list || !list.childNodes.filter(isElement).every((child) => links.some((link) => holds(child, link)))) return;
-  const one = serialize({ ...parseFragment(''), childNodes: [entryOf(links[0]!)] } as Parent);
-  list.childNodes = [];
-  fill(list, 0, headings.flatMap((heading) => {
-    const entry = parseFragment(one).childNodes[0]!;
-    if (!isElement(entry)) return [];
-    for (const inner of elements(entry)) if (/^[uo]l$/u.test(inner.tagName)) tree.detachNode(inner);
-    const link = elements(entry).find((element) => element.tagName === 'a')!;
-    setAttr(link, 'href', `#${attr(heading, 'id')}`);
-    dropAttr(link, 'aria-label', 'title');
-    link.childNodes = [];
-    tree.insertText(link, textOf(heading));
-    // Nothing but a space keeps links apart that stand in a line.
-    return entry === link ? [entry, ...parseFragment(' ').childNodes] : [entry];
-  }));
+  let links = elements(page, body).filter((element) => element.tagName === 'a' && ids.has(anchorOf(element) ?? ''));
+  while (links.length) {
+    const link = links[0]!;
+    let entry = link;
+    let list: Element | null = null;
+    for (let at: Node | null = link.parentNode; at && isElement(at); at = at.parentNode) {
+      if (at.tagName === 'li' && !list) entry = at;
+      // The one that all the others are in.
+      if (/^[uo]l$/u.test(at.tagName)) list = at;
+    }
+    list ??= link.parentNode && isElement(link.parentNode) ? link.parentNode : null;
+    const mine = list ? links.filter((one) => holds(list, one)) : [link];
+    links = links.filter((one) => !mine.includes(one));
+    // Where there is more than links into the text, it is no such list.
+    if (!list || !list.childNodes.filter(isElement).every((child) => mine.some((one) => holds(child, one)))) continue;
+    const one = serialize({ ...parseFragment(''), childNodes: [entry] } as Parent);
+    list.childNodes = [];
+    fill(list, 0, headings.flatMap((heading) => {
+      const next = parseFragment(one).childNodes[0]!;
+      if (!isElement(next)) return [];
+      for (const inner of elements(next)) if (/^[uo]l$/u.test(inner.tagName)) tree.detachNode(inner);
+      const to = elements(next).find((element) => element.tagName === 'a')!;
+      setAttr(to, 'href', `#${attr(heading, 'id')}`);
+      dropAttr(to, 'aria-label', 'title');
+      to.childNodes = [];
+      tree.insertText(to, textOf(heading));
+      // Nothing but a space keeps links apart that stand in a line.
+      return entry === link ? [next, ...parseFragment(' ').childNodes] : [next];
+    }));
+  }
 }
 const anchorOf = (element: Element): string | null => {
   const href = attr(element, 'href');
@@ -203,8 +209,9 @@ export function borrow(source: string, at: string, here: string, was: Said, now:
       dropAttr(element, 'srcset', 'data-src');
       if (now.shareImage) setAttr(element, 'src', now.shareImage); else tree.detachNode(element);
     }
-    // Nothing of the page's runs here, so what stands in for scripts is what it shows.
-    if (tagName === 'noscript') {
+    // Nothing of the page's runs here, so what stands in for scripts is what it shows. Words there only ask for them.
+    if (tagName === 'noscript' && !elements(element).some((inner) => /^(?:link|style|img|picture)$/u.test(inner.tagName))) tree.detachNode(element);
+    else if (tagName === 'noscript') {
       const parent = element.parentNode!;
       const index = parent.childNodes.indexOf(element);
       parent.childNodes.splice(index, 1);
