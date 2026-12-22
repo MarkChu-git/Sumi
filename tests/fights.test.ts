@@ -379,3 +379,20 @@ test('two tabs of one browser: a change that one sent while its writer went on w
   sent('.5', { title }, { title });
   expect(post(id).title).toBe(`${title} at home`);
 });
+
+test('two tabs of one browser: what one had seen of the other by the time it went on stands once', async () => {
+  const id = await begin(as('Ada'), { title: 'Rain today' });
+  const sent = (change: string, was: string, set: string, from?: number) => store.apply({ id: `${id}-${change}`, model: 'post', record: id, op: 'update', was: { title: was }, set: { title: set }, ...(from === undefined ? {} : { from }), at: new Date().toISOString() } as any) as any;
+  // One writes "cold" and the other "again", without a line. Then the first one sees that, and goes on.
+  sent('one', 'Rain today', 'cold Rain today');
+  sent('two', 'cold Rain today', 'cold Rain again today');
+  sent('one.1', 'Rain again today', 'grey cold Rain again today');
+  expect(post(id).title).toBe('grey cold Rain again today');
+  // It heard that its first words are there, so what it had before the rest has them.
+  sent('three', 'grey cold Rain again today', 'grey cold Rain again today and');
+  sent('three.1', 'grey cold Rain again today and', 'grey cold Rain again today and tomorrow', 0);
+  expect(post(id).title).toBe('grey cold Rain again today and tomorrow');
+  // Whoever sent it is told what they said.
+  const [last] = store.since(store.last() - 1);
+  expect(last!.made).toEqual({ was: { title: 'grey cold Rain again today and' }, set: { title: 'grey cold Rain again today and tomorrow' } });
+});
