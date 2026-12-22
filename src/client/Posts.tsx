@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { bodyId, type Post } from '../shared/model.ts';
+import type { Prefs } from '../shared/prefs.ts';
 import { atWidth } from '../shared/pictures.ts';
 import { listed, locale, t } from '../shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
@@ -8,6 +9,7 @@ import type { Glimpse } from './glimpses.ts';
 import { Icon } from './icons.tsx';
 import { allows, titleOf, useGlimpses, useNeeds, usePosts, useTags, useWaiting, useWorld } from './library.tsx';
 import { AgentMark } from './Marks.tsx';
+import { usePrefs } from './prefs.ts';
 import { Dot, Head, inShelf, SHELF_NAMES, STATE_NAMES, useStanding } from './parts.tsx';
 import { go, Link, to, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
@@ -32,7 +34,7 @@ function Cover({ src }: { src: string }) {
 
 const Agent = ({ children, ...by }: { name: string; guest?: boolean; children: React.ReactNode }) => <span className="entry-state"><AgentMark {...by} />{children}</span>;
 
-function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>; glimpse: Glimpse | undefined }) {
+export function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>; glimpse: Glimpse | undefined }) {
   const world = useWorld();
   const standing = useStanding(post);
   const cover = pictureUrl(post.shareImage || glimpse?.picture || '');
@@ -65,6 +67,9 @@ function Entry({ post, tags, glimpse }: { post: Post; tags: Map<string, string>;
   );
 }
 
+/** What of each post is in the list, as whoever is here likes it: styles.css leaves the rest out. */
+export const howListed = ({ dense, covers, openings, tags }: Prefs) => ({ 'data-dense': dense || undefined, 'data-no-covers': !covers || undefined, 'data-no-openings': !openings || undefined, 'data-no-tags': !tags || undefined });
+
 /** Posts one under the other, by year once they are out. */
 export function Entries({ posts }: { posts: Post[] }) {
   const tags = useTags();
@@ -89,6 +94,7 @@ export function Entries({ posts }: { posts: Post[] }) {
 
 export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Shelf; sideOpen: boolean }) {
   const world = useWorld();
+  const prefs = usePrefs();
   const space = useSpaces().find(({ id }) => id === at);
   const all = usePosts();
   const posts = all.filter((post) => post.space === at);
@@ -117,12 +123,12 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
         {!sideOpen && writes && <Button icon="compose" kind="plain" shortcut={KEYS.create} className="head-new" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
       </Head>
       <div className="scroll">
-        {shown.length ? <div className="entries"><Entries posts={shown} /></div> : (
+        {shown.length ? <div className="entries" {...howListed(prefs)}><Entries posts={shown} /></div> : (
           <div className="blank blank-ink">
             <Ink />
             <h2>{notes ? t('No notes yet') : EMPTY[shelf] ?? t('Nothing here yet')}</h2>
             {writes && (shelf === 'all' || shelf === 'drafts') && <Button kind="main" onClick={begin}>{notes ? t('New note') : t('New post')}</Button>}
-            {!notes && writes && !posts.length && <Link to={to.settings('transfer')}>{t('Import')}</Link>}
+            {!notes && writes && !posts.length && <Link to={to.settings('data')}>{t('Import')}</Link>}
           </div>
         )}
       </div>

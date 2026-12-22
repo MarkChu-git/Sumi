@@ -80,9 +80,8 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
   return (
     <li className="agent" data-open={open || undefined}>
       <button type="button" className="agent-top" aria-expanded={open} aria-controls={inside} onClick={onOpen}>
-        <ByMark by={person.id} size={24} />
-        <span className="agent-name">{name}</span>
-        <span className="agent-seen">{person.name ? (person.seenAt ? ago(person.seenAt) : '') : person.waits ? t('Invited') : t('Link expired')}</span>
+        <ByMark by={person.id} size={34} />
+        <span className="set-who"><b>{name}</b><small>{person.name ? person.email : person.waits ? t('Invited') : t('Link expired')}</small></span>
         <span className="agent-may">{level ? NAMES[level] : t('Custom@may')}</span>
         <Icon name="down" size={12} />
       </button>
@@ -93,7 +92,7 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
           {link && <div className="agent-link"><Handed link={link} /></div>}
           <footer>
             {spaces.length > 1 && <Reach rooms={spaces} value={person.spaces} onChange={(open_) => onChange({ spaces: open_ })} />}
-            <span>{person.name && person.email}</span>
+            <span>{person.name && person.seenAt && t('Active {when}', { when: ago(person.seenAt) })}</span>
             <Button onClick={again}>{person.name ? t('Sign-in link') : t('New link')}</Button>
             <Button className="agent-off" onClick={onRemove}>{t('Remove')}</Button>
           </footer>
@@ -103,7 +102,8 @@ function One({ person, open, onOpen, onChange, onRemove, onLink }: { person: Mem
   );
 }
 
-export function People() {
+/** Everybody who is in, for the page of members and agents. */
+export function Members() {
   const { library } = useWorld();
   const people = useQuery(ask.people);
   const change = useChange<Member, Change>(ask.people, api.allowPerson, failed);
@@ -117,13 +117,12 @@ export function People() {
   const close = React.useCallback(() => setInviting(false), []);
 
   return (
-    <Group>
+    <Group name={t('Members')} tail={<Button icon="plus" onClick={() => setInviting(true)}>{t('Invite')}</Button>}>
       <ul className="agents">
         <li className="agent">
           <div className="agent-top">
-            <ByMark by={OWNER} size={24} />
-            <span className="agent-name">{library.person?.name}</span>
-            <span className="agent-seen">{t('Me')}</span>
+            <ByMark by={OWNER} size={34} />
+            <span className="set-who"><b>{library.person?.name}</b><small>{library.person?.email}</small></span>
             <span className="agent-may">{t('Owner')}</span>
           </div>
         </li>
@@ -140,7 +139,6 @@ export function People() {
         ))}
       </ul>
       <NoAnswer to={people} />
-      <Button kind="plain" icon="plus" className="invite-new" onClick={() => setInviting(true)}>{t('Invite')}</Button>
       {inviting && <Invite onClose={close} onMade={load} />}
     </Group>
   );

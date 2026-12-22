@@ -12,7 +12,8 @@ import * as Y from 'yjs';
 
 import type { BlockFields } from '../../shared/blocks/define.ts';
 import { NEW, NEW_SETTINGS, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '../../shared/model.ts';
-import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx, type Whereabouts, type You } from '../../shared/protocol.ts';
+import type { Prefs } from '../../shared/prefs.ts';
+import { BLOCKS, BODY, readBody, writeBody, type AgentState, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Tx, type Want, type Whereabouts, type You } from '../../shared/protocol.ts';
 import { bring, pick } from '../../shared/merge.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
@@ -85,6 +86,8 @@ export class Sync {
   presence = new Map<string, Presence & { at: number }>();
   /** Who can answer in the margin, and who would hear of it now. */
   agents: AgentState[] = [];
+  /** What agents may only do with the owner's word, and wait for. */
+  wants: Want[] = [];
   /** Who the person at this screen is, by the server's last word. */
   you: You | null = null;
 
@@ -123,6 +126,7 @@ export class Sync {
   private shut = false;
   private left = new Set<string>();
   private heres = new Set<(here: Here) => void>();
+  private likes = new Set<(prefs: Prefs) => void>();
   private news = new Set<(turned: Turned) => void>();
   private tabs: BroadcastChannel;
 
@@ -201,6 +205,11 @@ export class Sync {
     return () => this.news.delete(listener);
   }
   /** Somebody opened a text, moved in it or left it. */
+  /** The server says how whoever is here likes it. */
+  onPrefs(listener: (prefs: Prefs) => void): () => void {
+    this.likes.add(listener);
+    return () => this.likes.delete(listener);
+  }
   onHere(listener: (here: Here) => void): () => void {
     this.heres.add(listener);
     return () => this.heres.delete(listener);
@@ -964,6 +973,13 @@ export class Sync {
         break;
       case 'agents':
         this.agents = message.agents;
+        this.changed();
+        break;
+      case 'prefs':
+        for (const listener of this.likes) listener(message.prefs);
+        break;
+      case 'wants':
+        this.wants = message.wants;
         this.changed();
         break;
       case 'presence':

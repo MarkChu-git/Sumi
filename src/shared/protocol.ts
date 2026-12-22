@@ -13,6 +13,7 @@ import * as encoding from 'lib0/encoding';
 
 import type { Ability, Permission } from './may.ts';
 import type { ModelName, Remark, SettingsFields, Writable } from './model.ts';
+import type { Prefs } from './prefs.ts';
 
 /**
  * Raised whenever a text may hold something it could not before, or the log
@@ -132,6 +133,8 @@ export type FromServer =
   /** `line` is one page of theirs: somebody can have two. */
   | ({ type: 'here'; line: string; by: string } & Whereabouts)
   | { type: 'agents'; agents: AgentState[] }
+  /** How the person at this screen likes it, on every screen of theirs. */
+  | { type: 'prefs'; prefs: Prefs }
   /** All that waits for the owner's word, whenever that changes. Nobody else is told. */
   | { type: 'wants'; wants: Want[] };
 

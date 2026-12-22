@@ -14,6 +14,7 @@ import { Logo } from './Marks.tsx';
 import { Face, inShelf, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
+import { forgetPrefs } from './prefs.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor } from './settings.ts';
 import { drag, dragging, moveTo, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, turn, useFolds, useSpaces, type Where } from './spaces.tsx';
@@ -127,7 +128,7 @@ function Group({ space, naming, onName }: { space: Space; naming: boolean; onNam
     { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: () => onName(space.id) },
     ...(notes ? [] : [
       { id: 'see', label: t('View site'), icon: 'globe', keys: KEYS.page, apart: true, run: () => void window.open(homeUrl(world.library, space), '_blank', 'noopener') },
-      { id: 'connect', label: t('Connection'), icon: 'link', run: () => go(to.settings('sites')) },
+      { id: 'connect', label: t('Site settings'), icon: 'gear', run: () => go(to.settings('site', space.id === MAIN ? undefined : space.id)) },
     ] satisfies MenuItem[]),
     ...(index > 0 ? [{ id: 'up', label: t('Move up'), icon: 'up', apart: true, run: () => swap(others[index - 1]!) }] satisfies MenuItem[] : []),
     ...(index >= 0 && index < others.length - 1 ? [{ id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: () => swap(others[index + 1]!) }] satisfies MenuItem[] : []),
@@ -295,6 +296,7 @@ function OwnCopy({ hours }: { hours: number }) {
     if (!await sure(t('Start over?'), t('Start over'), t('What you wrote here will be deleted'))) return;
     await api.dropDemo().then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
+      forgetPrefs();
       window.location.assign('/');
     }, () => say(t('That did not work, try again'), { bad: true }));
   };

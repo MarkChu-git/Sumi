@@ -7,6 +7,7 @@ import { isBody, postOfBody } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
 import { Auth, may, OWNER } from './auth.ts';
+import type { Backups } from './backup.ts';
 import { Shelf } from './blocks.ts';
 import { Cards } from './cards.ts';
 import type { Config } from './config.ts';
@@ -23,6 +24,7 @@ import { OAuth } from './oauth.ts';
 import { Outlets } from './outlets.ts';
 import { People, Sight, type Member } from './people.ts';
 import { Photos } from './photos.ts';
+import { Preferences } from './prefs.ts';
 import { Releases } from './release.ts';
 import { Remarks } from './remarks.ts';
 import { Sites } from './sites.ts';
@@ -72,12 +74,14 @@ interface Under {
   times?: { every: number; late: number };
   /** How agents that wait at an address are told. */
   reach?: ConstructorParameters<typeof Events>[5];
+  /** Copies of the database, where there is somewhere to put them. */
+  backups?: Backups;
 }
 
 /** The parts of the app, put together. The doors open onto these. */
 export type House = ReturnType<typeof build>;
 
-function build(config: Config, { db, ground, pages, times, reach }: Under) {
+function build(config: Config, { db, ground, pages, times, reach, backups }: Under) {
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
@@ -95,6 +99,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   const guests = new Guests(db, store, texts, new URL(config.origin).protocol === 'https:');
   const auth = new Auth(db, config.origin);
   const people = new People(store, auth);
+  const prefs = new Preferences(db);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
   const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' '), sites.cards().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
   const lines = new Set<Line>();
@@ -122,6 +127,13 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
   const youAre = ({ id, may: level, without, spaces }: Member): FromServer => ({ type: 'you', you: { id, may: level, without, spaces, people: people.names(), faces: people.looks() } });
   const photos = new Photos(config);
+  const likes = (person: string): FromServer => ({ type: 'prefs', prefs: prefs.of(person) });
+  /** Every page of theirs that is open turns at once. Says what is wrong with it, or nothing. */
+  const prefer = (person: string, set: Record<string, unknown>): string | null => {
+    const trouble = prefs.set(person, set);
+    if (!trouble) tell(({ me }) => (me.id === person ? likes(person) : null));
+    return trouble;
+  };
 
   /** To the others who may see the post it is in. Whoever may see only the one before hears that they left. */
   function tellHere(line: Line, by: string, now: Whereabouts | null, was: Whereabouts | null): void {
@@ -154,7 +166,12 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
   const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null)));
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets, wants, (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; });
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets, wants, {
+    wear: (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; },
+    likes: () => prefs.of(OWNER),
+    prefer: (set) => prefer(OWNER, set),
+    backups,
+  });
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     const frame = writeBody({ kind: BODY.update, ...change });
@@ -200,6 +217,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
       const ours = message.db === store.id && has > 0;
       const strayed = ours && store.strayed({ run: message.run, sync: has, rev: Number(message.rev) || 0 });
       answer(youAre(me));
+      answer(likes(me.id));
       if (ours && !strayed && people.current(me, has)) answer({ type: 'since', run, sync: last, actions: sight.actions(store.since(has)), bodies });
       else answer({ type: 'all', db: store.id, run, sync: last, records: sight.records(), bodies, ...(strayed ? { gone: sight.gone() } : {}) });
       answer({ type: 'agents', agents: sight.agents(events.states()) });
@@ -270,7 +288,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   };
 
   return {
-    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, wants,
+    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, wants, prefs, prefer, backups,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }

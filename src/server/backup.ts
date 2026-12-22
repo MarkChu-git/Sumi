@@ -1,34 +1,81 @@
-// A whole copy of the database every day, beside it. Copy the data folder
+// A whole copy of the database every so often, beside it. Copy the data folder
 // somewhere else and the copies go along.
 
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Database } from './db.ts';
 import { DATA } from './machine.ts';
 
-const KEEP = 14;
 const HOUR_MS = 60 * 60_000;
+const DAY_MS = 24 * HOUR_MS;
+const NAME = /^\d{4}-\d\d-\d\d\.db$/u;
 
-export function backUp(db: Database, folder = join(DATA, 'backups'), now = new Date()): string | null {
-  const path = join(folder, `${now.toISOString().slice(0, 10)}.db`);
-  mkdirSync(folder, { recursive: true });
-  if (existsSync(path)) return null;
-  db.query('VACUUM INTO ?').run(path);
-  for (const old of readdirSync(folder).filter((name) => /^\d{4}-\d\d-\d\d\.db$/u.test(name)).sort().slice(0, -KEEP)) rmSync(join(folder, old));
-  return path;
+export interface Plan {
+  every: 'day' | 'week' | 'off';
+  /** How many stay. Null for all of them. */
+  keep: number | null;
 }
+export interface Copy { name: string; bytes: number; at: string }
+const USUAL: Plan = { every: 'day', keep: 14 };
+const isPlan = ({ every, keep }: Partial<Plan>): boolean =>
+  ['day', 'week', 'off'].includes(every!) && (keep === null || (Number.isInteger(keep) && keep! >= 1 && keep! <= 3650));
 
-export function backUpDaily(db: Database): void {
-  const run = () => {
-    try {
-      backUp(db);
-    } catch (error) {
-      // A full disk should not take the editor down with it.
-      console.error('Backup failed:', error);
-    }
-  };
-  run();
-  // Every hour, for a server that is off at midnight. One a day is kept.
-  setInterval(run, HOUR_MS).unref();
+export class Backups {
+  constructor(private db: Database, private folder = join(DATA, 'backups')) {}
+
+  get plan(): Plan {
+    const kept = this.db.query<{ copies: string | null }, []>('SELECT copies FROM about').get()?.copies;
+    return kept ? JSON.parse(kept) as Plan : USUAL;
+  }
+
+  /** Whether it is a plan that can be kept to. */
+  set(change: Partial<Plan>): boolean {
+    const { every, keep } = { ...this.plan, ...change };
+    if (!isPlan({ every, keep })) return false;
+    this.db.query('UPDATE about SET copies = ?').run(JSON.stringify({ every, keep }));
+    return true;
+  }
+
+  private names = (): string[] => (existsSync(this.folder) ? readdirSync(this.folder).filter((name) => NAME.test(name)).sort() : []);
+
+  /** The last one first. */
+  list(): Copy[] {
+    return this.names().reverse().map((name) => {
+      const { size, mtime } = statSync(join(this.folder, name));
+      return { name, bytes: size, at: mtime.toISOString() };
+    });
+  }
+
+  /** One of them, or nothing when there is none of that name. */
+  open = (name: string): Blob | null => (this.names().includes(name) ? Bun.file(join(this.folder, name)) : null);
+
+  /** Makes one when it is time for it. */
+  run(now = new Date()): string | null {
+    const { every, keep } = this.plan;
+    const today = now.toISOString().slice(0, 10);
+    const last = this.names().at(-1)?.slice(0, 10);
+    if (every === 'off' || (last && Date.parse(today) - Date.parse(last) < (every === 'week' ? 7 : 1) * DAY_MS)) return null;
+    const path = join(this.folder, `${today}.db`);
+    mkdirSync(this.folder, { recursive: true });
+    this.db.query('VACUUM INTO ?').run(path);
+    if (keep !== null) for (const old of this.names().slice(0, -keep)) rmSync(join(this.folder, old));
+    return path;
+  }
+
+  /** From now on, for as long as the server is up. */
+  begin(): this {
+    const run = () => {
+      try {
+        this.run();
+      } catch (error) {
+        // A full disk should not take the editor down with it.
+        console.error('Backup failed:', error);
+      }
+    };
+    run();
+    // Every hour, for a server that is off at midnight.
+    setInterval(run, HOUR_MS).unref();
+    return this;
+  }
 }

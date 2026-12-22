@@ -3,6 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
+import { NEW_PREFS } from '../shared/prefs.ts';
 import { wordsIn } from '../shared/text/markdown.ts';
 import { t } from '../shared/words.ts';
 import { placesOf } from './editor/remarks.ts';
@@ -39,7 +40,8 @@ function Note() {
   const settings = React.useSyncExternalStore(room.subscribe, () => room.settings);
   const gone = React.useSyncExternalStore(room.subscribe, () => room.gone);
   const speaks = React.useSyncExternalStore(room.subscribe, () => room.open);
-  useLook(settings);
+  // As whoever wrote it has it here, also for them.
+  useLook(settings, NEW_PREFS);
   const narrow = useMedia(NARROW);
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const [editor, setEditor] = React.useState<Editor | null>(null);

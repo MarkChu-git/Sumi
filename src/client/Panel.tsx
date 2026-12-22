@@ -185,7 +185,7 @@ function Status({ post, lang }: { post: Post; lang: string }) {
 /** Who the readers are told wrote it. */
 function Authors({ post, onChange }: { post: Post; onChange: (authors: string[]) => void }) {
   const settings = useSettings();
-  if (!settings.authors.length) return <button type="button" className="prop-button" data-blank="" onClick={() => go(to.settings('authors'))}>{t('Add')}</button>;
+  if (!settings.authors.length) return <button type="button" className="prop-button" data-blank="" onClick={() => go(to.settings('site'))}>{t('Add')}</button>;
   return <AuthorPick post={post} onChange={onChange} className="prop-button">{authorsOf(post, settings).map((author) => <span key={author.id} className="author"><Face of={author} size={18} />{author.name || t('Untitled')}</span>)}</AuthorPick>;
 }
 
@@ -203,7 +203,7 @@ export function AuthorPick({ post, onChange, className, children }: { post: Post
               // Several can have written it; somebody has to have.
               run: () => onChange(now.includes(author.id) ? (now.length > 1 ? now.filter((id) => id !== author.id) : now) : [...now, author.id]),
             })),
-            { id: 'edit', label: t('Edit authors'), icon: 'pencil', apart: true, run: () => go(to.settings('authors')) },
+            { id: 'edit', label: t('Edit authors'), icon: 'pencil', apart: true, run: () => go(to.settings('site')) },
           ]}
         />
       )}

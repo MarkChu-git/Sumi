@@ -14,6 +14,7 @@ import { DocsDoor, ready } from './Docs.tsx';
 import { writeIn } from './look.ts';
 import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx';
 import { isNew, Login } from './Login.tsx';
+import { forgetPrefs, hearPrefs, prefs } from './prefs.ts';
 import { read, root, router, useRoute } from './route.ts';
 import './styles.css';
 import { startFiles } from './sync/files.ts';
@@ -31,11 +32,12 @@ const asksIn = window.location.pathname === '/authorize';
 async function openWorld(library: Library): Promise<World> {
   const reader = makeReader(library);
   const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`, mender(reader.schema), library.person?.id);
+  sync.onPrefs(hearPrefs);
   startFiles(sync);
   const world = makeWorld(library, sync, reader);
   // Markup kept from an import becomes blocks as soon as there are blocks for it.
   void import('./outside/turn.ts').then(({ keepTurning }) => keepTurning(world));
-  await Promise.all([world.glimpses.ready, writeIn(sync.settings.font)]);
+  await Promise.all([world.glimpses.ready, writeIn(prefs().font ?? sync.settings.font)]);
   return world;
 }
 
@@ -89,7 +91,7 @@ function Root() {
   }), [world]);
 
   // Whoever comes in now need not be who was here before: nothing of theirs is shown first.
-  const enter = React.useCallback(() => { localStorage.removeItem(KEPT); if (world) window.location.reload(); else void start(); }, [world, start]);
+  const enter = React.useCallback(() => { localStorage.removeItem(KEPT); forgetPrefs(); if (world) window.location.reload(); else void start(); }, [world, start]);
   const leave = React.useCallback(() => setDoor(null), []);
   // The manual is for everybody, so it does not wait to hear who this is.
   const [known] = React.useState(() => localStorage.getItem(KEPT) !== null);

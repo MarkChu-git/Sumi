@@ -12,6 +12,7 @@ import { useShell } from './App.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { useLastRelease, useNews, useWorld } from './library.tsx';
+import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
 import { Segments } from './ui/Segments.tsx';
 import { Button, say } from './ui/ui.tsx';
@@ -208,7 +209,7 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
       readOnly={fixed}
       placeholder={placeholder}
       aria-label={label}
-      spellCheck={!lang?.startsWith('zh')}
+      spellCheck={prefs().spell && !lang?.startsWith('zh')}
       // Half-typed pinyin is nobody else's business yet.
       onCompositionStart={(event) => { composing.current = true; from.current = value; setDraft(event.currentTarget.value); }}
       onCompositionEnd={(event) => {
@@ -244,12 +245,15 @@ export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; 
 
 // --- Rows of settings ------------------------------------------------------------
 
-/** A group of rows; named only where a page has more than one. */
-export const Group = ({ name, children }: { name?: string; children: React.ReactNode }) => (
-  <section className="set" data-name={name}>{name && <h2>{name}</h2>}{children}</section>
+/** A card of rows under its name. `tail`: what can be done with all of them. `bare`: what is in it has an edge of its own. */
+export const Group = ({ name, tail, bare, children }: { name?: string; tail?: React.ReactNode; bare?: boolean; children: React.ReactNode }) => (
+  <section className="set" data-name={name}>
+    {(name || tail) && <div className="set-over"><h2>{name}</h2>{tail}</div>}
+    {bare ? children : <div className="set-box">{children}</div>}
+  </section>
 );
-export const SetRow = ({ name, children }: { name: string; children: React.ReactNode }) => (
-  <div className="set-row" data-name={name}><span>{name}</span><div>{children}</div></div>
+export const SetRow = ({ name, icon, children }: { name: string; icon?: IconName; children?: React.ReactNode }) => (
+  <div className="set-row" data-name={name}>{icon && <Icon name={icon} />}<span>{name}</span>{children && <div>{children}</div>}</div>
 );
 
 /** In place of what the server was asked and did not say. Without a network it comes by itself later. */

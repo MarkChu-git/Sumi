@@ -120,6 +120,27 @@ function Wish({ file, placeholder, onMade, children }: { file?: string; placehol
 
 // --- All of them -----------------------------------------------------------------------
 
+/** Its example in small, drawn once the tile is in sight. */
+function Tile({ block }: { block: BlockFields }) {
+  const box = React.useRef<HTMLSpanElement>(null);
+  const [near, setNear] = React.useState(false);
+  React.useEffect(() => {
+    const watch = new IntersectionObserver(([seen]) => { if (seen!.isIntersecting) { setNear(true); watch.disconnect(); } }, { rootMargin: '200px' });
+    watch.observe(box.current!);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <Link to={pageOf(block.name)} className="pic block-tile">
+      <span ref={box} aria-hidden="true">{near && <Small block={block} />}</span>
+      <em>{block.label || block.name}</em>
+    </Link>
+  );
+}
+function Small({ block }: { block: BlockFields }) {
+  const drawn = useDrawn(block);
+  return drawn?.html ? <Board drawn={drawn} /> : <BlockIcon of={block} />;
+}
+
 function List() {
   const world = useWorld();
   const { blocks: { all } } = useHost();
@@ -134,25 +155,17 @@ function List() {
     if (read?.block && !read.trouble.length) setTaking(read.block);
     else say(read ? lineOf(read.trouble[0]!) : t('This is not a block'), { bad: true });
   };
-  const line = (block: BlockFields) => (
-    <Link key={block.name} to={pageOf(block.name)} className="set-row block-row">
-      <BlockIcon of={block} />
-      <span>{block.label || block.name}<code>{block.name}</code></span>
-      <Icon name="right" size={12} />
-    </Link>
-  );
   return (
-    <div className="set-sites" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void take(event.dataTransfer.files[0]); }}>
-      <Wish placeholder={t('What block would you like? A book, say, with its cover, author and a line on it')} onMade={setTaking}>
+    <div className="blocks" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void take(event.dataTransfer.files[0]); }}>
+      <Wish placeholder={t('Describe a block, such as a book with its cover and a short review')} onMade={setTaking}>
         <Pop label={t('New block')} button={(props) => <Button {...props}>{t('By hand')}</Button>}>
           {(close) => <Menu onDone={close} items={STARTS.map(({ id, label, block }) => ({ id, label, hint: FORMS[block.form], run: () => make(world, block) }))} />}
         </Pop>
-        <Button onClick={() => files.current?.click()}>{t('Import')}</Button>
-        <a className="button" href="/api/blocks/skill" download title={t('For your agent to keep')}>Skill</a>
+        <Button onClick={() => files.current?.click()}>{t('Import from a file')}</Button>
         <input ref={files} type="file" accept=".html,.md,.txt,text/html" hidden onChange={(event) => { void take(event.target.files?.[0]); event.target.value = ''; }} />
       </Wish>
-      {own.length > 0 && <Group name={t('Yours@blocks')}>{own.map(line)}</Group>}
-      <Group name={t('Built in')}>{rest.map(line)}</Group>
+      {own.length > 0 && <Group name={t('Yours@blocks')} bare><div className="pics">{own.map((block) => <Tile key={block.name} block={block} />)}</div></Group>}
+      <Group name={t('Built in')} bare><div className="pics">{rest.map((block) => <Tile key={block.name} block={block} />)}</div></Group>
       {taking && <Take block={taking} onClose={() => setTaking(null)} />}
     </div>
   );

@@ -8,6 +8,7 @@ import { authorLook } from '../shared/face/address.ts';
 import { authorsOf, inLang, type Post, type SettingsFields, type Space } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { siteName, usePosts, useSettings, useWorld } from './library.tsx';
+import { Pic, Pics } from './settings/parts.tsx';
 import { Button, Dialog } from './ui/ui.tsx';
 
 type World = ReturnType<typeof useWorld>;
@@ -52,34 +53,49 @@ export function Card({ src, children }: { src: string; children: React.ReactNode
   return shown === bad ? <span>{t('No picture came back')}</span> : <img src={shown} alt="" referrerPolicy="no-referrer" onError={() => setBad(shown)} />;
 }
 
-/** Which look, chosen from pictures of the latest post in each. */
-export function CardLook({ space, onPick }: { space: Space; onPick: (theme: string) => void }) {
+/** What each is called here. */
+const LOOKS: Record<string, string> = {
+  pixel: t('Pixel@look'), modern: t('Modern@look'), editorial: t('Editorial@look'), swiss: t('Swiss@look'), terminal: t('Terminal@look'), gallery: t('Gallery@look'),
+  postcard: t('Postcard@look'), bauhaus: t('Bauhaus@look'), blueprint: t('Blueprint@look'), oil: t('Oil@look'), minimal: t('Minimal@look'),
+};
+const lookOf = ({ cardTheme }: Space) => cardTheme || CARD_THEMES[0]![0];
+
+/** The latest post as each look draws it. */
+function useLooks(space: Space): (theme: string) => string {
   const world = useWorld();
   const settings = useSettings();
-  const posts = usePosts();
-  const [open, setOpen] = React.useState(false);
-  const theme = space.cardTheme ?? '';
-  const latest = posts.filter((post) => post.space === space.id && !post.archivedAt && post.title)
+  const latest = usePosts().filter((post) => post.space === space.id && !post.archivedAt && post.title)
     .reduce<Post | null>((best, post) => (best && best.updatedAt >= post.updatedAt ? best : post), null);
   const facts: CardFacts = latest ? factsOf(world, settings, latest, latest.lang, latest.excerpt) : { title: siteName(world, space.id), site: siteName(world, space.id) };
-  return (
-    <>
-      <Button kind="plain" onClick={() => setOpen(true)}>{CARD_THEMES.find(([id]) => id === theme)?.[1] ?? (theme || t('Usual'))}</Button>
-      {open && (
-        <Dialog label={t('Share image look')} className="dialog-looks" onClose={() => setOpen(false)}>
-          <div className="dialog-head"><h2>{t('Share image look')}</h2><Button icon="close" label={t('Close')} onClick={() => setOpen(false)} /></div>
-          <div className="looks">
-            {CARD_THEMES.map(([id, name]) => (
-              <button key={id} type="button" aria-pressed={theme === id} onClick={() => { onPick(id); setOpen(false); }}>
-                <span className="card"><Look src={cardAddress({ card: space.card, cardTheme: id }, facts)} /></span>
-                {name}
-              </button>
-            ))}
-          </div>
-        </Dialog>
-      )}
-    </>
-  );
+  return (theme) => cardAddress({ card: space.card, cardTheme: theme }, facts);
+}
+const Look = ({ src }: { src: string }) => <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />;
+
+/** Some of them side by side, the one in use always among them. */
+export function CardPicks({ space, onPick }: { space: Space; onPick: (theme: string) => void }) {
+  const drawn = useLooks(space);
+  const [row, setRow] = React.useState(['minimal', 'modern', 'editorial']);
+  const now = lookOf(space);
+  // Those that are there stay where they are while one after the other is tried.
+  if (!row.includes(now)) setRow([now, ...row.slice(0, 2)]);
+  return <Pics label={t('Share image look')} inRow={3}>{row.map((id) => <Pic key={id} name={LOOKS[id] ?? id} on={now === id} onPick={() => onPick(id)}><Look src={drawn(id)} /></Pic>)}</Pics>;
 }
 
-const Look = ({ src }: { src: string }) => <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />;
+/** All there are. `children`: what else can be said about them. */
+export function CardLooks({ space, onPick, onClose, children }: { space: Space; onPick: (theme: string) => void; onClose: () => void; children?: React.ReactNode }) {
+  const drawn = useLooks(space);
+  return (
+    <Dialog label={t('Share image look')} className="dialog-looks" onClose={onClose}>
+      <div className="dialog-head"><h2>{t('Share image look')}</h2><Button icon="close" label={t('Close')} onClick={onClose} /></div>
+      <div className="looks">
+        {CARD_THEMES.map(([id]) => (
+          <button key={id} type="button" aria-pressed={lookOf(space) === id} onClick={() => { onPick(id); onClose(); }}>
+            <span className="card"><Look src={drawn(id)} /></span>
+            {LOOKS[id]}
+          </button>
+        ))}
+      </div>
+      {children}
+    </Dialog>
+  );
+}

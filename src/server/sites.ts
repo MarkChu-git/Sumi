@@ -28,12 +28,8 @@ const same = (a: string, b: string) => {
   return left.length === right.length && timingSafeEqual(left, right);
 };
 
-/** A deploy hook is a secret in itself, so only its two ends are said. */
-const hint = (hook: string) => {
-  const { host, pathname, search } = new URL(hook);
-  const rest = `${pathname}${search}`;
-  return rest.length > 12 ? `${host}/…${rest.slice(-4)}` : host;
-};
+/** A deploy hook is a secret in itself, so only whose it is is said. */
+const hint = (hook: string) => new URL(hook).host;
 
 export class Sites {
   constructor(private store: Store, private config: Config) {}

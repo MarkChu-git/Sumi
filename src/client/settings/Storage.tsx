@@ -4,16 +4,17 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { t } from '../shared/words.ts';
-import { ask, heard } from './answers.ts';
-import { api, Refused, type BucketForm, type Storage } from './api.ts';
-import { Group, NoAnswer, SetRow as Row } from './parts.tsx';
-import { Button, say } from './ui/ui.tsx';
+import { t } from '../../shared/words.ts';
+import { ask, heard } from '../answers.ts';
+import { api, Refused, type BucketForm, type Storage as Kept } from '../api.ts';
+import { Ask } from '../Docs.tsx';
+import { Group, NoAnswer, SetRow as Row } from '../parts.tsx';
+import { Button, say } from '../ui/ui.tsx';
+import { Choose, failed } from './parts.tsx';
 
-const failed = () => say(t('That did not work, try again'), { bad: true });
 const EMPTY: BucketForm = { endpoint: '', bucket: '', key: '', secret: '', public: '', prefix: '', region: '' };
 
-const sizeOf = (bytes: number): string => {
+export const sizeOf = (bytes: number): string => {
   const step = bytes < 1e6 ? 1 : bytes < 1e9 ? 2 : 3;
   const n = bytes / 1000 ** step;
   return `${n >= 10 || !n ? Math.round(n) : n.toFixed(1)} ${['', 'KB', 'MB', 'GB'][step]}`;
@@ -22,7 +23,7 @@ const sizeOf = (bytes: number): string => {
 /** Its address without what every address has. */
 const shortly = (address: string) => address.replace(/^https?:\/\//u, '');
 
-function formOf(bucket: Storage['bucket']): BucketForm {
+function formOf(bucket: Kept['bucket']): BucketForm {
   if (!bucket) return EMPTY;
   const url = new URL(bucket.address);
   // Named in front of the host or behind it, the server takes it back either way.
@@ -40,7 +41,7 @@ function troubleOf(error: unknown): Trouble | null {
   return { field: 'endpoint', said: trouble === 'unreachable' ? t('Nothing answers at this address') : t('The bucket answered {code}', { code: code ?? '' }) };
 }
 
-function Connect({ bucket, onDone, onLeave }: { bucket: Storage['bucket']; onDone: (storage: Storage) => void; onLeave: () => void }) {
+function Connect({ bucket, onDone, onLeave }: { bucket: Kept['bucket']; onDone: (storage: Kept) => void; onLeave: () => void }) {
   const [form, setForm] = React.useState(() => formOf(bucket));
   const [more, setMore] = React.useState(Boolean(bucket?.public || bucket?.prefix));
   const [busy, setBusy] = React.useState(false);
@@ -100,26 +101,58 @@ function Connect({ bucket, onDone, onLeave }: { bucket: Storage['bucket']; onDon
   );
 }
 
-export function StoragePage() {
+/** By what they are, in colours of their own that are no more than told apart. */
+const KINDS: [keyof Kept['kinds'], string, string][] = [['image', t('Pictures'), '#7d8f9c'], ['video', t('Videos'), '#b98a5e'], ['audio', t('Audio'), '#8a9a7b'], ['other', t('Other files'), 'var(--ink-3)']];
+
+function Room({ storage: { files, bytes, kinds } }: { storage: Kept }) {
+  const those = KINDS.filter(([kind]) => kinds[kind] > 0);
+  return (
+    <div className="room">
+      <p><b>{sizeOf(bytes)}</b>{t('{n} file|{n} files', { n: files })}</p>
+      <div aria-hidden="true">{those.map(([kind, , colour]) => <i key={kind} style={{ flexGrow: kinds[kind], background: colour }} />)}</div>
+      {those.length > 0 && <p>{those.map(([kind, name, colour]) => <span key={kind}><i style={{ background: colour }} />{name} {sizeOf(kinds[kind])}</span>)}</p>}
+    </div>
+  );
+}
+
+const HERE = 'here';
+
+export function Storage() {
   const asked = useQuery(ask.storage);
-  const [open, setOpen] = React.useState(false);
+  /** The form for one: another bucket, or the one in use put right. */
+  const [form, setForm] = React.useState<'new' | 'same' | null>(null);
   const storage = asked.data;
   if (!storage) return <NoAnswer to={asked} />;
-  const setStorage = (next: Storage) => void heard(ask.storage, next);
-  const { bucket, files, bytes, elsewhere, moving: under, failed: left } = storage;
+  const setStorage = (next: Kept) => void heard(ask.storage, next);
+  const { bucket, buckets, elsewhere, moving: under, failed: left } = storage;
+  const here = storage.here === 'r2' ? 'Cloudflare R2' : t('Server');
+  const nameOf = ({ address, prefix }: { address: string; prefix: string }) => shortly(`${address}/${prefix}`).replace(/\/$/u, '');
+  const use = (id: string) => void (id === HERE ? api.leaveBucket() : api.useBucket(id)).then(setStorage, (error: unknown) => {
+    const known = troubleOf(error);
+    if (known) say(known.said, { bad: true }); else failed();
+  });
   return (
-    <Group>
-      <Row name={t('New files go to')}>
-        <span className="set-aside" title={bucket?.address}>{bucket ? shortly(`${bucket.address}/${bucket.prefix}`).replace(/\/$/u, '') : storage.here === 'r2' ? 'Cloudflare R2' : t('This server')}</span>
-        {!open && <Button kind={bucket ? undefined : 'plain'} onClick={() => setOpen(true)}>{bucket ? t('Change@bucket') : t('Connect a bucket')}</Button>}
-        {!open && bucket && !bucket.fixed && <Button icon="trash" label={t('Stop using the bucket')} onClick={() => void api.leaveBucket().then(setStorage, failed)} />}
+    <Group name={t('Storage')} tail={<Ask of="storage" />}>
+      <Room storage={storage} />
+      <Row name={t('Store files in')} icon="disk">
+        {bucket?.fixed ? <><span className="set-aside">{nameOf(bucket)}</span><span className="set-aside">{t('Set by the server')}</span></> : (
+          <>
+            <Choose
+              label={t('Store files in')}
+              value={buckets.find(({ used }) => used)?.id ?? HERE}
+              options={[[HERE, here], ...buckets.map((one): [string, string] => [one.id, nameOf(one)])]}
+              onChange={use}
+              more={bucket ? [{ id: 'change', label: t('Edit bucket'), icon: 'pencil', apart: true, run: () => setForm('same') }] : []}
+            />
+            <Button kind="plain" onClick={() => setForm('new')}>{t('Add bucket')}</Button>
+          </>
+        )}
       </Row>
-      {open && <Connect bucket={bucket} onDone={(next) => { setStorage(next); setOpen(false); }} onLeave={() => setOpen(false)} />}
-      <Row name={t('Files')}><span className="set-aside">{files}{files > 0 && ` · ${sizeOf(bytes)}`}</span></Row>
+      {form && <Connect key={form} bucket={form === 'same' ? bucket : null} onDone={(next) => { setStorage(next); setForm(null); }} onLeave={() => setForm(null)} />}
       {(elsewhere > 0 || under) && (
-        <Row name={t('Elsewhere')}>
-          <span className="set-aside">{under ? `${under.done}/${under.of}` : left ? t('{n} could not be moved', { n: left }) : elsewhere}</span>
-          {!under && <Button kind="plain" onClick={() => void api.moveFiles().then(setStorage, failed)}>{t('Move@files')}</Button>}
+        <Row name={t('Files elsewhere')} icon="folder">
+          <span className="set-aside">{under ? `${under.done}/${under.of}` : left ? t('{n} could not be moved', { n: left }) : t('{n} file|{n} files', { n: elsewhere })}</span>
+          {!under && <Button kind="plain" onClick={() => void api.moveFiles().then(setStorage, failed)}>{t('Move here')}</Button>}
         </Row>
       )}
     </Group>

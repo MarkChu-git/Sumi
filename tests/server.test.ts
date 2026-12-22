@@ -18,7 +18,7 @@ const dist = join(folder, 'dist');
 mkdirSync(dist);
 copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
-const { backUp } = await import('../src/server/backup.ts');
+const { Backups } = await import('../src/server/backup.ts');
 const { openDatabase, readConfig, start } = await import('../src/server/machine.ts');
 const { hasNews } = await import('../src/shared/model.ts');
 const { BLOCKS, BODY, readBody, writeBody } = await import('../src/shared/protocol.ts');
@@ -359,8 +359,9 @@ test('taking it down is checked too, and a post with a gap does not go out', asy
 
 test('a day is backed up once, whole, and only two weeks are kept', () => {
   const at = join(folder, 'backups');
-  for (let day = 1; day <= 16; day += 1) expect(backUp(app.store.db, at, new Date(Date.UTC(2026, 0, day)))).not.toBeNull();
-  expect(backUp(app.store.db, at, new Date(Date.UTC(2026, 0, 16, 9)))).toBeNull();
+  const backups = new Backups(app.store.db, at);
+  for (let day = 1; day <= 16; day += 1) expect(backups.run(new Date(Date.UTC(2026, 0, day)))).not.toBeNull();
+  expect(backups.run(new Date(Date.UTC(2026, 0, 16, 9)))).toBeNull();
   expect(readdirSync(at).sort()[0]).toBe('2026-01-03.db');
   expect(readdirSync(at)).toHaveLength(14);
   const copy = new Database(join(at, '2026-01-16.db'), { readonly: true });
