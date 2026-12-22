@@ -838,11 +838,12 @@ button.set-row:hover { background: var(--hover); }
 
 /* What of each post is in the list. */
 .entries[data-no-covers] .entry-cover, .entries[data-no-openings] .entry-opening, .entries[data-no-tags] .entry-tags { display: none; }
-.entries[data-dense] .entry { padding: 10px 0; row-gap: 4px; }
-.entries[data-dense] .entry-title { font-size: 15.5px; line-height: 24px; }
+.entries[data-dense] .entry:not(.chapter) { padding: 10px 0; row-gap: 4px; }
+.entries[data-dense] .entry:not(.chapter) .entry-title { font-size: 15.5px; line-height: 24px; }
 .entries[data-dense] .entry-date b { font-size: 19px; line-height: 22px; }
 .entries[data-dense] .entry-cover { width: 84px; height: 56px; }
-.entries[data-dense] .entry-more { top: 8px; }
+.entries[data-dense] .chapter { min-height: 34px; }
+.entries[data-dense] .entry:not(.chapter) .entry-more { top: 8px; }
 
 /* What an agent would do, for the owner to say yes or no to. */
 .wants { margin-top: 12px; border-radius: 12px; background: var(--raise); box-shadow: 0 0 0 1px var(--line), 0 1px 2px light-dark(rgb(38 37 35 / 0.03), rgb(0 0 0 / 0.2)); }
