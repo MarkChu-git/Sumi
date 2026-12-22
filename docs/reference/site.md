@@ -15,6 +15,11 @@ Your site does three things:
    `?parts` each text also comes in its order: `styles`, and `parts` with the
    `html` of each, its `markdown` where that says the same, and for a block
    its `module`: `{ "name": "eatery", "fields": { "score": 4 } }`.
+   With `?brief` the list comes without the texts. Every list has an `ETag`:
+   send it back as `If-None-Match`, and the answer is an empty 304 while
+   nothing has changed. A post says in `former` which slugs it had before, and
+   is also found by those: when its `slug` is not the one you asked for, send
+   the reader there.
 2. **Says which version it shows.** Put the post's `release` in the page:
    `<meta name="inkstone-release" content="…">`. Inkstone looks for it to know
    that a version is live.
@@ -145,6 +150,13 @@ For your page's `og:image`, use `seo.image` of the text: the cover, or else
 this picture, or empty. `shareImage` stays the cover alone. In the files of a site it is
 `{share_image}`, and `shareImage` in the package for Astro.
 
+## The day in an address
+
+A post address may have the day a post was published in it, as many a WordPress
+and every new Hexo has: `https://example.com/{year}/{month}/{day}/{slug}/`. A
+row for the time zone then appears below it, as the same moment is another day
+elsewhere.
+
 ## The lines on top of a file
 
 For a site made of Markdown files, Inkstone writes the lines on top from a
@@ -162,7 +174,7 @@ layout: essay
 Blanks: `{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}`
 `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}`
 `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}`
-`{comments}` `{words}`.
+`{comments}` `{words}` `{former}`, which is a list of the slugs it had before.
 
 Unlisted posts need a line with `{unlisted}` or `{list}` that the theme goes by.
 Without one they are not sent.

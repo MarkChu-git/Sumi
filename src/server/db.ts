@@ -92,6 +92,15 @@ CREATE TABLE IF NOT EXISTS published (
   at TEXT NOT NULL
 ) STRICT;
 
+/* The addresses posts went out under, also those they no longer have. */
+CREATE TABLE IF NOT EXISTS addresses (
+  space TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  post TEXT NOT NULL,
+  PRIMARY KEY (space, slug)
+) STRICT;
+CREATE INDEX IF NOT EXISTS addresses_post ON addresses (post);
+
 /* How a site is told, and what it is known by. */
 CREATE TABLE IF NOT EXISTS sites (
   space TEXT PRIMARY KEY,
@@ -273,6 +282,8 @@ export function prepare<Of extends Database>(db: Of): Of {
     const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
+  // Whatever was out before addresses were kept.
+  db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
   // Whoever was here before there were faces.
   db.exec('UPDATE people SET face = abs(random()) % 4294967296 WHERE face IS NULL');
   return db;

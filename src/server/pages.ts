@@ -59,12 +59,13 @@ export type Generator = (typeof GENERATORS)[number];
 
 // --- The lines on top ---------------------------------------------------------------
 
-export const BLANKS = ['title', 'slug', 'lang', 'date', 'updated', 'description', 'excerpt', 'tags', 'authors', 'cover', 'cover_alt', 'cover_caption', 'share_image', 'canonical', 'featured', 'noindex', 'unlisted', 'list', 'comments', 'words'] as const;
+export const BLANKS = ['title', 'slug', 'lang', 'date', 'updated', 'description', 'excerpt', 'tags', 'authors', 'cover', 'cover_alt', 'cover_caption', 'share_image', 'canonical', 'featured', 'noindex', 'unlisted', 'list', 'comments', 'words', 'former'] as const;
 export type Blank = (typeof BLANKS)[number];
 export type Front = Record<Blank, string | number | boolean | Date | string[]>;
 
 const HUGO = `title: {title}
 slug: {slug}
+aliases: {former}
 date: {date}
 lastmod: {updated}
 description: {description}
@@ -185,7 +186,7 @@ export function pagesOf(post: Published, { generator, place, front }: Form, usua
       share_image: text.seo.image ?? '',
       // Said only when it is so: a line left out is what most themes take for no.
       canonical: post.canonical, featured: post.featured || '', noindex: post.noindex || post.visibility === 'unlisted' || '', unlisted: post.visibility === 'unlisted' || '', list: post.visibility === 'unlisted' ? 'never' : '',
-      comments: post.comments !== 'closed', words: text.words,
+      comments: post.comments !== 'closed', words: text.words, former: post.former ?? [],
     };
     return { path: pathOf(place, { slug: post.slug, lang, usual, date: post.publishedAt }), text: `${frontOf(front, values)}\n${bodyOf({ ...partsOf(text), release: post.release }, PROFILES[generator])}` };
   });

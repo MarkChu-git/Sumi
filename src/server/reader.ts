@@ -70,9 +70,9 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   return page(lang, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}${day(post.publishedAt, lang)}${others}</p>${html}</article>${html.includes('data-widget=') ? `<script src="${escape(config.origin)}/widgets.js" defer></script>` : ''}${draft ? `<script>${FOLLOW}</script>` : ''}`);
 }
 
-export function renderList(posts: Published[], { name, languages }: SettingsFields): string {
+export function renderList(posts: Published[], { name, languages }: SettingsFields, feed: string): string {
   const rows = posts.filter((post) => post.visibility === 'public')
     .sort((a, b) => Number(b.featured) - Number(a.featured) || b.publishedAt.localeCompare(a.publishedAt))
     .map((post) => `<li><a href="${escape(post.texts[post.lang]!.url ?? '')}">${escape(post.texts[post.lang]!.title)}</a><time>${day(post.publishedAt, post.lang)}</time></li>`).join('');
-  return page(languages[0]!, `<title>${escape(name)}</title>`, `<h1>${escape(name)}</h1><ul class="posts">${rows}</ul>`);
+  return page(languages[0]!, `<title>${escape(name)}</title><link rel="alternate" type="application/atom+xml" title="${escape(name)}" href="${escape(feed)}">`, `<h1>${escape(name)}</h1><ul class="posts">${rows}</ul>`);
 }

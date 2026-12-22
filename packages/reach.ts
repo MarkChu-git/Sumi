@@ -18,6 +18,8 @@ export interface Post {
   release: string;
   id: string;
   slug: string;
+  /** The addresses it had before. They are to lead to this one. */
+  former?: string[];
   visibility: 'public' | 'unlisted';
   featured: boolean;
   authors: { name: string; url: string; avatar: string; bio: string }[];

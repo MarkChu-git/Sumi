@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { authorsOf, bodyId, inLang, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
+import { authorsOf, bodyId, inLang, langField, langsOf, MAIN, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
@@ -35,7 +35,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
   focus: string | null;
   onFocused: () => void;
 }) {
-  const { sync } = useWorld();
+  const { sync, library } = useWorld();
   const note = useKind(post) === 'notes';
   const { languages, credits, comments } = useSettings();
   const glimpses = useGlimpses();
@@ -61,6 +61,8 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
     return { good: text };
   };
   const offer = post.title.trim() ? slugFor(post, posts) : '';
+  // Pages of this server lead on by themselves.
+  const own = !sync.spaces.find(({ id }) => id === post.space)?.address && !(post.space === MAIN && library.site);
   const moved = post.live && post.live.fields.slug !== post.slug;
 
   const others = [...new Set([...langsOf(post), ...languages])].filter((code) => code !== post.lang);
@@ -85,7 +87,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
           <Row icon="link" name={t('Address')} field="slug">
             <Line label={t('Address')} value={post.slug} placeholder={offer || 'my-post'} check={readSlug} onSave={(slug) => set({ slug })} />
             {!post.slug && offer && <Button className="prop-use" onClick={() => set({ slug: offer })}>{t('Use this')}</Button>}
-            {moved && <p className="prop-note">{t('The old address stops working')}</p>}
+            {moved && <p className="prop-note">{t(own ? 'The old address will lead here' : 'The site has to redirect the old address')}</p>}
           </Row>
           <Row icon="eye" name={t('Visibility')} field="visibility">
             <Choose

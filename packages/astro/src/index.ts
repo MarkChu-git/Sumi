@@ -28,7 +28,7 @@ export function dataOf(post: Post, text: Text, lang: string): Record<string, unk
   const [date, updated] = [new Date(post.publishedAt), new Date(post.updatedAt)];
   const cover = post.shareImage || undefined;
   const all = {
-    title: text.title || text.seo.title, description: text.seo.description, excerpt: text.excerpt || undefined, lang, slug: post.slug,
+    title: text.title || text.seo.title, description: text.seo.description, excerpt: text.excerpt || undefined, lang, slug: post.slug, former: post.former?.length ? post.former : undefined,
     date, pubDate: date, updatedDate: updated,
     tags: post.tags.map(({ name, names }) => names[lang] || name), authors: post.authors.map(({ name }) => name), author: post.authors[0]?.name,
     cover, coverAlt: cover && post.shareImageAlt, heroImage: cover, shareImage: text.seo.image || undefined,
