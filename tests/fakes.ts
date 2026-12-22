@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import * as Y from 'yjs';
 
 import type { Sync } from '../src/client/sync/sync.ts';
+import type { Backups } from '../src/server/backup.ts';
 
 type Any = Record<string, any>;
 
@@ -22,15 +23,19 @@ export class Place {
   readonly port = Place.next++;
   readonly origin = `http://localhost:${this.port}`;
   readonly folder = mkdtempSync(join(tmpdir(), 'inkstone-off-'));
+  /** More of what it is told from outside. */
+  env: Record<string, string> = {};
   file = join(this.folder, 'one.db');
-  up: { app: Any; server: { stop(now: boolean): unknown }; db: { close(): void } } | null = null;
+  up: { app: Any; server: { stop(now: boolean): unknown }; db: { close(): void }; backups?: Backups } | null = null;
   cookie = '';
 
-  async start(): Promise<this> {
+  /** With copies of the database only where a test is about them. */
+  async start({ copies = false } = {}): Promise<this> {
     const { Folder, openDatabase, readConfig, start } = await import('../src/server/machine.ts');
     const db = openDatabase(this.file);
-    const { app, server } = start(readConfig({ PORT: String(this.port), ORIGIN: this.origin }, this.folder), { db, dist: this.folder, ground: new Folder(join(this.folder, 'media')) });
-    this.up = { app, server, db };
+    const backups = copies ? new (await import('../src/server/backup.ts')).Backups(db, join(this.folder, 'copies')) : undefined;
+    const { app, server } = start(readConfig({ PORT: String(this.port), ORIGIN: this.origin, ...this.env }, this.folder), { db, dist: this.folder, ground: new Folder(join(this.folder, 'media')), backups });
+    this.up = { app, server, db, backups };
     const code = app.auth.makeLink().split('#')[1]!;
     const answer = await RealFetch(`${this.origin}/api/login/link`, { method: 'POST', body: JSON.stringify({ code }), headers: { origin: this.origin } });
     this.cookie = answer.headers.get('set-cookie')!.split(';')[0]!;
@@ -38,8 +43,8 @@ export class Place {
   }
 
   /** Lets somebody in, and says how they come. */
-  async invite(leave: Any): Promise<{ id: string; cookie: string; allow(leave: Any): Promise<void> }> {
-    const ask = async (method: string, path: string, body: Any) => {
+  async invite(leave: Any): Promise<{ id: string; cookie: string; allow(leave: Any): Promise<void>; remove(): Promise<void>; lend(place: string, may: string | null): Promise<void> }> {
+    const ask = async (method: string, path: string, body?: Any) => {
       const answer = await RealFetch(`${this.origin}/api/${path}`, { method, body: JSON.stringify(body), headers: { origin: this.origin, cookie: this.cookie } });
       if (!answer.ok) throw new Error(`${path}: ${answer.status} ${await answer.text()}`);
       return answer;
@@ -47,7 +52,13 @@ export class Place {
     await ask('POST', 'account', { name: 'One', email: 'one@example.com' });
     const { person: { id }, link } = await (await ask('POST', 'people', { email: `${crypto.randomUUID()}@example.com`, ...leave })).json() as Any;
     const answer = await RealFetch(`${this.origin}/api/login/link`, { method: 'POST', body: JSON.stringify({ code: link.split('#')[1] }), headers: { origin: this.origin } });
-    return { id, cookie: answer.headers.get('set-cookie')!.split(';')[0]!, allow: async (next) => { await ask('PATCH', `people/${id}`, next); } };
+    return {
+      id,
+      cookie: answer.headers.get('set-cookie')!.split(';')[0]!,
+      allow: async (next) => { await ask('PATCH', `people/${id}`, next); },
+      remove: async () => { await ask('DELETE', `people/${id}`); },
+      lend: async (place, may) => { await (may ? ask('PUT', `places/${place}/people/${id}`, { may }) : ask('DELETE', `places/${place}/people/${id}`)); },
+    };
   }
 
   /** At once, with whatever was under way. */

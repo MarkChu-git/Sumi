@@ -7,7 +7,7 @@
 ## 开始之前
 
 1. 先在 Inkstone 里发布一篇文章，它会暂时出现在 `/read`。
-2. 在**设置 › 对接**里，点**站点密钥**旁边的**生成**，把密钥复制下来。它只显示一次。
+2. 在**设置 › 网站**里，点**访问密钥**旁边的**新建**，把密钥复制下来。它只显示一次。
 
 ## 新建网站
 
@@ -82,16 +82,36 @@ export const collections = { blog };
 
 能构建 Astro 的平台都行，比如 Cloudflare、Netlify、Vercel。那边也要设置 `INKSTONE_URL` 和 `INKSTONE_KEY`，因为 `.env` 只在你的电脑上。
 
-在托管平台上建一个部署钩子，也就是一个网址，被访问时就会重新构建网站。然后在**设置 › 对接**里告诉 Inkstone：
+在托管平台上建一个部署钩子，也就是一个网址，被访问时就会重新构建网站。然后在**设置 › 网站**里告诉 Inkstone：
 
 | 哪一行 | 填什么 |
 | --- | --- |
 | 文章地址 | `https://example.com/blog/{slug}/` |
-| 部署钩子 | 托管平台给你的网址 |
+| 发布后自动部署 | 托管平台给你的网址 |
 
 ## 发布
 
 再写一篇，点**发布**。Inkstone 会访问部署钩子，托管平台重新构建网站，等网页真的出现以后，Inkstone 显示**已上线**。要多久看托管平台，通常一两分钟。
+
+## 旧网址跳转
+
+文章的 `former` 里是它用过的旧网址。在 `schema` 里加上 `former: z.array(z.string()).optional()`，再到 `src/pages/blog/[...slug].astro` 里给每个旧网址生成一个跳转页：
+
+```astro
+---
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.flatMap((post) => [
+    { params: { slug: post.id }, props: { post } },
+    ...(post.data.former ?? []).map((slug) => ({ params: { slug }, props: { post, moved: true } })),
+  ]);
+}
+
+const { post, moved } = Astro.props;
+if (moved) return Astro.redirect(`/blog/${post.id}/`, 301);
+const { Content } = await render(post);
+---
+```
 
 ## 用自己的样式预览草稿
 

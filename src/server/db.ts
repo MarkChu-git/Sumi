@@ -92,6 +92,15 @@ CREATE TABLE IF NOT EXISTS published (
   at TEXT NOT NULL
 ) STRICT;
 
+/* The addresses posts went out under, also those they no longer have. */
+CREATE TABLE IF NOT EXISTS addresses (
+  space TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  post TEXT NOT NULL,
+  PRIMARY KEY (space, slug)
+) STRICT;
+CREATE INDEX IF NOT EXISTS addresses_post ON addresses (post);
+
 /* How a site is told, and what it is known by. */
 CREATE TABLE IF NOT EXISTS sites (
   space TEXT PRIMARY KEY,
@@ -155,6 +164,62 @@ CREATE TABLE IF NOT EXISTS widgets (
   sizes TEXT
 ) STRICT;
 
+/* Reading out: what was chosen, and whose keys there are. Those are left out of every copy. */
+CREATE TABLE IF NOT EXISTS speech (choice TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS speech_keys (
+  maker TEXT PRIMARY KEY,
+  key TEXT NOT NULL
+) STRICT;
+
+/* Which models each maker offers, as it said last. */
+CREATE TABLE IF NOT EXISTS speech_models (
+  maker TEXT PRIMARY KEY,
+  names TEXT NOT NULL,
+  at INTEGER NOT NULL
+) STRICT;
+
+/* One stretch of a text as it was read out, under all that it was made of. */
+CREATE TABLE IF NOT EXISTS speech_takes (
+  key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  seconds REAL NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
+/* Lines that were read out to hear how it sounds. */
+CREATE TABLE IF NOT EXISTS speech_tries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  take TEXT NOT NULL,
+  text TEXT NOT NULL,
+  voice TEXT NOT NULL,
+  style TEXT NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
+/* How a text is to be read, stretch by stretch. */
+CREATE TABLE IF NOT EXISTS speech_plans (
+  body TEXT PRIMARY KEY,
+  plan TEXT NOT NULL
+) STRICT;
+
+/* All of a text in one file, and from when to when each stretch is heard. */
+CREATE TABLE IF NOT EXISTS speech_wholes (
+  key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  seconds REAL NOT NULL,
+  parts TEXT NOT NULL
+) STRICT;
+
+/* What was made, and for how many dollars, where that is known. */
+CREATE TABLE IF NOT EXISTS speech_spent (
+  at TEXT NOT NULL,
+  by TEXT NOT NULL,
+  body TEXT,
+  seconds REAL NOT NULL,
+  cost REAL
+) STRICT;
+CREATE INDEX IF NOT EXISTS speech_spent_at ON speech_spent (at);
+
 /* Songs that were looked up, so that a post can go out while their catalogue is away. */
 CREATE TABLE IF NOT EXISTS songs (
   key TEXT PRIMARY KEY,
@@ -175,6 +240,12 @@ CREATE TABLE IF NOT EXISTS people (
   may TEXT NOT NULL DEFAULT 'publish',
   without TEXT,
   spaces TEXT,
+  /* What was shared with them one by one: shared/may.ts. */
+  places TEXT,
+  /* Whether they may put something to agents that see more than they do. */
+  agents INTEGER NOT NULL DEFAULT 0,
+  /* Not before they have said who they are. */
+  met INTEGER NOT NULL DEFAULT 1,
   /* How far the log was when what they may see last changed: a copy from before then is not theirs any more. */
   let_in INTEGER NOT NULL DEFAULT 0,
   /* They are gone, but what they wrote still says who it was. */
@@ -189,6 +260,12 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS links (
   hash TEXT PRIMARY KEY,
   expires_at INTEGER NOT NULL
+) STRICT;
+
+/* How each of them likes it here: shared/prefs.ts. */
+CREATE TABLE IF NOT EXISTS prefs (
+  person TEXT PRIMARY KEY,
+  kept TEXT NOT NULL
 ) STRICT;
 
 /* Ways to look at a post that is not out yet. */
@@ -215,6 +292,22 @@ CREATE TABLE IF NOT EXISTS agents (
   spaces TEXT,
   created_at TEXT NOT NULL,
   seen_at TEXT
+) STRICT;
+
+/* What an agent asked to do and waits for the owner's word, and what came of it. */
+CREATE TABLE IF NOT EXISTS wants (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL,
+  tool TEXT NOT NULL,
+  input TEXT NOT NULL,
+  /* The one it is about, if it is about one. */
+  post TEXT,
+  at INTEGER NOT NULL,
+  /* waits, doing, done, failed or no */
+  state TEXT NOT NULL DEFAULT 'waits',
+  said TEXT,
+  said_at INTEGER,
+  heard_at INTEGER
 ) STRICT;
 
 /* Where an agent wants to be told of something, and how far it has been told. */
@@ -256,12 +349,13 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
 
 /** What a table made by an earlier version lacks. */
 const SINCE: Record<string, Record<string, string>> = {
-  about: { home: 'TEXT' },
+  // How often the whole of it is copied, and how many copies stay.
+  about: { home: 'TEXT', copies: 'TEXT' },
   sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
   links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
-  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT' },
-  agents: { spaces: 'TEXT', without: 'TEXT' },
+  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT', places: 'TEXT', agents: 'INTEGER NOT NULL DEFAULT 0', met: 'INTEGER NOT NULL DEFAULT 1' },
+  agents: { spaces: 'TEXT', without: 'TEXT', asks: 'TEXT' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
   // What the change took the place of, and what its writer sent where it came to something else.
   log: { was: 'TEXT', sent: 'TEXT' },
@@ -280,5 +374,7 @@ export function prepare<Of extends Database>(db: Of): Of {
     const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
+  // Whatever was out before addresses were kept.
+  db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
   return db;
 }

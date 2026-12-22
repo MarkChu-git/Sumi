@@ -2,7 +2,7 @@
 
 ## Bring your posts
 
-Press **Choose files**, or drop them on the page. Nothing is brought in before you confirm.
+Under **Settings, Data**, press where your posts come from and choose the file, or drop it on the page. Nothing is brought in before you confirm.
 
 | From | What to take |
 | --- | --- |
@@ -33,6 +33,6 @@ A post whose address is taken is skipped, so the same file can be brought in aga
 
 ## Take everything with you
 
-**Download** gives you a zip: a Markdown file for each text, the pictures and media, and a JSON file with what Markdown cannot say. Inkstone can read it back in.
+**Export**, under **Settings, Data**, gives you a zip: a Markdown file for each text, the pictures and media, and a JSON file with what Markdown cannot say. Inkstone can read it back in.
 
 A single post: `⇧E`, or Export Markdown in its menu.

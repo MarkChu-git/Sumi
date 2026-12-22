@@ -7,7 +7,7 @@ collection of an Astro site. For Astro 6 and later.
 npm install inkstone-astro
 ```
 
-Put the site key, from Settings, Connection in Inkstone, into `.env` as
+Put the site key, from Settings, Sites in Inkstone, into `.env` as
 `INKSTONE_KEY`, and where the site is built. Then say where Inkstone is:
 
 ```ts
@@ -42,9 +42,10 @@ posts. While you work on the site, it goes on with those of last time.
 ## What a theme gets
 
 `title` `description` `excerpt` `date` `pubDate` `updatedDate` `tags` `author`
-`authors` `cover` `coverAlt` `heroImage` `shareImage` `lang` `slug` `featured` `unlisted`
+`authors` `cover` `coverAlt` `heroImage` `shareImage` `lang` `slug` `former` `featured` `unlisted`
 `noindex` `canonical`. `shareImage` is for `og:image`: the cover, or the picture
-Inkstone has drawn for a post without one. The collection's `schema` picks from them. Where a theme
+Inkstone has drawn for a post without one. The fields your site has in Inkstone are
+there by their names too, such as `rating`. The collection's `schema` picks from them. Where a theme
 has other names, say so:
 
 ```ts
@@ -81,7 +82,7 @@ if (draft instanceof Response) return draft;
 <Post {...draft.data}><Fragment set:html={draft.html} /></Post>
 ```
 
-In Inkstone, set Settings, Connection, Draft page to
+In Inkstone, set Settings, Sites, Draft preview to
 `https://example.com/draft/{key}/{lang}`. The page keeps to Inkstone's frame and
 out of caches and searches. Code in it has no colours yet; it gets them when the
 post goes out.

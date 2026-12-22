@@ -3,10 +3,12 @@
 
 import * as Y from 'yjs';
 
-import { isBody, postOfBody } from '../shared/model.ts';
+import { mayIn } from '../shared/may.ts';
+import { isBody, isPerson, postOfBody } from '../shared/model.ts';
 import { BLOCKS, BODY, readBody, writeBody, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
-import { Auth, OWNER, may } from './auth.ts';
+import { Auth, OWNER } from './auth.ts';
+import type { Backups } from './backup.ts';
 import { Shelf } from './blocks.ts';
 import { Cards } from './cards.ts';
 import type { Config } from './config.ts';
@@ -23,13 +25,17 @@ import { OAuth } from './oauth.ts';
 import { Outlets } from './outlets.ts';
 import { People, Sight, type Member } from './people.ts';
 import { Photos } from './photos.ts';
+import { Preferences } from './prefs.ts';
 import { Releases } from './release.ts';
 import { Remarks } from './remarks.ts';
+import { Schedule } from './schedule.ts';
 import { Sites } from './sites.ts';
 import { Songs } from './songs.ts';
+import { Speech } from './speech/index.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
+import { Wants } from './wants.ts';
 import { Widgets } from './widgets/index.ts';
 
 /** One browser that is connected. */
@@ -71,12 +77,14 @@ interface Under {
   times?: { every: number; late: number };
   /** How agents that wait at an address are told. */
   reach?: ConstructorParameters<typeof Events>[5];
+  /** Copies of the database, where there is somewhere to put them. */
+  backups?: Backups;
 }
 
 /** The parts of the app, put together. The doors open onto these. */
 export type House = ReturnType<typeof build>;
 
-function build(config: Config, { db, ground, pages, times, reach }: Under) {
+function build(config: Config, { db, ground, pages, times, reach, backups }: Under) {
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
@@ -85,7 +93,8 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   const shelf = new Shelf(store, texts, config, songs);
   const files = new Files(db, ground, config.bucket, config.origin);
   const outlets = new Outlets(store, sites, shelf, files, cards);
-  const releases = new Releases(store, texts, shelf, config, sites, outlets, times);
+  const speech = new Speech(db, store, texts, files, config);
+  const releases = new Releases(store, texts, shelf, config, sites, outlets, speech, times);
   const drafts = new Drafts(db, store, releases, sites, config);
   const exports = new Exports(store, texts, config, files);
   const unread = new UnreadEdits(store);
@@ -94,7 +103,12 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   const guests = new Guests(db, store, texts, new URL(config.origin).protocol === 'https:');
   const auth = new Auth(db, config.origin);
   const people = new People(store, auth);
+  const prefs = new Preferences(db);
   const oauth = new OAuth(db, auth, config.origin, () => store.settings.name);
+  const schedule = new Schedule(store, releases, (by, space) => {
+    const member = isPerson(by) ? people.member(by) : auth.agents().find(({ name }) => name === by) ?? null;
+    return member !== null && mayIn({ places: {}, ...member }, 'publish', space);
+  });
   const guard = () => ({ 'Content-Security-Policy': appPolicy(sites.origins().join(' '), sites.cards().join(' ')), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
   const lines = new Set<Line>();
   /** Who is at the other end of a line, and what of the library is theirs. Looked up again when that changes. */
@@ -105,7 +119,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
     const person = auth.personIn(line.session);
     const me = person && people.member(person);
     if (!me) return null;
-    const end = { me, sight: new Sight(store, me.spaces) };
+    const end = { me, sight: new Sight(store, me) };
     ends.set(line, end);
     return end;
   }
@@ -119,8 +133,15 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   }
   const introduce = () => tell(({ me }) => youAre(me));
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
-  const youAre = ({ id, may: level, without, spaces }: Member): FromServer => ({ type: 'you', you: { id, may: level, without, spaces, people: people.names(), faces: people.looks() } });
+  const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', you: { id, may, without, spaces, places, ...people.known(me) } }; };
   const photos = new Photos(config);
+  const likes = (person: string): FromServer => ({ type: 'prefs', prefs: prefs.of(person) });
+  /** Every page of theirs that is open turns at once. Says what is wrong with it, or nothing. */
+  const prefer = (person: string, set: Record<string, unknown>): string | null => {
+    const trouble = prefs.set(person, set);
+    if (!trouble) tell(({ me }) => (me.id === person ? likes(person) : null));
+    return trouble;
+  };
 
   /** To the others who may see the post it is in. Whoever may see only the one before hears that they left. */
   function tellHere(line: Line, by: string, now: Whereabouts | null, was: Whereabouts | null): void {
@@ -150,9 +171,17 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
     const theirs = sight.actions(actions);
     return theirs.length ? { type: 'sync', actions: theirs } : null;
   }));
+  // Whoever sees a post is known to the others who do, and that is not the same in another space.
+  store.onActions((actions) => { if (actions.some(({ model, op, set }) => model === 'post' && op === 'update' && 'space' in set) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, widgets, (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; });
+  const wants = new Wants(store.db, auth, (all) => tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null)));
+  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, wants, {
+    wear: (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; },
+    likes: () => prefs.of(OWNER),
+    prefer: (set) => prefer(OWNER, set),
+    backups,
+  });
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
     const frame = writeBody({ kind: BODY.update, ...change });
@@ -198,9 +227,11 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
       const ours = message.db === store.id && has > 0;
       const strayed = ours && store.strayed({ run: message.run, sync: has, rev: Number(message.rev) || 0 });
       answer(youAre(me));
+      answer(likes(me.id));
       if (ours && !strayed && people.current(me, has)) answer({ type: 'since', run, sync: last, actions: sight.actions(store.since(has)), bodies });
       else answer({ type: 'all', db: store.id, run, sync: last, records: sight.records(), bodies, ...(strayed ? { gone: sight.gone() } : {}) });
       answer({ type: 'agents', agents: sight.agents(events.states()) });
+      if (me.id === OWNER) answer({ type: 'wants', wants: wants.waiting() });
       for (const other of lines) {
         const by = other !== line && other.here?.body && sight.post(postOfBody(other.here.body)) ? endOf(other)?.me.id : null;
         if (by && by !== me.id) answer({ type: 'here', line: other.id, by, ...other.here! });
@@ -213,7 +244,7 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
       let done: ReturnType<typeof store.apply>;
       try {
         const trouble = people.trouble(me, message.tx);
-        done = trouble ? { refused: trouble } : store.apply(message.tx, me.id, may(me, 'delete'));
+        done = trouble ? { refused: trouble } : store.apply(message.tx, me.id, people.clears(me, message.tx));
       } catch (error) {
         // A full disk is no reason to hang up: the page keeps it, and the rest may go through.
         console.error('Not put by:', message.tx.id, error);
@@ -241,10 +272,12 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   function answerBody(line: Line, frame: ReturnType<typeof readBody>, { me, sight }: { me: Member; sight: Sight }): void {
     // One they may not see is answered as one that is not there.
     const there = sight.post(postOfBody(frame.body));
-    if (there && frame.kind !== BODY.ask && !may(me, 'write')) {
+    if (there && frame.kind !== BODY.ask && !people.writes(me, frame.body)) {
       line.send(JSON.stringify({ type: 'barred', body: frame.body } satisfies FromServer));
     } else if (frame.kind === BODY.ask) {
-      const { rev, state } = there ? store.body(frame.body) : { rev: 0, state: Y.encodeStateAsUpdate(new Y.Doc()) };
+      const { rev, state: kept } = there ? store.body(frame.body) : { rev: 0, state: Y.encodeStateAsUpdate(new Y.Doc()) };
+      // Letters that were typed and deleted lie in it for a while, and are not for somebody who came later.
+      const state = there && sight.since(postOfBody(frame.body)) ? Y.encodeStateAsUpdate(store.docFrom(kept)) : kept;
       line.send(writeBody({
         kind: BODY.answer, body: frame.body, rev,
         data: frame.data.length ? Y.diffUpdate(state, frame.data) : state,
@@ -267,14 +300,14 @@ function build(config: Config, { db, ground, pages, times, reach }: Under) {
   };
 
   return {
-    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents,
+    config, pages, store, texts, sites, cards, songs, shelf, files, outlets, releases, drafts, exports, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, wants, prefs, prefer, backups,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, releases, outlets, auth, agents, files, events, lines, leave, hear, whoIs } = house;
+  const { store, texts, releases, schedule, outlets, auth, agents, files, events, speech, lines, leave, hear, whoIs } = house;
   const { fetch: open, routes } = doors(house);
 
   async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
@@ -290,7 +323,10 @@ export function createApp(config: Config, under: Under) {
     resume: () => { moveIn(store, config.origin); releases.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } events.stop(); },
+    /** When a post is to go out, and sending it once that is come. */
+    get next() { return schedule.next; },
+    keepTime: () => schedule.run(),
     /** Whether something is going on that no request waits for. */
-    get busy() { return releases.busy || outlets.busy || files.busy || events.busy; },
+    get busy() { return releases.busy || outlets.busy || files.busy || events.busy || speech.busy; },
   };
 }

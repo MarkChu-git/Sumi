@@ -42,6 +42,7 @@ export const MORE_AGENTS = ['Puddle', 'Barometer', 'Eaves'];
 export const AGENT_DOES: { by?: string; name: string; arguments: Record<string, unknown> }[] = [
   // Out already, and changed since by somebody else than the owner.
   { name: 'edit_post', arguments: { post: 'demo-changed', edits: [{ find: 'On the third night I bought earplugs.', replace: 'On the third night I bought earplugs.\n\nOn the seventh I slept without them, and missed it when it stopped.' }] } },
+  { by: 'Puddle', name: 'edit_post', arguments: { post: 'demo-changed', edits: [{ find: 'to hear what everybody writes songs about', replace: 'to hear for myself what the songs are about' }] } },
   { by: 'Puddle', name: 'set_post', arguments: { post: 'demo-changed', excerpt: 'Four stars for sound, one for sleep, none for the gutter.' } },
   { by: 'Barometer', name: 'set_post', arguments: { post: 'demo-changed', tags: ['Tin roofs', 'Field notes'] } },
   { name: 'set_post', arguments: { post: 'demo-forty', excerpt: 'A log of a wet spring, a heading a day.' } },
@@ -55,6 +56,11 @@ export const AGENT_DOES: { by?: string; name: string; arguments: Record<string, 
     { find: 'The dogs knew an hour ago.', replace: 'The dogs **knew** an hour ago.' },
   ] } },
   { name: 'publish_post', arguments: { post: 'demo-asked', note: 'One typo left, see the suggestion. Otherwise ready.' } },
+];
+/** What it asks the owner for: these two are done only once somebody says yes. */
+export const AGENT_ASKS = [
+  { name: 'set_settings', arguments: { name: 'Rain Check Weekly' } },
+  { name: 'delete', arguments: { post: 'demo-archived' } },
 ];
 export const ANSWERS = [{ post: 'demo-asked', quote: 'petrichor', text: 'Half a sentence, yes. Not more.' }];
 export const GUEST = { post: 'demo-note-lines', name: '路过的人', on: '伞是一小块可以带走的屋檐', text: '这句可以用。' };

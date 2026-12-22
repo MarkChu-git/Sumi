@@ -3,16 +3,39 @@ import { defineConfig, type Plugin } from 'vite';
 
 const server = `http://localhost:${process.env.PORT ?? 4680}`;
 
-/** Names what is loaded later in the page, so that a browser has it before an update takes it off the server, and without a network. */
+/**
+ * Names what is loaded later in the page, so that it is kept before an update takes it off the server, and for when there is no network.
+ * `keepApp` fetches it. The browser does not do it by itself (`prefetch`): Cloudflare answers that with 503 for what it does not hold yet.
+ */
 const later: Plugin = {
   name: 'later',
   transformIndexHtml: { order: 'post', handler: (_, { bundle }) => Object.values(bundle ?? {})
     .filter((file) => file.type === 'chunk' && !file.isEntry)
-    .map(({ fileName }) => ({ tag: 'link', attrs: { rel: 'prefetch', as: 'script', crossorigin: true, href: `/${fileName}` }, injectTo: 'head' as const })) },
+    .map(({ fileName }) => ({ tag: 'link', attrs: { rel: 'later', href: `/${fileName}` }, injectTo: 'head' as const })) },
+};
+
+/**
+ * Every size of letters in the interface goes by `--type`, which is larger or smaller where somebody
+ * wants it so. Said in one place, so that the styles can say what they mean. Texts have sizes of their own.
+ */
+const scaled: Plugin = {
+  name: 'scaled',
+  enforce: 'pre',
+  transform: (code, id) => (id.split('?')[0]!.endsWith('/client/styles.css')
+    ? code.replaceAll(/(?<=[\s{;])(font|font-size|line-height):([^;{}]*\dpx[^;{}]*);/gu, (all, name: string, value: string) => (/calc|!important/u.test(value) ? all : `${name}:${value.replaceAll(/([\d.]+)px/gu, 'calc($1px * var(--type))')};`))
+    : undefined),
+};
+
+/** The face of every page is asked for with it: words that change their face after they are there jump. */
+const face: Plugin = {
+  name: 'face',
+  transformIndexHtml: { order: 'post', handler: (_, { bundle }) => Object.keys(bundle ?? {})
+    .filter((name) => /inter-latin-wght-normal-[\w-]+\.woff2$/u.test(name))
+    .map((name) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: true, href: `/${name}` }, injectTo: 'head-prepend' as const })) },
 };
 
 export default defineConfig({
-  plugins: [react(), later],
+  plugins: [react(), later, scaled, face],
   build: {
     target: 'es2023', cssTarget: ['chrome125', 'safari18', 'firefox128'], assetsInlineLimit: 0, chunkSizeWarningLimit: 900,
     rollupOptions: {

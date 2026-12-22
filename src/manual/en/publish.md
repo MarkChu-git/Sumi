@@ -14,14 +14,27 @@ Once a post is out, the word tells how it stands with your site, and nobody has 
 
 Inkstone looks the post over and lists what it finds. Press an entry to go to the place.
 
-- Some things stop a post: no title, no address, a file that is still uploading, a block that is not filled in.
+- Some things stop a post: no title, a file that is still uploading, a block that is not filled in.
 - Others are only worth a look: a picture without alt text, a title too long for search results.
+- Below them is what still waits for you: comments without an answer, and agents' changes you have not looked at. They do not stop it either.
+
+The address is made from the title and shown above the button. To choose it yourself, fill in **Address** in the properties first.
 
 `⌘⇧E` shows the post as readers will see it.
 
+## At a time you choose
+
+**Schedule**, beside **Publish**, asks for a day and a time, in the time zone of your device. The post then says when it goes out, and does so by itself, as it stands by then: go on writing until that moment. Changes to a post that is already out can wait for their time in the same way.
+
+Press **Scheduled** to choose another time, to take the time back, or to publish at once. Archiving or unpublishing the post takes the time back too.
+
+It stays in, and says **Did not go out on time** in **For you**, when something is in the way by then, such as an empty title. The same goes for a post that was changed since by an agent or a person who may not publish. Choose the time again, or press **Keep** on what an agent changed, and it goes out as planned.
+
+If Inkstone is switched off at that time, the post goes out as soon as it is back.
+
 ## The picture where it is shared
 
-The **share card** in the properties shows what a link to the post looks like in a chat or on social media. The post's cover is used. Without one, a picture with its title is drawn by the service in the row **Share images** under **Settings, Connection**.
+The **share card** in the properties shows what a link to the post looks like in a chat or on social media. The post's cover is used. Without one, a picture with its title is drawn by the service under **Settings, Sites**, **Share images**.
 
 That service is sent the title, description, author, first tag and date, and the name, logo and accent colour of your site, also of a draft while you look at its share card. Empty the row to turn it off.
 
@@ -35,8 +48,8 @@ Your site often needs a minute or two to build. Inkstone keeps reading the publi
 | --- | --- |
 | The page has not changed yet | The site was told, but the page was still the old one after 12 minutes. See whether the site's build went through. |
 | The site reported a failure | The build failed. The reason is in your site's own log. |
-| The site answered 404, or another number | The deploy hook is not right. Look at it under Settings, Connection. |
-| The repository does not know this key | The repository's access token is no longer good. Give another under Settings, Connection, Repository. |
+| The site answered 404, or another number | The deploy hook is not right. Look at it under Settings, Sites. |
+| The repository does not know this key | The repository's access token is no longer good. Give another under Settings, Sites, Repository. |
 
 **Try again** tells the site once more. Your text is safe either way.
 
@@ -44,7 +57,7 @@ Your site often needs a minute or two to build. Inkstone keeps reading the publi
 
 Step by step: [Hugo](hugo.md), [Hexo](hexo.md).
 
-Under **Settings, Connection, Repository**, give the address of the site's repository and an access token. GitHub, Gitea and Forgejo will do. The token only has to be able to write to this one repository.
+Under **Settings, Sites, Repository**, give the address of the site's repository and an access token. GitHub, Gitea and Forgejo will do. The token only has to be able to write to this one repository.
 
 From then on publishing commits a Markdown file there, and unpublishing takes it away. No other file is touched. If somebody has changed the file there, it stays as it is and you are told which one: delete it in the repository and publish again to use the version from here. **Send all posts** adds those that are already out. Fill in **Post address** too, so that Inkstone can see when a post is live.
 
@@ -54,6 +67,14 @@ From then on publishing commits a Markdown file there, and unpublishing takes it
 ## Change a published post
 
 What you write after publishing stays with you until you press **Update**. Readers keep the version that went out.
+
+## Change the address
+
+A new address in the properties goes out with the next **Update**, and the old one does not have to die. On Inkstone's own pages it leads to the new one. A site of yours is told the former addresses with each post: how to use them is in the guides for [Next.js](nextjs.md#lead-old-addresses-on), [Astro](astro.md#lead-old-addresses-on) and [Hugo](hugo.md#lead-old-addresses-on).
+
+## Follow along
+
+Inkstone's own pages have a feed at `/read/feed.xml`, and a map for search engines at `/read/sitemap.xml`. Unlisted posts are in neither.
 
 ## Take a post back
 

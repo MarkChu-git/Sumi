@@ -1,12 +1,12 @@
-# Sign-in
+# Account
 
 ## Face and name
 
 Press your face for five others, and the arrow in the middle for five more. The picture button takes one of your own, and you can also drop it on your face.
 
-You have one face everywhere: at sign-in, beside comments, on your caret, and as the author of posts. An author who has no account here gets one the same way under **Authors**.
+You have one face everywhere: at sign-in, beside comments, on your caret, and as the author of posts. An author who has no account here gets one the same way under **Settings, Sites, Authors**.
 
-Choose the language at the top right of the sign-in page, or later under **Settings → Appearance**.
+Choose the language at the top right of the sign-in page, or later under **Settings, Appearance**. The language, the theme and the size of the interface are a matter of the screen in front of you, so each device keeps its own. All your other choices under **Appearance** and **Writing** go with you to every device, and nobody else sees them.
 
 ## Passkeys
 
@@ -16,7 +16,7 @@ A passkey belongs to one address. If your Inkstone moves to another, sign in the
 
 ## Email and password
 
-A password works where a passkey does not, together with your email. Set either, or both, under **Settings → Sign-in**.
+A password works where a passkey does not, together with your email. Set either, or both, under **Settings, Account**.
 
 The email is only the name you sign in with. Nothing is ever sent to it, so a password cannot be reset by mail: if you forget it, use a passkey, or see [Locked out](account.md#locked-out).
 

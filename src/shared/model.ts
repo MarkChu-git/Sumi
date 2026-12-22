@@ -6,7 +6,7 @@
 // is a field per language: `title` in the post's own, `title:en` in English.
 
 import { CARD_SERVICE, readCard } from './card.ts';
-import { BLOCK_CHECKS, NEW_BLOCK, type BlockFields } from './blocks/define.ts';
+import { BLOCK_CHECKS, FIELD_KEY, NEW_BLOCK, type BlockField, type BlockFields } from './blocks/define.ts';
 
 export interface Credit {
   /** `provider/model`. */
@@ -53,8 +53,10 @@ export interface SpaceFields {
   kind: 'site' | 'notes';
   /** The lowest first. */
   order: number;
-  /** Where its posts end up: `https://example.com/blog/{slug}`. Empty for this server's own pages. */
+  /** Where its posts end up: `https://example.com/blog/{slug}`, also with `{year}`, `{month}` and `{day}`. Empty for this server's own pages. */
   address: string;
+  /** Where on earth those days begin and end. Empty for UTC. */
+  zone: string;
   /** The same for a translation: `https://example.com/{lang}/blog/{slug}`. */
   translation: string;
   /** The site's page for a post that is not out yet: `https://example.com/draft/{key}/{lang}`. Empty for this server's own. */
@@ -65,10 +67,18 @@ export interface SpaceFields {
   card: string;
   /** The look it is asked for. Empty for its usual one. */
   cardTheme: string;
+  /** What the site wants to know of a post besides, see fields.ts. */
+  fields: BlockField[];
 }
 /** The one that is always there: the site this server was set up for. */
 export const MAIN = 'default';
-export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', translation: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '' };
+/**
+ * Where a post seems to be kept to somebody it was shared with alone: they are
+ * not told of the space it is in.
+ */
+export const LENT = { site: 'shared-site', notes: 'shared-notes' } as const;
+export const isLent = (space: string): boolean => space === LENT.site || space === LENT.notes;
+export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', zone: '', translation: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '', fields: [] };
 
 /** How far along a draft is, in the order it goes through them. Once it is out, the site tells. */
 export const STAGES = ['idea', 'writing', 'revising', 'ready'] as const;
@@ -117,6 +127,8 @@ export interface PostFields {
   seoTitle: string;
   seoDescription: string;
   [byLanguage: `${ByLanguage}:${string}`]: string;
+  /** The answer to a field its site has, one for every language. */
+  [own: `own:${string}`]: string;
 }
 
 export const BY_LANGUAGE = ['title', 'excerpt', 'seoTitle', 'seoDescription'] as const;
@@ -227,6 +239,15 @@ export interface Shared {
 interface Dated { id: string; createdAt: string; updatedAt: string }
 /** An agent that may not publish asks the owner to. */
 export interface Asked { by: string; at: string; note: string }
+/** When it goes out by itself. */
+export interface Due {
+  at: string;
+  by: string;
+  /** Who changed it since without being allowed to publish. It stays in until somebody who is has agreed. */
+  held: string[];
+  /** Why it did not go out when it was time: `right` when whoever chose the time may not publish any more. */
+  trouble: 'changed' | 'issues' | 'right' | null;
+}
 /** What agents changed that the owner has not looked at yet. */
 export interface Unread {
   by: string[];
@@ -235,9 +256,12 @@ export interface Unread {
   bodies: string[];
   fields: string[];
 }
+/** What one of them did, with how each field was and what they made of it. */
+export interface Part { by: string; at: string; bodies: string[]; fields: Record<string, { from: unknown; to: unknown }> }
 export type Post = PostFields & Dated & {
   live: Live | null;
   asked: Asked | null;
+  due: Due | null;
   unread: Unread | null;
   /** The agent that began it, or null when the owner did. */
   madeBy: string | null;
@@ -269,7 +293,7 @@ export const NEW_POST: PostFields = {
 
 /** What each kind of record starts with, the server's part of it too. */
 export const NEW: Record<ModelName, Record<string, unknown>> = {
-  post: { ...NEW_POST, live: null, asked: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE },
+  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE },
   block: { ...NEW_BLOCK },
 };
 
@@ -277,13 +301,17 @@ export const ID = /^[A-Za-z0-9_-]{6,64}$/u;
 /** That of a change, and how often its writer went on with it. */
 export const TX = /^[A-Za-z0-9_-]{6,64}(?:\.\d{1,9})?$/u;
 export const LANG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/u;
-export const SLUG = /^[\p{Ll}\p{Lo}\p{N}]+(?:-[\p{Ll}\p{Lo}\p{N}]+)*$/u;
+// The vowels of Hindi, Thai or Tamil are signs on the letter before them.
+export const SLUG = /^(?:[\p{Ll}\p{Lo}\p{N}]\p{M}*)+(?:-(?:[\p{Ll}\p{Lo}\p{N}]\p{M}*)+)*$/u;
 
 /** Whoever signs in, as the log names them. All the others in it are agents, a guest, or the server. */
 export const OWNER = 'owner';
 const PERSON = /^p_[0-9a-f-]{36}$/u;
 export const newPerson = () => `p_${crypto.randomUUID()}`;
 export const isPerson = (by: string): boolean => by === OWNER || PERSON.test(by);
+
+/** Which way it runs. */
+export const dirOf = (lang: string): 'rtl' | 'ltr' => (/^(?:ar|arc|ckb|dv|fa|he|iw|ks|ps|sd|ug|ur|yi)(?:-|$)|-(?:Arab|Hebr|Thaa)(?:-|$)/iu.test(lang) && !/-(?:Latn|Cyrl|Deva)(?:-|$)/iu.test(lang) ? 'rtl' : 'ltr');
 
 /** The document one language of a post is written in. */
 export const bodyId = (post: Pick<Post, 'id' | 'lang'>, lang: string) => (lang === post.lang ? post.id : `${post.id}:${lang}`);
@@ -309,12 +337,22 @@ export function below(posts: readonly Post[], id: string): Post[] {
   return near.flatMap((post) => [post, ...below(posts, post.id)]);
 }
 
+const DATED = /\{(year|month|day)\}/gu;
+/** Whether an address has the day in it, as many a WordPress and every new Hexo does. */
+export const isDated = (address: string): boolean => /\{(?:year|month|day)\}/u.test(address);
+export const isZone = (zone: string): boolean => { try { return Boolean(new Intl.DateTimeFormat('en', { timeZone: zone })); } catch { return false; } };
+function dated(address: string, date: Date, zone: string): string {
+  const parts = new Intl.DateTimeFormat('en-u-ca-gregory-nu-latn', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+  return address.replace(DATED, (whole, name: string) => parts.find(({ type }) => type === name)?.value ?? whole);
+}
+
 /** Where readers find a post. `home` is where this server was told its first site is. */
-export function addressOf(post: Pick<Post, 'slug' | 'lang' | 'space'>, lang: string, space: SpaceFields | null | undefined, home: { post: string; translation: string } | null, origin: string): string {
+export function addressOf(post: Pick<Post, 'slug' | 'lang' | 'space'> & Partial<Pick<Post, 'publishedAt'>>, lang: string, space: SpaceFields | null | undefined, home: { post: string; translation: string } | null, origin: string): string {
   const own = lang === post.lang;
   const mine = space?.address ? { post: space.address, translation: space.translation || space.address } : post.space === MAIN ? home : null;
   const pattern = mine?.[own ? 'post' : 'translation'] ?? `${origin}/read/${post.space === MAIN ? '' : `~${post.space}/`}{slug}${own ? '' : '/{lang}'}`;
-  return pattern.replaceAll('{slug}', encodeURIComponent(post.slug)).replaceAll('{lang}', lang);
+  const address = pattern.replaceAll('{slug}', encodeURIComponent(post.slug)).replaceAll('{lang}', lang);
+  return isDated(address) ? dated(address, post.publishedAt ? new Date(post.publishedAt) : new Date(), space?.zone || 'UTC') : address;
 }
 
 /** What a post begun now starts with. */
@@ -389,9 +427,10 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     excerpt: text(2000),
     seoTitle: text(500),
     seoDescription: text(2000),
+    own: text(5000),
   },
   tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string) },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), translation: pattern('{slug}', '{lang}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields },
   block: BLOCK_CHECKS,
   settings: {
     name: (value) => text(80)(value) && value !== '',
@@ -430,7 +469,7 @@ export function readFields(model: Writable, input: unknown): { fields: Record<st
   const fields: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input)) {
     const [name, lang] = key.split(':', 2) as [string, string | undefined];
-    const known = Object.hasOwn(CHECKS[model], name) && (lang === undefined || (SPLIT[model].includes(name) && LANG.test(lang)));
+    const known = Object.hasOwn(CHECKS[model], name) && (name === 'own' ? FIELD_KEY.test(lang ?? '') && key === `own:${lang}` : lang === undefined || (SPLIT[model].includes(name) && LANG.test(lang)));
     if (!known || !CHECKS[model][name]!(value)) return { bad: key };
     fields[key] = value;
   }
@@ -439,7 +478,19 @@ export function readFields(model: Writable, input: unknown): { fields: Record<st
 
 /** An address made from a title: the words that can stand in one, joined. */
 export const slugify = (title: string) =>
-  (title.toLowerCase().normalize('NFKC').match(/[\p{Ll}\p{Lo}\p{N}]+/gu) ?? []).join('-').slice(0, 120).replace(/-+$/u, '');
+  // An apostrophe is no gap between words, and the dot a Turkish İ leaves behind
+  // no part of one. Thai and Lao write their am as one sign.
+  (title.toLowerCase().normalize('NFKC').replace(/(?<=\p{L})['’](?=\p{L})|\u0307/gu, '').replaceAll('\u0e4d\u0e32', '\u0e33').replaceAll('\u0ecd\u0eb2', '\u0eb3').match(/(?:[\p{Ll}\p{Lo}\p{N}]\p{M}*)+/gu) ?? []).join('-').slice(0, 120).replace(/-+$/u, '');
+
+/** The address a post without one is offered: from its title, and one that no other post has. */
+export function slugFor(post: Post, posts: readonly Post[], now = new Date()): string {
+  const words = slugify(post['title:en'] || post.title).split('-').slice(0, 8).join('-') || `post-${now.toISOString().slice(0, 10)}`;
+  const taken = new Set(posts.filter(({ id }) => id !== post.id).map(({ slug }) => slug));
+  for (let n = 1; ; n += 1) {
+    const slug = n === 1 ? words : `${words}-${n}`;
+    if (!taken.has(slug)) return slug;
+  }
+}
 
 /** What readers and search engines are told, with the usual stand-ins. */
 export function said(post: Post, lang: string, opening = '') {
@@ -453,7 +504,7 @@ export function said(post: Post, lang: string, opening = '') {
 
 /** The fields a reader can notice. */
 export function outward(post: Post): Partial<PostFields> {
-  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, ...fields } = post;
+  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, ...fields } = post;
   return fields;
 }
 

@@ -1,0 +1,122 @@
+// Links that somebody has made stay good, and whoever follows along is told.
+
+import { afterAll, expect, test } from 'bun:test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { inkstone } from '../packages/site/src/index.ts';
+import type { Published } from '../src/server/release.ts';
+import { openDatabase, readConfig, start } from '../src/server/machine.ts';
+import { addressOf, MAIN, NEW_SPACE, readFields } from '../src/shared/model.ts';
+
+const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
+writeFileSync(join(folder, 'index.html'), '<!doctype html><title>Inkstone</title>');
+const port = 4787;
+const origin = `http://localhost:${port}`;
+const { app, server } = start(readConfig({ PORT: String(port), ORIGIN: origin, SITE_TOKEN: 'secret' }, folder), { db: openDatabase(':memory:'), dist: folder });
+afterAll(() => void server.stop(true));
+
+let made = 0;
+const apply = (op: 'create' | 'update' | 'delete', record: string, set: Record<string, unknown> = {}, model: 'post' | 'space' = 'post') =>
+  expect(app.store.apply({ id: `change-${made += 1}`, model, record, op, set, at: new Date().toISOString() }, 'owner')).not.toHaveProperty('refused');
+const out = async (id: string) => expect(await app.releases.publish(id, 'owner')).toHaveProperty('release');
+const say = (body: string, markdown: string) => app.store.write(body, app.texts.difference(app.store.doc(body), app.texts.piece(markdown))!, 'owner');
+const get = (path: string, headers: Record<string, string> = {}) => fetch(`${origin}${path}`, { redirect: 'manual', headers });
+const asked = (path: string, headers: Record<string, string> = {}) => get(`/api/site/${path}`, { authorization: 'Bearer secret', ...headers });
+
+test('an old address leads to the new one, in the language that was asked for', async () => {
+  apply('create', 'post-rain', { title: 'Rain & <b>', slug: 'rain', lang: 'en', langs: ['zh'], 'title:zh': '雨', excerpt: 'Wet' });
+  say('post-rain', 'It *rains*.');
+  say('post-rain:zh', '下雨了。');
+  await out('post-rain');
+  expect((await get('/read/rain')).status).toBe(200);
+  apply('update', 'post-rain', { slug: '雨-rain' });
+  // Until it goes out, nothing has moved for readers.
+  expect((await get('/read/rain')).status).toBe(200);
+  await out('post-rain');
+  const moved = await get('/read/rain');
+  expect(moved.status).toBe(301);
+  expect(moved.headers.get('location')).toBe(`${origin}/read/${encodeURIComponent('雨-rain')}`);
+  expect((await get('/read/rain/zh')).headers.get('location')).toBe(`${origin}/read/${encodeURIComponent('雨-rain')}/zh`);
+  expect((await fetch(`${origin}/read/rain/zh`)).status).toBe(200);
+});
+
+test('a site is told the old ones, and finds a post by them', async () => {
+  const { post } = await (await asked('posts/rain')).json() as { post: Published };
+  expect(post).toMatchObject({ id: 'post-rain', slug: '雨-rain', former: ['rain'] });
+  const ink = inkstone({ url: origin, key: 'secret' });
+  expect(await ink.post('rain')).toMatchObject({ slug: '雨-rain', former: ['rain'] });
+  expect(await ink.post('post-rain')).toBeNull();
+});
+
+test('a post that takes an address has it, and going back makes no ring', async () => {
+  apply('create', 'post-other', { title: 'Other', slug: 'rain', lang: 'en' });
+  say('post-other', 'Words.');
+  await out('post-other');
+  expect(await (await get('/read/rain')).text()).toContain('Other');
+  expect(app.releases.publishedAs('post-rain')!.former).toEqual([]);
+  apply('update', 'post-other', { slug: 'other' });
+  await out('post-other');
+  apply('update', 'post-other', { slug: 'rain' });
+  await out('post-other');
+  expect((await get('/read/rain')).status).toBe(200);
+  expect((await get('/read/other')).headers.get('location')).toBe(`${origin}/read/rain`);
+  app.releases.unpublish('post-other', 'owner');
+  expect((await get('/read/other')).status).toBe(404);
+  expect((await get('/read/rain')).status).toBe(404);
+});
+
+test('a feed and a map hold what anybody may find', async () => {
+  apply('create', 'post-quiet', { title: 'Quiet', slug: 'quiet', lang: 'en', visibility: 'unlisted' });
+  say('post-quiet', 'Words.');
+  await out('post-quiet');
+  apply('create', 'post-shy', { title: 'Shy', slug: 'shy', lang: 'en', noindex: true });
+  say('post-shy', 'Words.');
+  await out('post-shy');
+  const feed = await get('/read/feed.xml');
+  expect(feed.headers.get('content-type')).toContain('application/atom+xml');
+  const text = await feed.text();
+  expect(text).toContain('<title>Rain &#38; &#60;b&#62;</title>');
+  expect(text).toContain('Shy');
+  expect(text).not.toContain('Quiet');
+  const map = await (await get('/read/sitemap.xml')).text();
+  expect(map).toContain('hreflang="zh"');
+  expect(map).not.toContain('/shy');
+  expect(map).not.toContain('/quiet');
+  for (const [name, xml] of [['feed.xml', text], ['sitemap.xml', map]] as const) {
+    const file = join(folder, name);
+    writeFileSync(file, xml);
+    expect(Bun.spawnSync(['python3', '-c', 'import sys, xml.dom.minidom as m; m.parse(sys.argv[1])', file]).exitCode).toBe(0);
+  }
+  expect(await (await get('/read')).text()).toContain(`href="${origin}/read/feed.xml"`);
+});
+
+test('a site that asks again is told when nothing is new', async () => {
+  const first = await asked('posts?brief');
+  const { posts } = await first.json() as { posts: Published[] };
+  expect(posts[0]!.texts.en).not.toHaveProperty('html');
+  expect(posts[0]!.texts.en).not.toHaveProperty('markdown');
+  expect(posts[0]!.texts.en).toHaveProperty('title');
+  const mark = first.headers.get('etag')!;
+  const again = await asked('posts?brief', { 'if-none-match': `W/${mark}` });
+  expect(again.status).toBe(304);
+  expect(await again.text()).toBe('');
+  await out('post-shy');
+  expect((await asked('posts?brief', { 'if-none-match': mark })).status).toBe(200);
+});
+
+test('an address can have the day in it, where the site is', () => {
+  const space = { ...NEW_SPACE, kind: 'site' as const, address: 'https://example.com/{year}/{month}/{day}/{slug}/' };
+  const post = { slug: 'rain', lang: 'en', space: MAIN, publishedAt: '2026-03-04T18:30:00.000Z' };
+  expect(addressOf(post, 'en', space, null, origin)).toBe('https://example.com/2026/03/04/rain/');
+  expect(addressOf(post, 'en', { ...space, zone: 'Asia/Shanghai' }, null, origin)).toBe('https://example.com/2026/03/05/rain/');
+  expect(readFields('space', { zone: 'Asia/Shanghai' })).not.toHaveProperty('bad');
+  expect(readFields('space', { zone: 'Nowhere/Town' })).toHaveProperty('bad');
+});
+
+test('what a deleted post left behind is free', async () => {
+  app.releases.unpublish('post-rain', 'owner');
+  apply('delete', 'post-rain');
+  expect(app.store.db.query('SELECT 1 FROM addresses WHERE post = ?').all('post-rain')).toEqual([]);
+});

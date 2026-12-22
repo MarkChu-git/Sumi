@@ -3,13 +3,15 @@
 // so caching stays with the site, which has its own ways.
 
 import { withFootnotes } from '../../../src/server/body.ts';
-import { following, reach, type Post } from '../../reach.ts';
+import { following, reach, type Fields, type Post } from '../../reach.ts';
 
-export type { Post, Text } from '../../reach.ts';
+export type { Fields, Post, Text } from '../../reach.ts';
 
 /** What a list and a page's head want to know. Plain values only, so any cache can hold it. */
 export interface Entry {
   slug: string;
+  /** The slugs it had before. They are to lead to this one. */
+  former: string[];
   lang: string;
   /** Every language it can be read in. */
   langs: string[];
@@ -33,8 +35,12 @@ export interface Entry {
   noindex: boolean;
   canonical: string;
   words: number;
+  /** The text read out by a machine, which readers have to be told. Null when there is no reading. */
+  audio: { url: string; seconds: number; parts: { from: number; to: number; begins: string }[] } | null;
   /** Where readers find it, as set in Inkstone. */
   url: string | null;
+  /** What your site asks of its posts: the fields set in Inkstone, by their names. */
+  fields: Fields;
 }
 /** With its text, finished. Which version it is stands in it too, for Inkstone to see when it is live. */
 export interface Whole extends Entry { html: string }
@@ -42,22 +48,22 @@ export interface Whole extends Entry { html: string }
 export interface Options {
   /** Where Inkstone is. */
   url: string;
-  /** The site key, from Settings, Connection. */
+  /** The site key, from Settings, Sites. */
   key: string;
 }
 /** What Inkstone calls about. */
-export interface Call { event: 'publish' | 'unpublish' | 'blocks'; release?: string; post?: { id: string; slug: string; url: string | null }; posts?: { id: string; slug: string }[] }
+export interface Call { event: 'publish' | 'unpublish' | 'blocks' | 'speech'; release?: string; post?: { id: string; slug: string; url: string | null }; posts?: { id: string; slug: string }[] }
 
 function entryOf(post: Post, lang: string): Entry {
   const text = post.texts[lang]!;
   return {
-    slug: post.slug, lang, langs: Object.keys(post.texts),
+    slug: post.slug, former: post.former ?? [], lang, langs: Object.keys(post.texts),
     title: text.title || text.seo.title, description: text.seo.description, excerpt: text.excerpt,
     date: post.publishedAt, updated: post.updatedAt,
     tags: post.tags.map(({ slug, name, names }) => ({ slug, name: names[lang] || name })), authors: post.authors,
     cover: post.shareImage, coverAlt: post.shareImageAlt, shareImage: text.seo.image ?? '',
     featured: post.featured, unlisted: post.visibility === 'unlisted', noindex: post.noindex || post.visibility === 'unlisted',
-    canonical: post.canonical, words: text.words, url: text.url,
+    canonical: post.canonical, words: text.words, audio: text.audio ?? null, url: text.url, fields: post.fields ?? {},
   };
 }
 
@@ -75,13 +81,16 @@ export function inkstone({ url, key }: Options) {
       return posts.filter((post) => (unlisted || post.visibility !== 'unlisted') && (!lang || post.texts[lang])).map((post) => entryOf(post, lang ?? post.lang));
     },
 
-    /** One by its slug, in the language it was written in unless another is named. Null when there is none. */
+    /**
+     * One by its slug, in the language it was written in unless another is named. Null when there is none.
+     * Asked for by a slug it had before, it comes with the one it has now: send the reader there.
+     */
     async post(slug: string, lang?: string): Promise<Whole | null> {
       const response = await ask(`posts/${encodeURIComponent(slug)}`);
       if (!response.ok) return null;
       const { post } = await response.json() as { post: Post };
       // The API also knows a post by its id: not an address for readers.
-      const text = post.slug === slug ? post.texts[lang ?? post.lang] : undefined;
+      const text = post.slug === slug || post.former?.includes(slug) ? post.texts[lang ?? post.lang] : undefined;
       return text ? { ...entryOf(post, lang ?? post.lang), html: `${withFootnotes(text.html)}<div hidden data-inkstone-release="${post.release}"></div>` } : null;
     },
 

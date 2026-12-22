@@ -9,10 +9,10 @@ import type { Words } from '../shared/words.ts';
 import type { IconName } from './icons.tsx';
 
 /** What there may be, in the order it is read. Those without a file are left out. */
-export const SHELF: { name: Words; docs: [id: string, name: Words | 'Next.js' | 'Astro' | 'Hugo' | 'Hexo' | 'MCP', icon: IconName][] }[] = [
+export const SHELF: { name: Words; docs: [id: string, name: Words | 'Next.js' | 'Astro' | 'Hugo' | 'Hexo', icon: IconName][] }[] = [
   { name: 'Writing', docs: [['start', 'Getting started', 'home'], ['write', 'Writing', 'pencil'], ['publish', 'Publishing', 'upload'], ['notes', 'Notes and spaces', 'book']] },
   { name: 'Your site', docs: [['nextjs', 'Next.js', 'globe'], ['astro', 'Astro', 'globe'], ['hugo', 'Hugo', 'globe'], ['hexo', 'Hexo', 'globe'], ['api', 'Any other site', 'code']] },
-  { name: 'Settings', docs: [['account', 'Sign-in', 'key'], ['people', 'People', 'people'], ['blocks', 'Blocks', 'block'], ['sites', 'Connection', 'link'], ['agents', 'MCP', 'bot'], ['storage', 'Storage', 'disk'], ['transfer', 'Import and export', 'swap']] },
+  { name: 'Settings', docs: [['account', 'Account', 'user'], ['sites', 'Sites', 'globe'], ['blocks', 'Blocks', 'block'], ['speech', 'Speech', 'wave'], ['people', 'Members', 'people'], ['agents', 'Agents', 'bot'], ['storage', 'Storage', 'disk'], ['transfer', 'Import and export', 'swap']] },
   { name: 'Server', docs: [['install', 'Installing it', 'lower'], ['server', 'Running it', 'device']] },
 ];
 
@@ -22,7 +22,7 @@ export interface Doc { title: string; html: string; parts: { /** Where on the pa
 export const placeOf = (heading: string): string => heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/gu, '-');
 
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-/** A key to press, and not something to type in. */
+/** A key to press, and not something to type in. The sign alone is named where the text says what it is elsewhere. */
 const isPress = (text: string) => /^(?:[⌘⌥⇧]+.?|[A-Z?])$/u.test(text) || text === '↑' || text === '↓';
 
 /** `origin` takes the place of the address the examples use. */
@@ -37,7 +37,7 @@ export function readDoc(source: string, { origin, keys = (text) => text }: { ori
         return `<h${depth} id="${escape(at)}">${this.parser.parseInline(tokens)}</h${depth}>`;
       },
       codespan({ text }) {
-        return isPress(text) ? `<kbd>${escape(keys(text).trim())}</kbd>` : `<code>${escape(text)}</code>`;
+        return isPress(text) ? `<kbd>${escape(text === '⌘' ? text : keys(text).trim())}</kbd>` : `<code>${escape(text)}</code>`;
       },
       link({ href, tokens }) {
         const inside = this.parser.parseInline(tokens);

@@ -8,23 +8,13 @@ import { mixWords } from '../shared/merge.ts';
 import { dayOf, isBack, isDeferred, STAGES, type Author, type Post, type Stage } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import type { Permission } from './api.ts';
-import { useShell } from './App.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { useKind, useLastRelease, useNews, useToday, useWorld } from './library.tsx';
+import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
 import { Segments } from './ui/Segments.tsx';
-import { Button, day, say } from './ui/ui.tsx';
-
-export function Head({ sideOpen, children }: { sideOpen: boolean; children: React.ReactNode }) {
-  const { openSide } = useShell();
-  return (
-    <header className="head">
-      {!sideOpen && <Button icon="sidebar" label={t('Open sidebar')} onClick={openSide} />}
-      {children}
-    </header>
-  );
-}
+import { Button, day, Menu, moment, Pop, say, type MenuItem } from './ui/ui.tsx';
 
 export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), unlisted: t('Unlisted'), archived: t('Archived') };
 /** What stands in a part of the list. What was put away is only among its own. */
@@ -36,9 +26,9 @@ export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post, today: str
 
 /** When it came out, or was last touched. */
 export const dateOf = (post: Post): string => (post.live ? post.publishedAt! : post.updatedAt);
-const rank = (post: Post) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : 3 - STAGES.indexOf(post.stage));
+const rank = (post: Post) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : post.due ? -1 : 3 - STAGES.indexOf(post.stage));
 /** What is still being written first, the furthest along on top, then what is out, and in each the latest. What was put off goes by when it is back. */
-export const inOrder = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => rank(a) - rank(b) || (rank(a) === 5 && a.deferred.localeCompare(b.deferred)) || dateOf(b).localeCompare(dateOf(a)));
+export const inOrder = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => rank(a) - rank(b) || (rank(a) === 5 && a.deferred.localeCompare(b.deferred)) || (rank(a) === -1 && a.due!.at.localeCompare(b.due!.at)) || dateOf(b).localeCompare(dateOf(a)));
 
 /** Han text is counted by the character, the rest by the word. */
 export const lengthOf = (n: number, lang: string) => (/^(?:zh|ja)/u.test(lang) ? t('{n} character|{n} characters', { n }) : t('{n} word|{n} words', { n }));
@@ -53,9 +43,9 @@ export function Row({ icon, name, field, children }: { icon?: IconName; name: st
   return <div className="prop" data-field={field}><span className="prop-name">{icon && <Icon name={icon} />}<span>{name}</span></span><div className="prop-value">{children}</div></div>;
 }
 
-export type Standing = Stage | 'deferred' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
+export type Standing = Stage | 'deferred' | 'due' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
 export const STATE_NAMES: Record<Standing, string> = {
-  idea: t('Idea'), writing: t('Writing@stage'), revising: t('Revising'), ready: t('Ready'), deferred: t('Deferred'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archived'),
+  idea: t('Idea'), writing: t('Writing@stage'), revising: t('Revising'), ready: t('Ready'), deferred: t('Deferred'), due: t('Scheduled'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archived'),
 };
 
 /** Until when something is out of the way, or was. */
@@ -72,6 +62,7 @@ export function useStanding(post: Post): Standing {
     if (release.state === 'sent') return 'going';
     if (release.state === 'failed' || release.state === 'late') return 'trouble';
   }
+  if (post.due) return post.due.trouble ? 'trouble' : 'due';
   if (!post.live) return isDeferred(post, today) ? 'deferred' : post.stage;
   return news ? 'news' : 'live';
 }
@@ -85,6 +76,7 @@ export function Dot({ state }: { state: Standing }) {
       <circle cx="7" cy="7" r="5.25" />
       {FULL[state] && <circle cx="7" cy="7" r="1.5" pathLength="4" strokeDasharray={`${FULL[state]} 4`} className="dot-pie" />}
       {state === 'deferred' && <path d="M7 4.2V7l1.900 1.300" />}
+      {state === 'due' && <path d="M7 9.700V4.500M4.800 6.600 7 4.400l2.200 2.200" />}
       {state === 'archived' && <path d="M4.800 7h4.400" />}
       {state === 'live' && <path d="m4.6 7.2 1.7 1.7 3.2-3.6" />}
       {(state === 'news' || state === 'trouble') && <circle cx="7" cy="7" r="2" className="dot-in" />}
@@ -101,7 +93,9 @@ export function PostDot({ post }: { post: Post }) {
 /** The same in a word. Only a draft whose day has come says so. */
 export function useStandingWords(post: Post): string {
   const standing = useStanding(post);
-  return isBack(post, useToday()) || standing === 'deferred' ? untilWords(post.deferred) : STATE_NAMES[standing];
+  const today = useToday();
+  if (post.due) return post.due.trouble ? t('Did not go out on time') : t('Goes out {when}', { when: moment(post.due.at) });
+  return isBack(post, today) || standing === 'deferred' ? untilWords(post.deferred) : STATE_NAMES[standing];
 }
 
 /** A one-line field that keeps what is typed to itself until it is done. */
@@ -166,7 +160,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
 export const FIELD_NAMES: Record<string, string> = {
   authors: t('Author'),
   title: t('Title'), excerpt: t('Excerpt'), seoTitle: t('Search title'), seoDescription: t('Search description'), slug: t('Address'), tags: t('Tags'), featured: t('Pin'), visibility: t('Visibility'),
-  stage: t('Status'), deferred: t('Status'), credits: t('AI credits'), space: t('Space'), under: t('Space'), order: t('Space'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), lang: t('Language'),
+  stage: t('Status'), deferred: t('Status'), credits: t('AI credits'), space: t('Space'), under: t('Space'), order: t('Space'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), lang: t('Language'), own: t('Fields'),
 };
 
 /** Where a place in a line is after others wrote in it. */
@@ -230,13 +224,15 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
       ref={field}
       rows={1}
       lang={lang}
+      // It goes by the first letter, whatever language the post says it is in.
+      dir="auto"
       className={`area ${className}`}
       data-lines={lines || undefined}
       value={shown}
       readOnly={fixed}
       placeholder={placeholder}
       aria-label={label}
-      spellCheck={!lang?.startsWith('zh')}
+      spellCheck={prefs().spell && !lang?.startsWith('zh')}
       // Half-typed pinyin is nobody else's business yet.
       onCompositionStart={(event) => { composing.current = true; from.current = value; setDraft(event.currentTarget.value); }}
       onCompositionEnd={(event) => {
@@ -272,13 +268,32 @@ export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; 
 
 // --- Rows of settings ------------------------------------------------------------
 
-/** A group of rows; named only where a page has more than one. */
-export const Group = ({ name, children }: { name?: string; children: React.ReactNode }) => (
-  <section className="set" data-name={name}>{name && <h2>{name}</h2>}{children}</section>
+/** A card of rows under its name. `tail`: what can be done with all of them. `bare`: what is in it has an edge of its own. */
+export const Group = ({ name, tail, bare, children }: { name?: string; tail?: React.ReactNode; bare?: boolean; children?: React.ReactNode }) => (
+  <section className="set" data-name={name}>
+    {(name || tail) && <div className="set-over"><h2>{name}</h2>{tail}</div>}
+    {bare ? children : <div className="set-box">{children}</div>}
+  </section>
 );
-export const SetRow = ({ name, children }: { name: string; children: React.ReactNode }) => (
-  <div className="set-row" data-name={name}><span>{name}</span><div>{children}</div></div>
+export const SetRow = ({ name, icon, children }: { name: string; icon?: IconName; children?: React.ReactNode }) => (
+  <div className="set-row" data-name={name}>{icon && <Icon name={icon} />}<span>{name}</span>{children && <div>{children}</div>}</div>
 );
+
+/** One of several, behind a button that says which. */
+export function Choose<Id extends string>({ label, value, options, onChange, more = [] }: {
+  label: string;
+  value: Id;
+  options: readonly (readonly [Id, string, React.ReactElement?])[];
+  onChange: (id: Id) => void;
+  /** What can be done instead of choosing. */
+  more?: MenuItem[];
+}) {
+  return (
+    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{options.find(([id]) => id === value)?.[1] ?? value}</span><Icon name="down" size={12} /></Button>}>
+      {(close) => <Menu onDone={close} items={[...options.map(([id, name, icon]) => ({ id: `is-${id}`, label: name, icon, checked: id === value, run: () => onChange(id) })), ...more]} />}
+    </Pop>
+  );
+}
 
 /** In place of what the server was asked and did not say. Without a network it comes by itself later. */
 export function NoAnswer({ to: asked }: { to: Pick<UseQueryResult, 'data' | 'isError' | 'isPaused' | 'refetch'> }) {

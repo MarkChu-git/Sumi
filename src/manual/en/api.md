@@ -6,7 +6,7 @@ What a site can ask of Inkstone, and what it gets. For a site made with Next.js,
 
 Your site does three things:
 
-1. **Reads the posts.** `GET /api/site/posts` lists what is published, and `GET /api/site/posts/{id or slug}` gives one, with `Authorization: Bearer <site key>`. A post carries its HTML and Markdown per language, tags, credits, and everything for the page's head. With `?parts` each text also comes in its order: `styles`, and `parts` with the `html` of each, its `markdown` where that says the same, and for a block its `module`: `{ "name": "eatery", "fields": { "score": 4 } }`.
+1. **Reads the posts.** `GET /api/site/posts` lists what is published, and `GET /api/site/posts/{id or slug}` gives one, with `Authorization: Bearer <site key>`. A post carries its HTML and Markdown per language, tags, credits, and everything for the page's head. With `?parts` each text also comes in its order: `styles`, and `parts` with the `html` of each, its `markdown` where that says the same, and for a block its `module`: `{ "name": "eatery", "fields": { "score": 4 } }`. With `?brief` the list comes without the texts. Every list has an `ETag`: send it back as `If-None-Match`, and the answer is an empty 304 while nothing has changed. A post says in `former` which slugs it had before, and is also found by those: when its `slug` is not the one you asked for, send the reader there. `fields` holds the answers to [fields of your own](sites.md#fields-of-your-own): a number as a number, a switch as true or false, a list as a list, and nothing for one left empty.
 2. **Says which version it shows.** Put the post's `release` in the page: `<meta name="inkstone-release" content="…">`. Inkstone looks for it to know that a version is live.
 3. **Checks who calls**, if the hook is more than a deploy button: the `X-Inkstone-Signature` header is `sha256=` and the HMAC-SHA256 of the body under the site key.
 
@@ -14,7 +14,7 @@ A site that builds itself can report a failed build to `POST /api/site/releases/
 
 ## Show a draft on your own page
 
-Without this, the preview puts the draft into the page of a post that is already out, as far as it finds the text there: an element with `data-inkstone-release` as the last in the text makes that certain. Before there is one, it is the built-in reader. For drafts exactly as your site shows them, put the address of your page for drafts under Settings, Connection, Draft page: `https://example.com/draft/{key}/{lang}`. For the first site it can also be [set from outside](#set-it-up-from-outside).
+Without this, the preview puts the draft into the page of a post that is already out, as far as it finds the text there: an element with `data-inkstone-release` as the last in the text makes that certain. Before there is one, it is the built-in reader. For drafts exactly as your site shows them, put the address of your page for drafts under Settings, Sites, Draft preview: `https://example.com/draft/{key}/{lang}`. For the first site it can also be [set from outside](#set-it-up-from-outside).
 
 That page asks `GET /api/site/drafts/{key}` with `Authorization: Bearer <site key>`, gets `{ "post": … }` in the shape of a published post, and renders it like one. A key opens one post for 12 hours. Keep the page out of caches and search engines, and let it be framed by the address of your Inkstone.
 
@@ -45,7 +45,7 @@ They arrive finished: the styles of each kind once, then the block, with what wa
 <div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}">…</div>
 ```
 
-A site that has a look of its own for some of them gets those as they were written, `<p>[!eatery name="Ah Po" score=4]</p>`, and draws them itself. Name them under Settings, Connection, or in what you ask for:
+A site that has a look of its own for some of them gets those as they were written, `<p>[!eatery name="Ah Po" score=4]</p>`, and draws them itself. Name them under Settings, Sites, or in what you ask for:
 
 | Asked for | What comes |
 | --- | --- |
@@ -66,6 +66,27 @@ A widget is a frame that names its page here and has its height at any width, so
 ```
 
 In feeds and mail, where nothing runs, it is a link with its title.
+
+## Speech
+
+A post that can be listened to has `audio` in each text that is read out:
+
+```json
+{ "url": "https://write.example.com/media/….mp3", "seconds": 252.4,
+  "parts": [{ "from": 0, "to": 1.6, "begins": "Therainscomeback" }] }
+```
+
+`parts` are the paragraphs in order. `begins` is how the text of each starts, without its spaces and at most 24 letters long, to find it on the page.
+
+Unless Settings, Speech leaves the player to your site, the HTML also begins with `<figure class="ink-speech">`, which holds an `<audio controls>`. `?draws=speech` leaves it out. One line more, and it becomes a player that stays in sight and marks the paragraph being read with `data-being-read`:
+
+```html
+<script src="https://write.example.com/speech.js" defer></script>
+```
+
+It takes its colours from the text around it, `--ink-paper` for what is behind, and `--ink-font`. A site that draws its own player has to say that the voice is AI: the services ask for it.
+
+A reading can be ready after its post went out. The hook is then called with `"event": "speech"`.
 
 ## Blocks in the colours of your theme
 
@@ -94,7 +115,7 @@ Set them where the theme sets its own colours, or further in. One that is made o
 
 ## Pictures for shared links
 
-A post without a cover still has a picture where its link is shared, drawn by [OGIS](https://github.com/bunizao/ogis). Pick a look under Settings, Connection. The service gets the title, description, author, first tag, date, and your name, logo and accent colour, also of a draft while you look at its share card. It is `https://og.tuuhub.com` until you put the address of your own under Share images; empty the row to have none.
+A post without a cover still has a picture where its link is shared, drawn by [OGIS](https://github.com/bunizao/ogis). Pick a look under Settings, Sites. The service gets the title, description, author, first tag, date, and your name, logo and accent colour, also of a draft while you look at its share card. It is `https://og.tuuhub.com` until you put the address of your own under All looks, Drawn by; turn Share images off to have none.
 
 Further options of OGIS can stand in the address: `https://og.example.com/api/og?pixelFont=zpix`.
 
@@ -102,9 +123,13 @@ Any other service will do whose address says what goes where: `https://img.examp
 
 For your page's `og:image`, use `seo.image` of the text: the cover, or else this picture, or empty. `shareImage` stays the cover alone. In the files of a site it is `{share_image}`, and `shareImage` in the package for Astro.
 
+## The day in an address
+
+A post address may have the day a post was published in it, as many a WordPress and every new Hexo has: `https://example.com/{year}/{month}/{day}/{slug}/`. A row for the time zone then appears below it, as the same moment is another day elsewhere.
+
 ## The lines on top of a file
 
-For a site made of Markdown files, Inkstone writes the lines on top from a template, under Settings, Connection, Repository. A line with nothing to say is left out.
+For a site made of Markdown files, Inkstone writes the lines on top from a template, under Settings, Sites, Repository. A line with nothing to say is left out.
 
 ```yaml
 title: {title}
@@ -114,7 +139,7 @@ cover: { image: {cover}, alt: {cover_alt} }
 layout: essay
 ```
 
-Blanks: `{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}`.
+Blanks: `{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}` `{former}`, which is a list of the slugs it had before. [A field of your own](sites.md#fields-of-your-own) goes in under its name by itself. To put it elsewhere, write `{fields.rating}` there.
 
 Unlisted posts need a line with `{unlisted}` or `{list}` that the theme goes by. Without one they are not sent.
 

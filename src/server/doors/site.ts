@@ -1,10 +1,26 @@
 // The site's requests: what is published, and how it went.
 
+import { createHash } from 'node:crypto';
+
 import { Hono, type Context } from 'hono';
 
 import type { House } from '../app.ts';
 import type { Published } from '../release.ts';
 import { done, json, no, sent } from './door.ts';
+
+/** What a list needs: everything but the words. */
+const withoutTexts = (post: Published) => ({ ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, { title, excerpt, seo, words, url }]) => [lang, { title, excerpt, seo, words, url }])) });
+
+async function marked(known: string | undefined, answer: Response): Promise<Response> {
+  const body = await answer.text();
+  const mark = `"${createHash('sha256').update(body).digest('base64url').slice(0, 27)}"`;
+  const headers = new Headers(answer.headers);
+  headers.set('ETag', mark);
+  headers.set('Cache-Control', 'no-cache');
+  // A server in front may have made it a weak one when it compressed the answer.
+  const same = known?.split(',').some((one) => one.trim().replace(/^W\//u, '') === mark);
+  return same ? new Response(null, { status: 304, headers: { ETag: mark, 'Cache-Control': 'no-cache' } }) : new Response(body, { status: answer.status, headers });
+}
 
 interface SiteEnv { Variables: { space: string } }
 
@@ -23,7 +39,12 @@ export const site = ({ sites, shelf, cards, files, releases, drafts }: House) =>
       c.set('space', space);
       return next();
     })
-    .get('/posts', (c) => json(files.outside({ posts: releases.published(c.get('space')).map(readyFor(c)) })))
+    // A site that asks again and again is told when nothing is new, with its own `If-None-Match`.
+    .get('/posts', (c) => {
+      const brief = c.req.query('brief') !== undefined;
+      const posts = releases.published(c.get('space')).map(readyFor(c)).map((post) => (brief ? withoutTexts(post) : post));
+      return marked(c.req.header('if-none-match'), json(files.outside({ posts })));
+    })
     .get('/posts/:slug', (c) => {
       const post = releases.publishedAs(c.req.param('slug'), c.get('space'));
       return post ? json(files.outside({ post: readyFor(c)(post) })) : no(404);

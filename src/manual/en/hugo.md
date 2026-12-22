@@ -46,7 +46,7 @@ Mind the day it expires: from then on posts no longer go out, until you give Ink
 
 ## Connect the repository
 
-Under **Settings, Connection**, press **Connect a repository** and put in its address, `https://github.com/ada/blog`, and the token. Inkstone tries both, sees that it is Hugo, and finds the folder with the posts.
+Under **Settings, Sites**, press **Connect a repository** and put in its address, `https://github.com/ada/blog`, and the token. Inkstone tries both, sees that it is Hugo, and finds the folder with the posts.
 
 In the same place, set **Post address** to where the site shows a post:
 
@@ -68,6 +68,10 @@ The first commit also brings a small file, `layouts/shortcodes/inkstone.html`. I
 Themes ask for different lines at the top of a file. Press **Change** beside the repository to edit them under **Lines on top**, and where the files go under **File**. Then **Send all posts** writes everything again.
 
 If the site has more than one language, `defaultContentLanguage` in `hugo.toml` has to be the first language in Inkstone's settings.
+
+## Lead old addresses on
+
+When the address of a post changes, Hugo makes a page at the old one that leads to the new. The line `aliases: {former}` under **Lines on top** does that. A repository connected before this line existed does not have it: add it there.
 
 ## When something is wrong
 

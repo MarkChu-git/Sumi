@@ -1,26 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
-import * as React from 'react';
+// What an agent, or somebody who writes here, may do: each thing with a switch.
 
 import { t } from '../shared/words.ts';
 import { abilitiesOf, flip } from './abilities.ts';
-import { ask, askAgain, useAskAgain, useChange } from './answers.ts';
-import { api, type Ability, type Agent, type Permission } from './api.ts';
-import { Icon } from './icons.tsx';
-import { useAgents, useWorld } from './library.tsx';
-import { AgentMark } from './Marks.tsx';
-import { Copied, Group, Levels, MAY, NoAnswer, SetRow as Row, type Level } from './parts.tsx';
-import { Reach } from './Reach.tsx';
-import { useSpaces } from './spaces.tsx';
-import { sure } from './ui/Over.tsx';
-import { ago, Button, Menu, Pop, say, Switch, Unfold } from './ui/ui.tsx';
-
-const failed = () => say(t('That did not work, try again'), { bad: true });
+import type { Ability, Agent } from './api.ts';
+import { Switch } from './ui/ui.tsx';
 
 /** What can be switched, and what comes with it. */
 const PARTS: [Ability, string, string][] = [
   ['suggest', t('Comment@ability'), t('Comments and suggested edits')],
   ['write', t('Write@ability'), t('New posts, texts and details')],
-  ['publish', t('Publish'), t('Publish, unpublish, share notes')],
+  ['publish', t('Publish'), t('Publish, unpublish, share by link')],
   ['delete', t('Delete'), t('Posts, tags, spaces, blocks')],
   ['manage', t('Manage@ability'), t('Spaces, connection, storage, settings')],
 ];
@@ -38,131 +27,5 @@ export function Abilities({ grant, says = {}, onChange }: { grant: Pick<Agent, '
         </li>
       ))}
     </ul>
-  );
-}
-
-function May({ value, onChange }: { value: Permission; onChange: (may: Permission) => void }) {
-  return (
-    <Pop label={t('Permission')} placement="bottom-end" button={(props) => <Button {...props}>{MAY[value]}<Icon name="down" size={12} /></Button>}>
-      {(close) => <Menu onDone={close} items={(Object.keys(MAY) as Level[]).map((id) => ({ id, label: MAY[id], checked: id === value, run: () => onChange(id) }))} />}
-    </Pop>
-  );
-}
-
-function One({ agent, listens, open, onOpen, onChange, onRemove }: {
-  agent: Agent;
-  listens: boolean;
-  open: boolean;
-  onOpen: () => void;
-  onChange: (leave: Partial<Pick<Agent, 'may' | 'without' | 'spaces'>>) => void;
-  onRemove: () => void;
-}) {
-  const spaces = useSpaces();
-  const inside = React.useId();
-  const level = agent.without.length ? null : agent.may;
-  return (
-    <li className="agent" data-open={open || undefined}>
-      <button type="button" className="agent-top" aria-expanded={open} aria-controls={inside} onClick={onOpen}>
-        <AgentMark name={agent.name} />
-        <span className="agent-name">{agent.name}</span>
-        <span className="agent-seen">{listens ? t('Listening') : agent.seenAt ? ago(agent.seenAt) : t('Not used yet')}</span>
-        <span className="agent-may">{level ? MAY[level] : t('Custom@may')}</span>
-        <Icon name="down" size={12} />
-      </button>
-      <Unfold open={open}>
-        <div id={inside} className="agent-in">
-          <Levels value={level} onChange={(may) => onChange({ may, without: [] })} />
-          <Abilities grant={agent} onChange={onChange} />
-          <footer>
-            {spaces.length > 1 && <Reach rooms={spaces} value={agent.spaces} onChange={(open) => onChange({ spaces: open })} />}
-            <span>{t('Added {when}', { when: ago(agent.createdAt) })}</span>
-            <Button className="agent-off" onClick={onRemove}>{t('Disconnect')}</Button>
-          </footer>
-        </div>
-      </Unfold>
-    </li>
-  );
-}
-
-export function Agents() {
-  const { library } = useWorld();
-  const ears = useAgents();
-  const spaces = useSpaces();
-  const agents = useQuery(ask.agents);
-  const change = useChange<Agent, Partial<Pick<Agent, 'may' | 'without' | 'spaces'>>>(ask.agents, api.allowAgent, failed);
-  const [open, setOpen] = React.useState<string | null | undefined>();
-  // The only one there is stands open.
-  if (agents.data && open === undefined) setOpen(agents.data.length === 1 ? agents.data[0]!.id : null);
-  const [name, setName] = React.useState('');
-  const [level, setLevel] = React.useState<Permission>('publish');
-  const [reach, setReach] = React.useState<string[] | null>(null);
-  const [made, setMade] = React.useState<{ name: string; key: string } | null>(null);
-  const [byKey, setByKey] = React.useState(false);
-  // One that was just let in shows up by itself.
-  useAskAgain(ask.agents, ears.map((ear) => ear.name).join('\n'));
-  const address = `${library.origin}/mcp`;
-
-  const remove = async (agent: Agent) => {
-    if (!await sure(t('Disconnect {name}?', { name: agent.name }), t('Disconnect'))) return;
-    api.removeAgent(agent.id).then(() => { askAgain(ask.agents); say(t('Disconnected')); }, failed);
-  };
-
-  return (
-    <>
-      <Group>
-        <div className="set-key" data-name="MCP"><Copied name={t('Address@link')} text={address} /></div>
-        {made ? (
-          <div className="set-key set-made">
-            <p>{t('The key is shown only once')}</p>
-            <Copied name={t('Key')} text={made.key} />
-            <div><Button kind="main" onClick={() => setMade(null)}>{t('Done')}</Button></div>
-          </div>
-        ) : !byKey ? (
-          <Row name={t('Connect with a key')}><Button kind="plain" onClick={() => setByKey(true)}>{t('Add')}</Button></Row>
-        ) : (
-          <form
-            className="set-row"
-            onSubmit={(event) => {
-              event.preventDefault();
-              api.addAgent(name, level, reach).then(({ key, agent }) => {
-                setMade({ name: agent.name, key });
-                setName('');
-                setReach(null);
-                setByKey(false);
-                setOpen(agent.id);
-                askAgain(ask.agents);
-              }, () => say(t('The name is taken'), { bad: true }));
-            }}
-          >
-            <input className="field" aria-label={t('Name')} placeholder={t('Name')} autoFocus value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
-            <div>
-              {spaces.length > 1 && <Reach rooms={spaces} value={reach} onChange={setReach} />}
-              <May value={level} onChange={setLevel} />
-              <Button kind="plain" type="submit" disabled={!name.trim()}>{t('Add')}</Button>
-            </div>
-          </form>
-        )}
-      </Group>
-      <NoAnswer to={agents} />
-      {agents.data && (
-        <Group name={t('Connected')}>
-          {agents.data.length === 0 ? <p className="set-note">{t('Nothing connected yet')}</p> : (
-            <ul className="agents">
-              {agents.data.map((agent) => (
-                <One
-                  key={agent.id}
-                  agent={agent}
-                  listens={ears.some((ear) => ear.name === agent.name && ear.listens)}
-                  open={open === agent.id}
-                  onOpen={() => setOpen(open === agent.id ? null : agent.id)}
-                  onChange={(leave) => change(agent.id, leave)}
-                  onRemove={() => void remove(agent)}
-                />
-              ))}
-            </ul>
-          )}
-        </Group>
-      )}
-    </>
   );
 }

@@ -14,14 +14,14 @@ rm source/_posts/hello-world.md
 
 ## 文章的网址
 
-Hexo 默认把日期写进文章的网址。Inkstone 事先不知道这个网址，也就看不出文章有没有上线。在 `_config.yml` 里改这两行：
+Hexo 默认把日期写进文章的网址，新网站最好去掉。在 `_config.yml` 里改这两行：
 
 ```yaml
 url: https://example.com
 permalink: :title/
 ```
 
-如果网站早就有读者，这会改变每篇文章的网址。要么给旧网址做好跳转，要么不改 `permalink`：文章照样发得出去，只是 Inkstone 会一直说页面还没更新。
+如果网站早就有读者，就不要改 `permalink`，免得每篇文章的网址都变。在同一个文件里设好 `timezone`，比如 `timezone: Asia/Shanghai`，日期按它来算。
 
 ## 放到网上
 
@@ -48,7 +48,7 @@ git push -u origin main
 
 ## 连接仓库
 
-在**设置 › 对接**里点**连接仓库**，填上仓库地址，比如 `https://github.com/ada/blog`，还有令牌。Inkstone 会先试一下，认出这是 Hexo。
+在**设置 › 网站**里点**连接仓库**，填上仓库地址，比如 `https://github.com/ada/blog`，还有令牌。Inkstone 会先试一下，认出这是 Hexo。
 
 在同一个地方填**文章地址**，也就是文章在网站上的位置：
 
@@ -56,6 +56,9 @@ git push -u origin main
 | --- | --- |
 | `https://example.com/` | `https://example.com/{slug}/` |
 | `https://ada.github.io/blog/` | `https://ada.github.io/blog/{slug}/` |
+| `https://example.com/`，网址带日期 | `https://example.com/{year}/{month}/{day}/{slug}/` |
+
+网址带日期时会多出一行**时区**，要和 `_config.yml` 里的 `timezone` 一致。
 
 ## 发布
 
@@ -71,7 +74,7 @@ git push -u origin main
 
 | 看到什么 | 怎么回事 |
 | --- | --- |
-| 页面还没更新，可是文章明明在 | `permalink` 里还有日期，或者文章地址和实际位置对不上。 |
+| 页面还没更新，可是文章明明在 | 文章地址和实际位置对不上：和 `permalink` 比一比，再看**时区**和 `timezone` 是否一致。 |
 | 这个网站没法把文章藏出列表 | Hexo 没有不公开的文章，所以 Inkstone 不会写入。 |
 | 在仓库里被别人改过，没有覆盖 | 原来就有同名的文件，或者在仓库里改过它。先在仓库里删掉，再发布一次。 |
 | 令牌不对或已过期 | 重新生成一个。 |

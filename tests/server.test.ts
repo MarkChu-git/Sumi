@@ -18,7 +18,7 @@ const dist = join(folder, 'dist');
 mkdirSync(dist);
 copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
-const { backUp } = await import('../src/server/backup.ts');
+const { Backups } = await import('../src/server/backup.ts');
 const { openDatabase, readConfig, start } = await import('../src/server/machine.ts');
 const { hasNews } = await import('../src/shared/model.ts');
 const { BLOCKS, BODY, readBody, writeBody } = await import('../src/shared/protocol.ts');
@@ -149,7 +149,7 @@ test('two browsers agree, a change sent twice counts once', async () => {
 
   const late = connect(1);
   await late.hello();
-  expect(late.heard[0]).toMatchObject({ type: 'since' });
+  expect(late.heard.map(({ type }) => type).slice(0, 2)).toEqual(['prefs', 'since']);
   for (const one of [a, b, late]) one.socket.close();
 });
 
@@ -306,6 +306,13 @@ test('a draft is seen with its key and in no other way', async () => {
   app.store.set('post', id, { title });
 });
 
+test('nothing in between remembers that something was not there', async () => {
+  for (const path of ['/theme-of-tomorrow.js', '/assets/index-tomorrow.js', '/media/none.png', '/face/none.svg', '/widget/none.js', '/read/none', '/api/none']) {
+    const answer = await fetch(`${origin}${path}`, { headers: { cookie } });
+    expect([path, answer.status, answer.headers.get('cache-control')]).toEqual([path, 404, 'no-store']);
+  }
+});
+
 test('all of it leaves as a zip any other program opens', async () => {
   const response = await call('/api/export');
   expect(response.headers.get('content-type')).toBe('application/zip');
@@ -374,8 +381,9 @@ test('taking it down is checked too, and a post with a gap does not go out', asy
 
 test('a day is backed up once, whole, and only two weeks are kept', () => {
   const at = join(folder, 'backups');
-  for (let day = 1; day <= 16; day += 1) expect(backUp(app.store.db, at, new Date(Date.UTC(2026, 0, day)))).not.toBeNull();
-  expect(backUp(app.store.db, at, new Date(Date.UTC(2026, 0, 16, 9)))).toBeNull();
+  const backups = new Backups(app.store.db, at);
+  for (let day = 1; day <= 16; day += 1) expect(backups.run(new Date(Date.UTC(2026, 0, day)))).not.toBeNull();
+  expect(backups.run(new Date(Date.UTC(2026, 0, 16, 9)))).toBeNull();
   expect(readdirSync(at).sort()[0]).toBe('2026-01-03.db');
   expect(readdirSync(at)).toHaveLength(14);
   const copy = new Database(join(at, '2026-01-16.db'), { readonly: true });
@@ -628,7 +636,7 @@ test('an account is a name, an address and a way in that needs no mail', async (
   expect(await (await post('/api/account', { name: ' ', email: 'lin@example.com' })).json()).toEqual({ error: 'name' });
   for (const email of ['', 'lin', 'lin@localhost', 'a b@example.com', 'lin@@example.com']) expect(await (await post('/api/account', { name: '林一', email })).json()).toEqual({ error: 'email' });
   const authors = app.store.settings.authors.length;
-  expect(await (await post('/api/account', { site: '海边', name: '林一', email: ' Lin@Example.com ' })).json()).toEqual({ person: { id: 'owner', name: '林一', email: 'lin@example.com', password: false, avatar: expect.stringMatching(/^\/face\//u) } });
+  expect(await (await post('/api/account', { site: '海边', name: '林一', email: ' Lin@Example.com ' })).json()).toEqual({ person: { id: 'owner', name: '林一', email: 'lin@example.com', password: false, avatar: expect.stringMatching(/^\/face\//u), isNew: false } });
   expect(app.store.settings.name).toBe('海边');
   expect(app.store.settings.authors.length).toBe(Math.max(1, authors));
   // Later changes leave the site and its authors alone.
@@ -905,7 +913,7 @@ test('each site has its own address, hook and key, and reads only what is its ow
   expect((await patch('space-second', 'javascript:alert(1)')).status).toBe(400);
   expect((await patch('space-open', `${elsewhere}/hook`)).status).toBe(404);
   // The address of a hook is not told in full again.
-  expect(await (await patch('space-second', `${elsewhere}/second/a-long-secret-9f3K`)).json()).toMatchObject({ hook: `localhost:${site.port}/…9f3K`, own: { hook: true } });
+  expect(await (await patch('space-second', `${elsewhere}/second/a-long-secret-9f3K`)).json()).toMatchObject({ hook: `localhost:${site.port}`, own: { hook: true } });
 
   const { key } = (await (await post('/api/sites/space-second/key')).json()) as { key: string };
   expect(await links()).toMatchObject({ key: true, own: { key: true } });
@@ -972,7 +980,7 @@ test('a note is read by whoever has its link, and guests speak under a name they
   const first = (await share(true))!;
   expect(first).toMatchObject({ remarks: true });
   expect((await share(true, true))!.key).toBe(first.key);
-  expect((await post('/api/posts/post-one-1/share', { open: true })).status).toBe(404);
+  expect((await post('/api/posts/post-none-1/share', { open: true })).status).toBe(404);
 
   let guest = '';
   const at = (key: string, path = '', init: RequestInit = {}, as = guest) => fetch(`${origin}/api/note/${key}${path}`, { ...init, headers: { cookie: as, ...init.headers as Record<string, string> } });

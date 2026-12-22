@@ -18,7 +18,7 @@ const MOST = 200;
 const LINE = '\n';
 
 /** What agents call a field of a post. */
-export const argumentFor = (field: string): string => ({ langs: 'translations', lang: 'language' })[field] ?? field.split(':', 1)[0]!.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
+export const argumentFor = (field: string): string => field.startsWith('own:') ? `fields.${field.slice(4)}` : ({ langs: 'translations', lang: 'language' })[field] ?? field.split(':', 1)[0]!.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
 
 const once = (all: string, part: string) => (part ? all.split(part).length - 1 : 0);
 
@@ -221,7 +221,7 @@ export class Remarks {
         comment: remark.id,
         ...(post ? {} : { post: about.id, title: about.title }),
         lang: remark.body.split(':')[1] ?? about.lang,
-        ...this.people.voice(remark.by),
+        ...this.people.voice(remark.by, about),
         // Whoever has the link reads along.
         ...(remark.guest ? { guest: remark.guest.name } : {}),
         ...(remark.asks ? { for: remark.asks } : {}),
@@ -231,7 +231,7 @@ export class Remarks {
         ...(remark.text ? { text: remark.text } : {}),
         ...(remark.edit ? { suggests: this.becomes({ inline: remark.edit.inline, content: Fragment.fromJSON(this.texts.schema, remark.edit.content) }) } : {}),
         ...(remark.wish ? { field: argumentFor(remark.wish.field), reads_now: about[remark.wish.field as 'title'] ?? '', suggests: remark.wish.words } : {}),
-        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, asks, createdAt, text }) => ({ ...this.people.voice(by), ...(guest ? { guest: guest.name } : {}), ...(asks ? { for: asks } : {}), at: createdAt, text })),
+        replies: all.filter((reply) => reply.parent === remark.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ by, guest, asks, createdAt, text }) => ({ ...this.people.voice(by, about), ...(guest ? { guest: guest.name } : {}), ...(asks ? { for: asks } : {}), at: createdAt, text })),
         ...(remark.closed ? { closed: { done: 'resolved', taken: 'taken', left: 'left' }[remark.closed] } : {}),
       };
     });

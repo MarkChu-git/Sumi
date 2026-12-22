@@ -9,6 +9,7 @@ import { join, normalize } from 'node:path';
 
 import type { Part } from '../shared/crop.ts';
 import { createApp, type App, type Line, type Pages } from './app.ts';
+import type { Backups } from './backup.ts';
 import { configFrom, type Config, type ConfigFile } from './config.ts';
 import { prepare, type Database } from './db.ts';
 import { MEDIA_LIMIT, type Coming, type Ground } from './files.ts';
@@ -175,9 +176,9 @@ export const sockets: Bun.WebSocketHandler<Peer> = {
   message({ data }, message) { data.to.hear(data.line!, message); },
 };
 
-export function start(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times, reach, ground = new Folder(), port = config.port }: { db?: Database; dist?: string; times?: { every: number; late: number }; reach?: Parameters<typeof createApp>[1]['reach']; ground?: Folder; port?: number } = {}): { app: App; server: Bun.Server<Peer> } {
+export function start(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times, reach, ground = new Folder(), port = config.port, backups }: { db?: Database; dist?: string; times?: { every: number; late: number }; reach?: Parameters<typeof createApp>[1]['reach']; ground?: Folder; port?: number; backups?: Backups } = {}): { app: App; server: Bun.Server<Peer> } {
   keepListIn(lists);
-  const app = createApp(config, { db, ground, pages: pagesFrom(dist), times, reach });
+  const app = createApp(config, { db, ground, pages: pagesFrom(dist), times, reach, backups });
   app.files.learn(ground.list());
   const server = Bun.serve<Peer>({
     port,
@@ -189,5 +190,9 @@ export function start(config: Config, { db = openDatabase(), dist = join(import.
     websocket: sockets,
   });
   app.resume();
+  const clock = setInterval(() => void app.keepTime().catch((error: unknown) => console.error('schedule', error)), 1000);
+  clock.unref();
+  const stop = server.stop.bind(server);
+  server.stop = (now) => { clearInterval(clock); return stop(now); };
   return { app, server };
 }

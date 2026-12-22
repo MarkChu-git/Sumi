@@ -11,8 +11,9 @@
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 
-import type { Ability, Permission } from './may.ts';
+import type { Ability, Lent, Permission } from './may.ts';
 import type { ModelName, Remark, SettingsFields, Writable } from './model.ts';
+import type { Prefs } from './prefs.ts';
 
 /**
  * Raised whenever a text may hold something it could not before, or the log
@@ -82,6 +83,18 @@ export interface AgentState {
   listens: boolean;
 }
 
+/** Something an agent may do only when the owner says yes. */
+export interface Want {
+  id: string;
+  /** What it goes by. */
+  agent: string;
+  /** The operation, by its name there, and what it was given. Long words are cut short, and keys left out. */
+  what: string;
+  given: Record<string, unknown>;
+  post: string | null;
+  at: string;
+}
+
 /** Who the person at this screen is here, and what the others go by. It comes before anything else, and again when it changes. */
 export interface You {
   id: string;
@@ -89,7 +102,9 @@ export interface You {
   without: Ability[];
   /** The spaces they are let into, or null for all there are and will be. Whatever a page has from others is not theirs to keep. */
   spaces: string[] | null;
-  /** The name of everybody who writes or wrote here, by id. */
+  /** The spaces and posts that were shared with them one by one, each with a level of its own. */
+  places: Record<string, Lent>;
+  /** The name of everybody who writes or wrote here and whom they are to know of, by id. */
   people: Record<string, string>;
   /** What each looks like: shared/face/address.ts. */
   faces: Record<string, string>;
@@ -119,7 +134,11 @@ export type FromServer =
   | { type: 'presence'; presence: Presence }
   /** `line` is one page of theirs: somebody can have two. */
   | ({ type: 'here'; line: string; by: string } & Whereabouts)
-  | { type: 'agents'; agents: AgentState[] };
+  | { type: 'agents'; agents: AgentState[] }
+  /** How the person at this screen likes it, on every screen of theirs. */
+  | { type: 'prefs'; prefs: Prefs }
+  /** All that waits for the owner's word, whenever that changes. Nobody else is told. */
+  | { type: 'wants'; wants: Want[] };
 
 export const BODY = {
   /** Browser: here is what I have (a state vector). */

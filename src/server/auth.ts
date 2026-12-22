@@ -13,7 +13,7 @@ import {
 } from '@simplewebauthn/server';
 
 import { isLook, newLook } from '../shared/face/address.ts';
-import { ABILITIES, LEVELS, may, type Ability, type Permission } from '../shared/may.ts';
+import { ABILITIES, ASKABLE, LEVELS, may, type Ability, type Permission } from '../shared/may.ts';
 import { ID, isPerson, OWNER } from '../shared/model.ts';
 import type { Database } from './db.ts';
 import { deviceOf } from './device.ts';
@@ -26,14 +26,16 @@ const COOKIE = 'inkstone';
 const NOTED_MS = 10 * 60_000;
 
 /** `spaces`: the ones it is let into, or null for all there are and will be. */
-export interface Agent { id: string; name: string; may: Permission; without: Ability[]; spaces: string[] | null; createdAt: string; seenAt: string | null }
-export interface Leave { may?: Permission; without?: Ability[]; spaces?: string[] | null }
-type AgentRow = Omit<Agent, 'spaces' | 'without'> & { spaces: string | null; without: string | null };
-const COLUMNS = 'id, name, may, without, spaces, created_at AS createdAt, seen_at AS seenAt';
-const toAgent = (row: AgentRow): Agent => ({ ...row, without: row.without === null ? [] : JSON.parse(row.without) as Ability[], spaces: row.spaces === null ? null : JSON.parse(row.spaces) as string[] });
-export const isLeave = ({ may, without, spaces }: Leave) => (may === undefined || LEVELS.includes(may))
+export interface Agent { id: string; name: string; may: Permission; without: Ability[]; asks: Ability[] | null; spaces: string[] | null; createdAt: string; seenAt: string | null }
+export interface Leave { may?: Permission; without?: Ability[]; asks?: Ability[] | null; spaces?: string[] | null }
+type AgentRow = Omit<Agent, 'spaces' | 'without' | 'asks'> & { spaces: string | null; without: string | null; asks: string | null };
+const COLUMNS = 'id, name, may, without, asks, spaces, created_at AS createdAt, seen_at AS seenAt';
+const toAgent = (row: AgentRow): Agent => ({ ...row, without: row.without === null ? [] : JSON.parse(row.without) as Ability[], asks: row.asks === null ? null : JSON.parse(row.asks) as Ability[], spaces: row.spaces === null ? null : JSON.parse(row.spaces) as string[] });
+/** `empty`: there may be none, where something else was shared with them. */
+export const isLeave = ({ may, without, asks, spaces }: Leave, empty = false) => (may === undefined || LEVELS.includes(may))
   && (without === undefined || (Array.isArray(without) && without.length <= ABILITIES.length && without.every((one) => ABILITIES.includes(one))))
-  && (spaces === undefined || spaces === null || (Array.isArray(spaces) && spaces.length > 0 && spaces.length <= 200 && spaces.every((id) => typeof id === 'string' && ID.test(id))));
+  && (asks === undefined || asks === null || (Array.isArray(asks) && asks.length <= ASKABLE.length && asks.every((one) => ASKABLE.includes(one))))
+  && (spaces === undefined || spaces === null || (Array.isArray(spaces) && (empty || spaces.length > 0) && spaces.length <= 200 && spaces.every((id) => typeof id === 'string' && ID.test(id))));
 
 export interface Session { id: string; device: string; createdAt: string | null; seenAt: string | null; here: boolean }
 export interface PasskeyInfo { id: string; device: string; createdAt: string }
@@ -48,7 +50,7 @@ export const cleanName = (name: string) => {
 };
 
 export { may, OWNER, type Ability, type Permission };
-export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; /** What they look like: shared/face/address.ts. */ avatar: string }
+export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; /** What they look like: shared/face/address.ts. */ avatar: string; /** They were invited, and have not said who they are. */ isNew: boolean }
 
 /** As it is compared: nobody has two accounts that differ in capitals. */
 export const cleanEmail = (email: string): string => {
@@ -86,8 +88,11 @@ export class Auth {
   // --- People ------------------------------------------------------------------
 
   person(id: string): Person | null {
-    const row = this.db.query<{ id: string; name: string; email: string; password: string | null; avatar: string }, [string]>('SELECT id, name, email, password, avatar FROM people WHERE id = ? AND left_at IS NULL').get(id);
-    return row && { ...row, password: row.password !== null };
+    const row = this.db.query<{ id: string; name: string; email: string; password: string | null; avatar: string; met: number }, [string]>('SELECT id, name, email, password, avatar, met FROM people WHERE id = ? AND left_at IS NULL').get(id);
+    if (!row) return null;
+    const { met, ...person } = row;
+    // Whoever was invited by name alone has none, and their id stands in its place.
+    return { ...person, email: row.email === id ? '' : row.email, password: row.password !== null, isNew: !met || !row.name };
   }
 
   /** The faces that are taken, for a new one that is like none of them. */
@@ -95,11 +100,14 @@ export class Auth {
 
   /** What they go by, and the face they chose. Says which of the two names will not do. */
   setPerson(id: string, name: string, email: string, avatar?: unknown): 'name' | 'email' | null {
-    const [clean, address] = [name.replace(/\s+/gu, ' ').trim().slice(0, 80), cleanEmail(email)];
+    // It is to sign in with, and somebody who was invited may leave that for later.
+    const [clean, address] = [name.replace(/\s+/gu, ' ').trim().slice(0, 80), id !== OWNER && !email.trim() ? id : cleanEmail(email)];
     if (!clean) return 'name';
+    // A password goes with the address.
+    if (address === id && this.person(id)?.password) return 'email';
     if (!address || this.db.query('SELECT 1 FROM people WHERE email = ? AND id <> ?').get(address, id)) return 'email';
     this.db.query(`INSERT INTO people (id, name, email, created_at, avatar) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT (id) DO UPDATE SET name = excluded.name, email = excluded.email`).run(id, clean, address, new Date().toISOString(), newLook(this.looks()));
+      ON CONFLICT (id) DO UPDATE SET name = excluded.name, email = excluded.email, met = 1`).run(id, clean, address, new Date().toISOString(), newLook(this.looks()));
     this.setLook(id, avatar);
     return null;
   }
@@ -272,7 +280,7 @@ export class Auth {
     const options = await generateRegistrationOptions({
       rpName: site,
       rpID: this.rp.id,
-      userName: person?.email ?? site,
+      userName: person?.email || person?.name || site,
       userDisplayName: person?.name ?? site,
       userID: new TextEncoder().encode(id),
       excludeCredentials: keys.map((key) => ({ id: key.id, transports: JSON.parse(key.transports) })),
@@ -330,7 +338,7 @@ export class Auth {
     if (!clean || !isLeave({ may, spaces })) return null;
     if (this.db.query('SELECT 1 FROM agents WHERE name = ?').get(clean)) return null;
     const key = secret('ink_');
-    const agent: Agent = { id: crypto.randomUUID(), name: clean, may, without: [], spaces, createdAt: new Date().toISOString(), seenAt: null };
+    const agent: Agent = { id: crypto.randomUUID(), name: clean, may, without: [], asks: null, spaces, createdAt: new Date().toISOString(), seenAt: null };
     this.db.query('INSERT INTO agents (id, name, hash, may, spaces, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(agent.id, clean, hash(key), may, spaces && JSON.stringify(spaces), agent.createdAt);
     return { agent, key };
   }
@@ -340,15 +348,15 @@ export class Auth {
     const known = this.agents().find((agent) => agent.name === cleanName(name));
     if (!known) return this.addAgent(name, may, spaces)?.agent ?? null;
     // What was taken from it stays taken, unless it is given another level now.
-    const without = known.may === may ? known.without : [];
-    return this.allowAgent(known.id, { may, without, spaces }) ? { ...known, may, without, spaces } : null;
+    const { without, asks } = known.may === may ? known : { without: [], asks: null };
+    return this.allowAgent(known.id, { may, without, asks, spaces }) ? { ...known, may, without, asks, spaces } : null;
   }
 
   allowAgent(id: string, leave: Leave): boolean {
     const agent = this.agents().find((entry) => entry.id === id);
     if (!agent || !isLeave(leave)) return false;
-    const { may, without, spaces } = { ...agent, ...Object.fromEntries(Object.entries(leave).filter(([, value]) => value !== undefined)) } as Agent;
-    this.db.query('UPDATE agents SET may = ?, without = ?, spaces = ? WHERE id = ?').run(may, without.length ? JSON.stringify([...new Set(without)]) : null, spaces && JSON.stringify(spaces), id);
+    const { may, without, asks, spaces } = { ...agent, ...Object.fromEntries(Object.entries(leave).filter(([, value]) => value !== undefined)) } as Agent;
+    this.db.query('UPDATE agents SET may = ?, without = ?, asks = ?, spaces = ? WHERE id = ?').run(may, without.length ? JSON.stringify([...new Set(without)]) : null, asks && JSON.stringify([...new Set(asks)]), spaces && JSON.stringify(spaces), id);
     return true;
   }
 
@@ -356,6 +364,7 @@ export class Auth {
     this.db.query('DELETE FROM agents WHERE id = ?').run(id);
     this.db.query('DELETE FROM oauth_tokens WHERE agent = ?').run(id);
     this.db.query('DELETE FROM seen WHERE agent = ?').run(id);
+    this.db.query('DELETE FROM wants WHERE agent = ?').run(id);
   }
 
   agentOf(request: Request): Agent | null {

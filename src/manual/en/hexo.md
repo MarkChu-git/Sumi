@@ -14,14 +14,14 @@ rm source/_posts/hello-world.md
 
 ## The address of a post
 
-Hexo puts the date into the address of a post. Inkstone cannot know that address beforehand, and so cannot see that the post is live. In `_config.yml`, change these two lines:
+Hexo puts the date into the address of a post. A new site is better off without it. In `_config.yml`, change these two lines:
 
 ```yaml
 url: https://example.com
 permalink: :title/
 ```
 
-On a site that readers already know, this changes the address of every post. Keep the old ones working with a redirect, or leave `permalink` as it is: posts go out all the same, only Inkstone keeps saying that the page has not changed.
+On a site that readers already know, leave `permalink` as it is, so that no address changes. Set `timezone` in the same file, such as `timezone: Asia/Shanghai`: the date depends on it.
 
 ## Put it online
 
@@ -48,7 +48,7 @@ Mind the day it expires: from then on posts no longer go out, until you give Ink
 
 ## Connect the repository
 
-Under **Settings, Connection**, press **Connect a repository** and put in its address, `https://github.com/ada/blog`, and the token. Inkstone tries both and sees that it is Hexo.
+Under **Settings, Sites**, press **Connect a repository** and put in its address, `https://github.com/ada/blog`, and the token. Inkstone tries both and sees that it is Hexo.
 
 In the same place, set **Post address** to where the site shows a post:
 
@@ -56,6 +56,9 @@ In the same place, set **Post address** to where the site shows a post:
 | --- | --- |
 | `https://example.com/` | `https://example.com/{slug}/` |
 | `https://ada.github.io/blog/` | `https://ada.github.io/blog/{slug}/` |
+| `https://example.com/`, with the date | `https://example.com/{year}/{month}/{day}/{slug}/` |
+
+With the date, a row **Time zone** appears. It has to be the `timezone` of `_config.yml`.
 
 ## Publish
 
@@ -71,7 +74,7 @@ Leave the line `disableNunjucks: true`. Without it Hexo tries to carry out text 
 
 | You see | What it is |
 | --- | --- |
-| The page has not changed yet, but the post is there | `permalink` still has the date in it, or the post address is not where the post is. |
+| The page has not changed yet, but the post is there | The post address is not where the post is: compare it with `permalink`, and **Time zone** with `timezone`. |
 | This site cannot keep a post out of its lists | Hexo has no unlisted posts, so Inkstone does not send them. |
 | Somebody else wrote … | A file of that name was there before, or was changed there. Delete it in the repository, and publish again. |
 | The repository does not know this key | The token has expired. Make a new one. |

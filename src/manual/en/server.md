@@ -4,13 +4,13 @@ What to know once Inkstone runs. How to get there is under [Installing Inkstone]
 
 ## Backups
 
-**With Docker** everything is in the `/data` volume: the database, the files in `media/`, and a whole copy of the database for each of the last 14 days in `backups/`. Copy that folder to another machine regularly, a copy on the same disk does not help when the disk fails.
+**With Docker** everything is in the `/data` volume: the database, the files in `media/`, and whole copies of the database in `backups/`: one a day for the last 14 days, unless you choose otherwise under **Settings, Data**. Copy that folder to another machine regularly, a copy on the same disk does not help when the disk fails.
 
 To go back to a copy, stop Inkstone, put the copy in the place of `inkstone.db`, delete `inkstone.db-wal` and `inkstone.db-shm` if they are there, and start it again.
 
 **On Cloudflare** the database can be taken back to any moment of the last 30 days.
 
-On both, **Settings, Import and export** gives you everything as files. The data folder holds keys, so keep every copy of it to yourself.
+On both, **Settings, Data** gives you everything as files. The data folder holds keys, so keep every copy of it to yourself.
 
 ## Update
 
@@ -33,6 +33,7 @@ All of these are optional. On Cloudflare they are vars and secrets.
 | --- | --- |
 | `UNSPLASH_ACCESS_KEY` | Search for pictures on Unsplash |
 | `ASK_URL`, `ASK_KEY`, `ASK_MODEL` | A model that answers in the writing help. Any service with an OpenAI-style chat address. |
+| `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A [bucket](storage.md) from the start. `S3_REGION`, `S3_PREFIX` and `S3_PUBLIC_URL` if you need them. |
 
 With Docker, a variable that is not in `compose.yaml` yet has to be added there under `environment`.

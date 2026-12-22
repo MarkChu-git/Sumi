@@ -4,12 +4,15 @@
 import { crc32 } from 'node:zlib';
 
 import { writeBlock } from '../shared/blocks/file.ts';
+import { fieldsFor, fieldsOf } from '../shared/fields.ts';
 import { authorsOf, bodyId, inLang, langsOf, MAIN, NEW_POST, type Post } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Files } from './files.ts';
+import type { Sight } from './people.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
+const told = (fields: object) => (Object.keys(fields).length ? fields : '');
 const line = (name: string, value: unknown): string[] => (value === '' || value === null || value === undefined || value === false || (Array.isArray(value) && !value.length) ? []
   // A JSON string is a YAML string too, and so is a list of them.
   : [`${name}: ${typeof value === 'boolean' ? value : JSON.stringify(value)}`]);
@@ -51,6 +54,7 @@ export class Exports {
       ...line('image_by', post.shareImageBy?.name),
       ...line('image_by_url', post.shareImageBy?.url),
       ...line('canonical', post.canonical),
+      ...line('fields', main ? told(fieldsFor(post, fieldsOf(this.store.get('space', post.space)))) : ''),
       ...line('credits', post.credits.map(({ ai, note }) => (note ? `${ai}: ${note}` : ai))),
     ];
     return `---\n${front.join('\n')}\n---\n\n${this.texts.toMarkdown(this.texts.read(this.store.doc(bodyId(post, lang))))}\n`;
@@ -76,7 +80,8 @@ export class Exports {
     return [...text.matchAll(new RegExp(`(?:${home})?/media/([a-f0-9]{32}\\.\\w+)`, 'gu'))].map((match) => match[1]!);
   }
 
-  async entries(posts: Post[], withMedia: boolean): Promise<Entry[]> {
+  /** `sight`: what of the rest goes with them. */
+  async entries(posts: Post[], withMedia: boolean, sight: Pick<Sight, 'settings' | 'tags'>): Promise<Entry[]> {
     const taken = new Set<string>();
     const media = new Set<string>();
     const local = (text: string, up: string) => {
@@ -91,11 +96,11 @@ export class Exports {
       taken.add(path.toLowerCase());
       return { path, bytes: local(this.markdown(post, lang), '../'.repeat(folder.split('/').length)), at: post.updatedAt };
     }));
-    const settings = local(JSON.stringify(this.store.settings), '');
+    const settings = local(JSON.stringify(sight.settings()), '');
     const whole = {
       made: new Date().toISOString(),
       settings: JSON.parse(settings) as unknown,
-      tags: this.store.list('tag'),
+      tags: sight.tags(),
       blocks: this.store.list('block'),
       entries: posts.map((post) => ({ ...post, live: post.live && { at: post.live.at, url: post.live.url }, texts: Object.fromEntries(langsOf(post).map((lang) => [lang, this.texts.read(this.store.doc(bodyId(post, lang))).toJSON() as unknown])) })),
     };

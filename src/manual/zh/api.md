@@ -6,7 +6,7 @@
 
 你的网站要做三件事：
 
-1. **读取文章。** `GET /api/site/posts` 列出已发布的文章，`GET /api/site/posts/{id 或 slug}` 取其中一篇，都要带上 `Authorization: Bearer <站点密钥>`。一篇文章里有每种语言的 HTML 和 Markdown、标签、署名，以及网页头部需要的全部信息。加上 `?parts`，正文还会按顺序拆开给你：`styles` 是样式，`parts` 里每段有 `html`，意思不变时有 `markdown`，模块则有 `module`：`{ "name": "eatery", "fields": { "score": 4 } }`。
+1. **读取文章。** `GET /api/site/posts` 列出已发布的文章，`GET /api/site/posts/{id 或 slug}` 取其中一篇，都要带上 `Authorization: Bearer <站点密钥>`。一篇文章里有每种语言的 HTML 和 Markdown、标签、署名，以及网页头部需要的全部信息。加上 `?parts`，正文还会按顺序拆开给你：`styles` 是样式，`parts` 里每段有 `html`，意思不变时有 `markdown`，模块则有 `module`：`{ "name": "eatery", "fields": { "score": 4 } }`。加上 `?brief`，列表里就不带正文。列表都有 `ETag`，下次放在 `If-None-Match` 里发回来，没有变化时只回一个空的 304。文章的 `former` 是它用过的旧网址，用旧网址也能取到文章：返回的 `slug` 和你请求的不一样时，把读者带到新网址去。`fields` 里是[自定义字段](sites.md#自定义字段)的内容：数字就是数字，开关是 true 或 false，列表就是列表，没填的不会出现。
 2. **说明显示的是哪一版。** 把文章的 `release` 写进网页：`<meta name="inkstone-release" content="…">`。Inkstone 靠它判断这一版有没有上线。
 3. **核对是谁在调用。** 部署钩子不只是触发部署时才需要：请求头 `X-Inkstone-Signature` 是 `sha256=` 加上用站点密钥对请求正文算出的 HMAC-SHA256。
 
@@ -14,7 +14,7 @@
 
 ## 用自己的页面显示草稿
 
-不设置的话，预览会借用一篇已发布文章的页面，找到正文的位置，把草稿放进去。在正文最后放一个带 `data-inkstone-release` 的元素，就一定找得到。还没有已发布的文章时，用的是自带的阅读页。想让草稿和网站上显示得完全一样，把显示草稿的页面填到设置、对接、**草稿预览页**：`https://example.com/draft/{key}/{lang}`。第一个网站也可以[在外面设置](#在外面设置)。
+不设置的话，预览会借用一篇已发布文章的页面，找到正文的位置，把草稿放进去。在正文最后放一个带 `data-inkstone-release` 的元素，就一定找得到。还没有已发布的文章时，用的是自带的阅读页。想让草稿和网站上显示得完全一样，把显示草稿的页面填到设置、网站、**草稿预览**：`https://example.com/draft/{key}/{lang}`。第一个网站也可以[在外面设置](#在外面设置)。
 
 这个页面请求 `GET /api/site/drafts/{key}`，带上 `Authorization: Bearer <站点密钥>`，得到 `{ "post": … }`，格式和已发布的文章一样，照常显示就行。一个 key 只能打开一篇文章，12 小时内有效。这个页面不要缓存，不要让搜索引擎收录，并且要允许你的 Inkstone 把它放进框里。
 
@@ -45,7 +45,7 @@ parent.postMessage('inkstone:ready', editor);
 <div class="ink-block ink-eatery" data-block="eatery" data-fields="{&quot;name&quot;:&quot;Ah Po&quot;,&quot;score&quot;:4}">…</div>
 ```
 
-有些模块你的网站有自己的样子，可以让它们按写下时的原文送来，比如 `<p>[!eatery name="Ah Po" score=4]</p>`，再由网站来画。在设置的对接里列出它们，或者写在请求里：
+有些模块你的网站有自己的样子，可以让它们按写下时的原文送来，比如 `<p>[!eatery name="Ah Po" score=4]</p>`，再由网站来画。在设置的网站里列出它们，或者写在请求里：
 
 | 请求 | 得到什么 |
 | --- | --- |
@@ -66,6 +66,27 @@ parent.postMessage('inkstone:ready', editor);
 ```
 
 订阅源和邮件里不能运行程序，那里显示的是一个带标题的链接。
+
+## 朗读
+
+能听的文章，每种有朗读的语言都带着 `audio`：
+
+```json
+{ "url": "https://write.example.com/media/….mp3", "seconds": 252.4,
+  "parts": [{ "from": 0, "to": 1.6, "begins": "雨季总会再来" }] }
+```
+
+`parts` 按顺序列出各段。`begins` 是这一段开头的文字，去掉空格，最多 24 个字，用来在网页上找到它。
+
+除非在设置的**朗读**里选了由主题决定，HTML 开头还会有 `<figure class="ink-speech">`，里面是一个 `<audio controls>`。`?draws=speech` 可以去掉它。再加一行，它就变成一直看得见的播放器，并给正在读的段落加上 `data-being-read`：
+
+```html
+<script src="https://write.example.com/speech.js" defer></script>
+```
+
+颜色取自周围的文字，背景用 `--ink-paper`，字体用 `--ink-font`。自己绘制播放器的网站，必须注明声音由 AI 合成，这是语音服务的要求。
+
+朗读可能在文章发布以后才做好。这时部署钩子会被调用，带着 `"event": "speech"`。
 
 ## 用上主题的颜色
 
@@ -94,7 +115,7 @@ body {
 
 ## 分享时的图片
 
-没有封面的文章，分享链接时也有图片，由 [OGIS](https://github.com/bunizao/ogis) 画。样式在设置的对接里选。这个服务会收到标题、摘要、作者、第一个标签、日期，还有你的名字、标志和强调色；你查看草稿的分享卡片时也会。默认是 `https://og.tuuhub.com`，可以在**分享图服务**里换成自己的，清空就不用图片。
+没有封面的文章，分享链接时也有图片，由 [OGIS](https://github.com/bunizao/ogis) 画。样式在设置的网站里选。这个服务会收到标题、摘要、作者、第一个标签、日期，还有你的名字、标志和强调色；你查看草稿的分享卡片时也会。默认是 `https://og.tuuhub.com`，可以在**全部样式**的**绘制服务**里换成自己的，关掉**分享图**就不用图片。
 
 OGIS 的其他选项可以写在地址里：`https://og.example.com/api/og?pixelFont=zpix`。
 
@@ -102,9 +123,13 @@ OGIS 的其他选项可以写在地址里：`https://og.example.com/api/og?pixel
 
 网页的 `og:image` 用正文的 `seo.image`：有封面是封面，没有就是这张图，也可能是空的。`shareImage` 始终只是封面。写成文件的网站里它叫 `{share_image}`，Astro 的包里叫 `shareImage`。
 
+## 网址里的日期
+
+文章地址里可以有发布日期，很多 WordPress 网站和新建的 Hexo 网站都是这样：`https://example.com/{year}/{month}/{day}/{slug}/`。这时下面会多出一行时区，因为同一时刻在不同的地方可能不是同一天。
+
 ## 文件开头的几行
 
-用 Markdown 文件做的网站，文件开头的几行由 Inkstone 按模板写，在设置、对接、**仓库**里。没有内容的那一行会省掉。
+用 Markdown 文件做的网站，文件开头的几行由 Inkstone 按模板写，在设置、网站、**仓库**里。没有内容的那一行会省掉。
 
 ```yaml
 title: {title}
@@ -114,7 +139,7 @@ cover: { image: {cover}, alt: {cover_alt} }
 layout: essay
 ```
 
-可以填的有：`{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}`。
+可以填的有：`{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}`，以及 `{former}`，也就是用过的旧网址，是一个列表。[自定义字段](sites.md#自定义字段)会以自己的名字自动写进去；想放到别的位置，就在那里写 `{fields.rating}`。
 
 不公开列出的文章，需要有一行带 `{unlisted}` 或 `{list}`，而且主题认得它。没有的话这些文章不会送过去。
 

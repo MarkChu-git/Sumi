@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { builtIn } from '../shared/blocks/builtin.ts';
-import { BLOCK_CHECKS, BLOCK_NAME, FIELD_KEY, FIELD_TYPES, FRAME, GIVEN, NEW_BLOCK, troubleIn, type BlockField, type BlockFields, type BlockTrouble, type FieldType } from '../shared/blocks/define.ts';
+import { BLOCK_CHECKS, BLOCK_NAME, FRAME, GIVEN, NEW_BLOCK, troubleIn, type BlockField, type BlockFields, type BlockTrouble } from '../shared/blocks/define.ts';
 import { blocksOf, drawFound, drawNode, exampleOf, type DrawnNode } from '../shared/blocks/draw.ts';
 import { readBlock, writeBlock, type FileTrouble } from '../shared/blocks/file.ts';
 import { promptFor } from '../shared/blocks/guide.ts';
@@ -19,21 +19,19 @@ import { cleanHtml } from './editor/clean.ts';
 import type { EditorHost } from './editor/host.ts';
 import { useHost } from './editor/host.ts';
 import { Stage } from './editor/stage.ts';
+import { Field, type Step } from './Fields.tsx';
 import { Icon } from './icons.tsx';
 import { useBlocks, useWorld, type World } from './library.tsx';
 import { Area, Group, Line, SetRow as Row, Tabs } from './parts.tsx';
 import { go, Link, to } from './route.ts';
 import { isDark, onDark } from './theme.ts';
 import { sure } from './ui/Over.tsx';
-import { Button, Dialog, Menu, Pop, say, Switch } from './ui/ui.tsx';
+import { Button, Dialog, Menu, Pop, say } from './ui/ui.tsx';
 import { remove as letGo } from './undo.ts';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 const pageOf = (name: string) => to.settings('blocks', name);
 const FORMS = { mark: t('On one line'), lines: t('Line by line'), quote: t('Around text') };
-const TYPES: Record<FieldType, string> = {
-  text: t('Words@type'), long: t('Long text'), number: t('Number@type'), choice: t('Choice'), switch: t('Switch'), picture: t('Picture'), link: t('Link'), list: t('List@type'),
-};
 
 export const BlockIcon = ({ of: { icon } }: { of: Pick<BlockFields, 'icon'> }) => (icon ? <span className="emoji" aria-hidden="true">{icon}</span> : <Icon name="block" />);
 
@@ -120,6 +118,27 @@ function Wish({ file, placeholder, onMade, children }: { file?: string; placehol
 
 // --- All of them -----------------------------------------------------------------------
 
+/** Its example in small, drawn once the tile is in sight. */
+function Tile({ block }: { block: BlockFields }) {
+  const box = React.useRef<HTMLSpanElement>(null);
+  const [near, setNear] = React.useState(false);
+  React.useEffect(() => {
+    const watch = new IntersectionObserver(([seen]) => { if (seen!.isIntersecting) { setNear(true); watch.disconnect(); } }, { rootMargin: '200px' });
+    watch.observe(box.current!);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <Link to={pageOf(block.name)} className="pic block-tile">
+      <span ref={box} aria-hidden="true">{near && <Small block={block} />}</span>
+      <em>{block.label || block.name}</em>
+    </Link>
+  );
+}
+function Small({ block }: { block: BlockFields }) {
+  const drawn = useDrawn(block);
+  return drawn?.html ? <Board drawn={drawn} /> : <BlockIcon of={block} />;
+}
+
 function List() {
   const world = useWorld();
   const { blocks: { all } } = useHost();
@@ -134,25 +153,17 @@ function List() {
     if (read?.block && !read.trouble.length) setTaking(read.block);
     else say(read ? lineOf(read.trouble[0]!) : t('This is not a block'), { bad: true });
   };
-  const line = (block: BlockFields) => (
-    <Link key={block.name} to={pageOf(block.name)} className="set-row block-row">
-      <BlockIcon of={block} />
-      <span>{block.label || block.name}<code>{block.name}</code></span>
-      <Icon name="right" size={12} />
-    </Link>
-  );
   return (
-    <div className="set-sites" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void take(event.dataTransfer.files[0]); }}>
-      <Wish placeholder={t('What block would you like? A book, say, with its cover, author and a line on it')} onMade={setTaking}>
+    <div className="blocks" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void take(event.dataTransfer.files[0]); }}>
+      <Wish placeholder={t('Describe a block, such as a book with its cover and a short review')} onMade={setTaking}>
         <Pop label={t('New block')} button={(props) => <Button {...props}>{t('By hand')}</Button>}>
           {(close) => <Menu onDone={close} items={STARTS.map(({ id, label, block }) => ({ id, label, hint: FORMS[block.form], run: () => make(world, block) }))} />}
         </Pop>
-        <Button onClick={() => files.current?.click()}>{t('Import')}</Button>
-        <a className="button" href="/api/blocks/skill" download title={t('For your agent to keep')}>Skill</a>
+        <Button onClick={() => files.current?.click()}>{t('Import from a file')}</Button>
         <input ref={files} type="file" accept=".html,.md,.txt,text/html" hidden onChange={(event) => { void take(event.target.files?.[0]); event.target.value = ''; }} />
       </Wish>
-      {own.length > 0 && <Group name={t('Yours@blocks')}>{own.map(line)}</Group>}
-      <Group name={t('Built in')}>{rest.map(line)}</Group>
+      {own.length > 0 && <Group name={t('Yours@blocks')} bare><div className="pics">{own.map((block) => <Tile key={block.name} block={block} />)}</div></Group>}
+      <Group name={t('Built in')} bare><div className="pics">{rest.map((block) => <Tile key={block.name} block={block} />)}</div></Group>
       {taking && <Take block={taking} onClose={() => setTaking(null)} />}
     </div>
   );
@@ -270,65 +281,13 @@ function rename(block: BlockFields, from: string, to: string): Partial<BlockFiel
 }
 const exampleWith = ({ form, name, example }: BlockFields, change: Record<string, string>): string => (form === 'mark' ? writeMark(name, { ...pairsIn(example), ...change }) : example);
 
-function Field({ block, field, onChange, fixed }: { block: BlockFields; field: BlockField; onChange: (set: Partial<BlockFields>) => void; fixed: boolean }) {
-  const { fields } = block;
-  const at = fields.indexOf(field);
-  const [open, setOpen] = React.useState(false);
-  const { key, label, type } = field;
-  const set = (news: Partial<BlockField>, more: Partial<BlockFields> = {}) => {
-    const next = Object.fromEntries(Object.entries({ ...field, ...news }).filter(([, value]) => value !== undefined && value !== '' && value !== false)) as unknown as BlockField;
-    onChange({ fields: fields.map((other) => (other === field ? { ...next, label: next.label ?? '' } : other)), ...more });
-  };
-  const move = (to: number) => { const next = fields.filter((other) => other !== field); next.splice(to, 0, field); onChange({ fields: next }); };
-  const digits = (value: string) => (value.trim() === '' ? { good: '' } : Number.isFinite(Number(value)) ? { good: value.trim() } : { bad: t('Not a number') });
-  const says = listed([
-    ...(field.required ? [t('Required')] : []),
-    ...(type === 'number' && (field.min !== undefined || field.max !== undefined) ? [field.max === undefined ? `≥ ${field.min}` : field.min === undefined ? `≤ ${field.max}` : `${field.min}–${field.max}`] : []),
-    ...(type === 'choice' ? [t('{n} choice|{n} choices', { n: field.options?.length ?? 0 })] : []),
-  ]);
-  return (
-    <div className="set-row block-field">
-      <Area label={t('Name')} placeholder={key} value={label} onChange={(next) => set({ label: next.slice(0, 80) })} />
-      <div>
-        {says && <span className="set-aside">{says}</span>}
-        <Pop label={t('Type')} placement="bottom-end" button={(props) => <Button {...props} disabled={fixed}>{TYPES[type]}<Icon name="down" size={12} /></Button>}>
-          {(close) => <Menu onDone={close} items={FIELD_TYPES.map((id) => ({ id, label: TYPES[id], checked: id === type, run: () => {
-            const next: BlockField = { key, label, type: id, ...(field.required ? { required: true } : {}), ...(id === 'choice' ? { options: field.options ?? [t('One'), t('Two')] } : {}) };
-            onChange({ fields: fields.map((other) => (other === field ? next : other)), example: exampleWith(block, { [key]: sampleOf(next) }) });
-            if (id === 'choice') setOpen(true);
-          } }))} />}
-        </Pop>
-        <Pop label={label || key} className="block-more" placement="bottom-end" open={open} onOpen={setOpen} button={(props) => <Button icon="more" label={t('More')} {...props} />}>
-          {(close) => (
-            <>
-              {!fixed && <label><span>{t('Name in the text')}</span><Line
-                label={t('Name in the text')}
-                value={key}
-                check={(next) => (next === key ? { good: key } : !FIELD_KEY.test(next) ? { bad: t('Small latin letters, digits and -') } : fields.some((other) => other.key === next) || GIVEN[block.form].includes(next) ? { bad: t('The name is taken') } : { good: next })}
-                onSave={(next) => onChange(rename(block, key, next))}
-              /></label>}
-              {type === 'choice' && <label data-tall=""><span>{t('Choices')}</span><Area className="field" lines label={t('Choices')} value={(field.options ?? []).join('\n')} onChange={(next) => set({ options: next.split('\n').slice(0, 50) })} onBlur={() => {
-                const options = [...new Set((field.options ?? []).map((one) => one.trim()).filter(Boolean))];
-                set({ options }, options.includes(pairsIn(block.example)[key] ?? '') ? {} : { example: exampleWith(block, { [key]: options[0] ?? '' }) });
-              }} /></label>}
-              {type === 'number' && (['min', 'max'] as const).map((end) => <label key={end}><span>{end === 'min' ? t('Least') : t('Most')}</span><Line label={end === 'min' ? t('Least') : t('Most')} value={String(field[end] ?? '')} check={digits} onSave={(next) => set({ [end]: next === '' ? undefined : Number(next) })} /></label>)}
-              {type !== 'switch' && type !== 'picture' && <label><span>{t('When empty')}</span><Line label={t('When empty')} value={field.start ?? ''} onSave={(start) => set({ start })} /></label>}
-              {type === 'switch' ? <div><span>{t('On at first')}</span><Switch label={t('On at first')} on={field.start === 'on'} onChange={(on) => set({ start: on ? 'on' : '' })} /></div>
-                : <div><span>{t('Required')}</span><Switch label={t('Required')} on={field.required ?? false} onChange={(required) => set({ required })} /></div>}
-              {!fixed && <Menu
-                onDone={close}
-                items={[
-                  { id: 'up', label: t('Move up'), icon: 'up', disabled: at === 0, run: () => move(at - 1) },
-                  { id: 'down', label: t('Move down'), icon: 'down', disabled: at === fields.length - 1, run: () => move(at + 1) },
-                  { id: 'gone', label: t('Delete'), icon: 'trash', danger: true, run: () => onChange({ fields: fields.filter((other) => other !== field), example: exampleWith(block, { [key]: '' }) }) },
-                ]}
-              />}
-            </>
-          )}
-        </Pop>
-      </div>
-    </div>
-  );
+/** Fields of a block, and what a change of one means for the example of it. */
+function changed(block: BlockFields, fields: BlockField[], step?: Step): Partial<BlockFields> {
+  if (!step) return { fields };
+  const { was, now } = step;
+  if (now && now.key !== was.key) return rename(block, was.key, now.key);
+  const stays = now?.type === was.type && now.options?.includes(pairsIn(block.example)[was.key] ?? '');
+  return { fields, ...(stays ? {} : { example: exampleWith(block, { [was.key]: now ? sampleOf(now) : '' }) }) };
 }
 
 const isWhole = (block: BlockFields) => (Object.keys(BLOCK_CHECKS) as (keyof BlockFields)[]).every((part) => BLOCK_CHECKS[part](block[part])) && troubleIn(block).length === 0;
@@ -493,9 +452,9 @@ function One({ name }: { name: string }) {
           </Group>
         )}
         {name !== 'music' && (
-          <Group name={t('Fields')}>
-            {block.fields.map((field, index) => <Field key={index} block={block} field={field} onChange={set} fixed={fixed} />)}
-            {!fixed && <div className="set-add"><Button icon="plus" kind="plain" onClick={add}>{t('Add field')}</Button></div>}
+          <Group name={t('Fields')} tail={!fixed && <Button icon="plus" onClick={add}>{t('Add field')}</Button>}>
+            {!block.fields.length && <p className="set-note">{t('None yet')}</p>}
+            {block.fields.map((field, index) => <Field key={index} fields={block.fields} field={field} given={GIVEN[block.form]} keyName={t('Name in the text')} onChange={(fields, step) => set(changed(block, fields, step))} fixed={fixed} />)}
           </Group>
         )}
         <section className="set">
@@ -503,11 +462,11 @@ function One({ name }: { name: string }) {
           {side === 'template' && <Code label="HTML" value={block.template} onChange={(template) => set({ template })} trouble={of('template')} blanks={blanks} />}
           {side === 'css' && <Code label="CSS" value={block.css} onChange={(css) => set({ css })} />}
           {side === 'frame' && (
-            <>
+            <div className="set-box">
               <Row name={t('Address@link')}><Line label={t('Address@link')} placeholder="https://example.com/embed/{id}" value={block.frame} check={(frame) => (!frame || FRAME.test(frame) ? { good: frame } : { bad: t('Begins with https://') })} onSave={(frame) => set({ frame })} /></Row>
               {of('frame').map(({ message }, index) => <p key={index} className="code-bad" role="status">{message}</p>)}
               <Row name={t('Height')}><Line label={t('Height')} placeholder="16:9" value={block.height ? String(block.height) : ''} check={(text) => (text === '' || (Number(text) > 0 && Number(text) <= 4000) ? { good: text } : { bad: t('Not a number') })} onSave={(height) => set({ height: Number(height) || 0 })} /></Row>
-            </>
+            </div>
           )}
         </section>
         <Group name={t('More')}>

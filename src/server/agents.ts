@@ -5,12 +5,14 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import type { Blocks } from '../shared/blocks/draw.ts';
+import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
 import { authorsOf, bodyId, inLang, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Tx } from '../shared/protocol.ts';
 import { bring, pick } from '../shared/merge.ts';
 import { promptFor, SKILL, SKILL_ABOUT, SKILL_AT, skillFor } from '../shared/blocks/guide.ts';
-import { hash, may, type Agent } from './auth.ts';
+import { way, withLeave, type Way } from '../shared/may.ts';
+import { hash, may, type Ability, type Agent } from './auth.ts';
 import type { Shelf } from './blocks.ts';
 import { blockTools } from './block-tools.ts';
 import { widgetTools } from './widget-tools.ts';
@@ -20,7 +22,7 @@ import type { Drafts } from './drafts.ts';
 import type { Events } from './events.ts';
 import type { Exports } from './export.ts';
 import type { Guests } from './guests.ts';
-import { libraryTools, linkTo, nameOf, sees, spaceOf } from './library-tools.ts';
+import { libraryTools, linkTo, nameOf, sees, spaceOf, type Own } from './library-tools.ts';
 import { Mistake } from './mistake.ts';
 import type { Outlets } from './outlets.ts';
 import type { Photos } from './photos.ts';
@@ -28,11 +30,15 @@ import type { Releases, Sighting } from './release.ts';
 import { argumentFor, type Remarks } from './remarks.ts';
 import type { Sites } from './sites.ts';
 import type { Files } from './files.ts';
+import type { Schedule } from './schedule.ts';
+import { speechTools } from './speech-tools.ts';
+import type { Speech } from './speech/index.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import { Seen, together } from './together.ts';
 import { flag, list, string, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
+import type { Said, Wants } from './wants.ts';
 
 export interface Message { id?: string | number | null; method?: string; params?: Input }
 export type Answer = { result: Record<string, unknown> } | { error: { code: number; message: string; data?: object } };
@@ -87,7 +93,9 @@ function editsTrouble(text: string, edits: Edit[]): string | null {
 }
 const edited = (text: string, edits: Edit[]) => edits.reduce((so, { find, replace }) => so.replace(String(find), () => String(replace ?? '')), text);
 
-const open = (agent: Agent, tool: Tool) => may(agent, tool.needs) || (tool.or !== undefined && may(agent, tool.or));
+const FIRST = ' The owner is asked first, and it is done when they say yes.';
+/** Where nobody has said what an agent may ask for, that is for a post to go out and nothing else. */
+const wayOf = (agent: Agent, tool: Tool): Way => (agent.asks === null && !tool.ask && !may(agent, tool.needs) ? 'no' : way(agent, tool.needs));
 
 /** The blocks only this library has, so an agent can use them as the owner does. */
 export function ownBlocks({ grammar, code }: Blocks): string {
@@ -115,7 +123,7 @@ const REFUSED: Record<string, string> = {
 /** What a list shows of each. Of the rest it says nothing, so an agent does not know it from there. */
 const SHOWN: Partial<Record<ModelName, string[]>> = {
   post: ['title', 'space', 'under', 'tags', 'lang', 'langs', 'slug', 'visibility', 'featured', 'authors', 'publishedAt', 'archivedAt', 'stage', 'deferred'],
-  space: ['name', 'icon', 'address', 'translation', 'draft', 'draws', 'card', 'cardTheme'],
+  space: ['name', 'icon', 'address', 'translation', 'draft', 'draws', 'card', 'cardTheme', 'fields'],
   tag: ['name', 'slug'],
   block: ['label', 'form', 'about', 'example'],
 };
@@ -132,6 +140,12 @@ const LISTS: Record<string, { model: ModelName; list: string; is: (record: any, 
 };
 /** How long what an agent read is still what it means by "publish this". */
 const FRESH_MS = 10 * 60_000;
+
+const DUE_TROUBLE = {
+  changed: 'Somebody who may not publish changed it since. The owner has to look at it first.',
+  issues: 'Something stands in the way: check_post says what.',
+  right: 'Whoever set the time may not publish any more.',
+};
 
 export class Agents {
   private seen: Seen;
@@ -155,9 +169,11 @@ export class Agents {
     private events: Events,
     private shelf: Shelf,
     private outlets: Outlets,
+    private schedule: Schedule,
     private widgets: Widgets,
-    /** Gives the owner another face, everywhere. */
-    private wear: (avatar: string) => boolean,
+    private speech: Speech,
+    private wants: Wants,
+    private own: Own,
   ) {
     this.seen = new Seen(store.db);
   }
@@ -213,10 +229,16 @@ export class Agents {
   /** It is shown these fields, or all. */
   private look = (id: string, agent: Agent, fields?: string[]) => this.seen.look(agent.id, id, this.store.last(), fields);
 
+  /** The site's own fields a post has or could have an answer to. */
+  private ownIn(id: string): string[] {
+    const post = this.store.get('post', id);
+    return post ? [...new Set([...fieldsOf(this.store.get('space', post.space)).map(({ key }) => ownKey(key)), ...Object.keys(post).filter((key) => key.startsWith('own:'))])] : [];
+  }
+
   /** A record as this agent has it before it: each field as it stood when that was last shown to it, by itself or in a list. */
   private knew(model: ModelName, id: string, agent: Agent): Record<string, unknown> {
     const [looked, listed] = [this.seen.looked(agent.id, id), this.seen.listed(agent.id, model, id)];
-    const shown = new Map<number, string[]>(listed === null ? [] : [[listed, SHOWN[model] ?? []]]);
+    const shown = new Map<number, string[]>(listed === null ? [] : [[listed, [...SHOWN[model] ?? [], ...(model === 'post' ? this.ownIn(id) : [])]]]);
     for (const [field, sync] of Object.entries(looked?.since ?? {})) shown.set(sync, [...shown.get(sync) ?? [], field]);
     const then = (sync: number) => (this.store.then(model, id, sync) ?? {}) as Record<string, unknown>;
     return [...shown].filter(([sync]) => sync > (looked?.sync ?? -1)).sort(([a], [b]) => a - b)
@@ -290,6 +312,25 @@ export class Agents {
     });
   }
 
+  /** Where a new post goes when nobody says. Under a note is in its space; otherwise the first site, or whatever this agent is let into. */
+  private homeOf(under: string | undefined, agent: Agent): string | undefined {
+    return under ? this.store.get('post', under)!.space : [MAIN, ...agent.spaces ?? []].find((space) => sees(agent, space) && this.store.get('space', space));
+  }
+
+  /** Answers to the site's own fields, as a post holds them. */
+  private answers(input: unknown, space: string): Record<string, string> {
+    if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Mistake('fields is an object: each name with its value.');
+    const fields = fieldsOf(this.store.get('space', space));
+    return Object.fromEntries(Object.entries(input).map(([key, value]) => {
+      const field = fields.find((one) => one.key === key);
+      if (!field) throw new Mistake(fields.length ? `There is no field "${key}" there. There ${fields.length === 1 ? 'is' : 'are'}: ${fields.map(describeField).join('; ')}.` : 'The posts there have no fields of their own. save_space adds some.');
+      const answer = asAnswer(value);
+      const trouble = whyNotAnswer(field, answer);
+      if (trouble) throw new Mistake(`fields.${key}: ${trouble}. It is ${describeField(field)}.`);
+      return [ownKey(key), answer];
+    }));
+  }
+
   private readField(input: Input, post: Post | null, lang: string, agent: Agent): Partial<PostFields> {
     const set: Record<string, unknown> = {};
     const at = post ?? { lang };
@@ -328,6 +369,7 @@ export class Agents {
       });
     }
     if (input.tags !== undefined) set.tags = this.tagIds(input.tags, agent);
+    if (input.fields !== undefined) Object.assign(set, this.answers(input.fields, String(set.space ?? post?.space ?? this.homeOf(set.under as string, agent))));
     return set as Partial<PostFields>;
   }
 
@@ -407,10 +449,12 @@ export class Agents {
       slug: post.slug,
       status: this.statusOf(post),
       ...(post.live ? {} : { stage: post.stage, ...(post.deferred ? { deferred: post.deferred } : {}) }),
+      ...(post.due ? { scheduled: { at: post.due.at, ...(post.due.trouble ? { did_not_go_out: DUE_TROUBLE[post.due.trouble] } : post.due.held.length ? { waits: DUE_TROUBLE.changed } : {}) } } : {}),
       visibility: post.visibility,
       featured: post.featured,
       authors: authorsOf(post, this.store.settings).map(({ name }) => name),
       translations: langsOf(post).slice(1),
+      ...(space.fields?.length ? { fields: fieldsFor(post, space.fields) } : {}),
       published_at: post.publishedAt,
       url: post.live?.url ?? null,
     };
@@ -433,6 +477,7 @@ export class Agents {
   private tools(agent: Agent): Tool[] {
     const { languages, credits, comments } = this.store.settings;
     const LANG = string(`Which language of it: ${languages.join(', ')}. The post's own when left out.`, { enum: languages });
+    const own = this.store.list('space').filter((space) => sees(agent, space.id)).map((space) => [space, fieldsOf(space)] as const).filter(([, fields]) => fields.length);
     const FIELDS = {
       title: string('In the given language.'),
       excerpt: string('One or two sentences for lists and search results.'),
@@ -456,6 +501,7 @@ export class Agents {
       canonical: string('Where this text first appeared, when that is elsewhere.'),
       noindex: flag('Ask search engines to leave it out.'),
       translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text but is not published.' },
+      ...(own.length ? { fields: { type: 'object', description: `What the site asks of its posts besides, by name. Those left out stay, an empty one is taken away. ${own.map(([space, fields]) => `${own.length > 1 ? `${nameOf(this.store, space)}: ` : ''}${fields.map(describeField).join('; ')}.`).join(' ')}` } } : {}),
       ...(comments ? { comments: string('Who may comment.', { enum: ['open', 'verified', 'closed'] }) } : {}),
       ...(credits ? {
         credits: {
@@ -498,7 +544,7 @@ export class Agents {
           const lang = this.lang(input, post);
           this.present({ by: agent.name, post: post.id, doing: 'reading' });
           const node = this.texts.read(this.store.doc(bodyId(post, lang)));
-          this.look(post.id, agent, [...SHOWN.post!, ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy']);
+          this.look(post.id, agent, [...SHOWN.post!, ...this.ownIn(post.id), ...BY_LANGUAGE.map((field) => langField(post, field, lang)), 'credits', ...MORE.map(([, field]) => field), 'shareImageBy']);
           return {
             ...this.describe(post),
             reading: lang,
@@ -526,8 +572,7 @@ export class Agents {
           if (!languages.includes(lang)) throw new Mistake(`Posts here come in ${languages.join(', ')}.`);
           const id = crypto.randomUUID();
           const set = this.readField(input, null, lang, agent);
-          // Under a note is in its space. Otherwise the first site, or whatever this agent is let into.
-          set.space ??= set.under ? this.store.get('post', set.under)!.space : [MAIN, ...agent.spaces ?? []].find((space) => sees(agent, space) && this.store.get('space', space));
+          set.space ??= this.homeOf(set.under, agent);
           if (!set.space) throw new Mistake('There is no space to write in. Ask the owner to let you into one.');
           const langs = this.store.kindOf({ space: set.space }) === 'site' ? newLangs(this.store.settings, lang) : { lang, langs: [] };
           this.change({ model: 'post', record: id, op: 'create', set: { ...langs, ...set } }, agent);
@@ -724,17 +769,27 @@ export class Agents {
         name: 'publish_post',
         outside: true,
         description: 'Puts the post, or the changes made since it went out, before readers. Without the permission for it this asks the owner instead.',
-        needs: 'write',
-        or: 'publish',
-        properties: { post: POST, note: string('For the owner: what changed and why it is ready.') },
+        needs: 'publish',
+        properties: { post: POST, at: string('Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty: a time that was set no longer holds, and nothing goes out.'), note: string('For the owner: what changed and why it is ready.') },
         required: ['post'],
+        // It waits with the post, where the owner looks it over and sends it out themselves.
+        ask: (input) => {
+          const post = this.outgoing(input, agent);
+          const stops = this.issues(post).filter((issue) => issue.level === 'stop');
+          if (stops.length) return { published: false, issues: stops };
+          this.store.set('post', post.id, { asked: { by: agent.name, at: new Date().toISOString(), note: `${input.at ? `${String(input.at).slice(0, 40)}: ` : ''}${String(input.note ?? '')}`.slice(0, 500) } }, agent.name);
+          return { published: false, asked: true, message: 'The owner has been asked to publish it.' };
+        },
         run: async (input) => {
           const post = this.outgoing(input, agent);
-          if (!may(agent, 'publish')) {
-            const stops = this.issues(post).filter((issue) => issue.level === 'stop');
-            if (stops.length) return { published: false, issues: stops };
-            this.store.set('post', post.id, { asked: { by: agent.name, at: new Date().toISOString(), note: String(input.note ?? '').slice(0, 500) } }, agent.name);
-            return { published: false, asked: true, message: 'The owner has been asked to publish it.' };
+          if (input.at !== undefined) {
+            if (!input.at) { this.schedule.cancel(post.id, agent.name); return { published: false, scheduled: null }; }
+            const at = String(input.at);
+            if (!/T.*(?:Z|[+-]\d{2}:?\d{2})$/u.test(at) || Number.isNaN(Date.parse(at))) throw new Mistake('Not a time. Give it with its offset, such as 2026-05-01T09:00:00+08:00.');
+            const set = await this.schedule.set(post.id, at, agent.name);
+            if (!set) throw new Mistake('It is not in the space of a site any more.');
+            if ('past' in set) throw new Mistake('That time is over. Leave it out to publish now.');
+            return 'issues' in set ? { published: false, issues: set.issues } : { published: false, scheduled: set.at, message: 'It goes out by itself then, as it stands by then.' };
           }
           const seen = this.sight(post, agent);
           const done = seen !== 'unread' && await this.releases.publish(post.id, agent.name, seen ?? {});
@@ -820,20 +875,23 @@ export class Agents {
       },
       {
         name: 'undo_changes',
-        description: 'Takes back everything agents changed in a post since the owner last looked, and nothing the owner wrote.',
+        description: 'Takes back everything agents changed in a post since the owner last looked, and nothing the owner wrote. With by, only what that one did.',
         needs: 'write',
-        properties: { post: POST },
+        properties: { post: POST, by: { type: 'string', description: 'The name of one agent, yours or another. What the others changed stays.' } },
         required: ['post'],
         run: (input) => {
           const post = this.post(input, agent);
-          if (!post.unread) throw new Mistake('There is nothing to take back.');
-          this.unread.takeBack(post.id, agent.name);
-          return { taken_back: { by: post.unread.by, fields: post.unread.fields, texts: post.unread.bodies.length } };
+          const whose = input.by === undefined || input.by === null ? undefined : String(input.by);
+          const parts = this.unread.parts(post.id).filter(({ by }) => whose === undefined || by === whose);
+          if (!parts.length) throw new Mistake(whose !== undefined && post.unread ? `There is nothing of ${whose}'s to take back, only of ${post.unread.by.join(' and ')}.` : 'There is nothing to take back.');
+          this.unread.takeBack(post.id, agent.name, whose);
+          return { taken_back: { by: parts.map(({ by }) => by), fields: [...new Set(parts.flatMap(({ fields }) => Object.keys(fields)))], texts: new Set(parts.flatMap(({ bodies }) => bodies)).size } };
         },
       },
-      ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), wear: this.wear, change: this.change }, agent),
+      ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), own: this.own, change: this.change }, agent),
       ...widgetTools(this.widgets, this.texts, this.config),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
+      ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),
     ];
   }
 
@@ -867,38 +925,64 @@ export class Agents {
 
   instructions = () => instructions(this.store.settings) + ownBlocks(this.shelf.now);
 
+  private async said(does: () => unknown): Promise<Said> {
+    try {
+      const said = await does();
+      return { text: typeof said === 'string' ? said : JSON.stringify(said, null, 2), bad: false };
+    } catch (trouble) {
+      if (!(trouble instanceof Mistake)) console.error(trouble);
+      return { text: trouble instanceof Mistake ? trouble.message : 'That did not work. The text may hold something this cannot write.', bad: true };
+    }
+  }
+
+  /** Leaves it to the owner to say whether it is done. */
+  private put(tool: Tool, input: Input, agent: Agent): string {
+    const { text, bad } = this.wants.put(agent, tool.name, input, () => (input.post !== undefined ? this.post(input, agent).id : input.comment !== undefined ? this.thread(input.comment, agent).post : null));
+    if (bad) throw new Mistake(text);
+    return text;
+  }
+
+  /** Something that waited for the owner, who has said yes to it. Null when there is nothing to do any more. */
+  grant = (id: string): Promise<Said | null> => this.wants.grant(id, (agent, name, input) => {
+    const { needs } = this.tools(agent).find((tool) => tool.name === name) ?? {};
+    return this.said(() => {
+      if (!needs) throw new Mistake(`There is no "${name}" any more.`);
+      return this.tools(withLeave(agent, needs as Ability)).find((tool) => tool.name === name)!.run(input);
+    });
+  });
+
   async answer({ method, params = {} }: Message, agent: Agent, signal?: AbortSignal): Promise<Answer> {
     const error = (code: number, message: string) => ({ error: { code, message } });
     switch (method) {
       case 'tools/list':
         return { result: {
-          tools: this.tools(agent).filter((tool) => open(agent, tool)).map((tool) => ({
+          tools: this.tools(agent).map((tool) => ({ ...tool, way: wayOf(agent, tool) })).filter((tool) => tool.way !== 'no').map((tool) => ({
             name: tool.name,
-            description: tool.description,
+            description: tool.description + (tool.way === 'ask' && !tool.ask ? FIRST : ''),
             inputSchema: { type: 'object', properties: tool.properties, required: tool.required ?? [], additionalProperties: false },
             annotations: { readOnlyHint: tool.needs === 'read', destructiveHint: tool.final === true, openWorldHint: tool.outside === true },
           })),
         } };
       case 'tools/call': {
         const tool = this.tools(agent).find((entry) => entry.name === params.name);
-        if (!tool || !open(agent, tool)) return error(-32602, `No tool "${String(params.name)}"`);
+        const how = tool && wayOf(agent, tool);
+        if (!tool || how === 'no') return error(-32602, `No tool "${String(params.name)}"`);
         const input = (params.arguments ?? {}) as Input;
         const missing = tool.required?.find((name) => input[name] === undefined);
         const strange = Object.keys(input).find((name) => !Object.hasOwn(tool.properties, name));
-        try {
+        const { text, bad } = await this.said(async () => {
           if (missing) throw new Mistake(`"${missing}" is missing.`);
           if (strange) throw new Mistake(`"${strange}" is not something ${tool.name} takes.`);
+          if (how === 'ask') return tool.ask ? tool.ask(input) : this.put(tool, input, agent);
           const said = await tool.run(input, signal);
           const listed = LISTS[tool.name];
           const shown = listed && (said as Record<string, object[] | undefined>)[listed.list];
           if (shown) this.seen.list(agent.id, listed.model, this.store.list(listed.model).filter((record) => shown.some((one) => listed.is(record, one))).map(({ id }) => id), this.store.last());
           if (tool.name === 'get_settings') this.look(SETTINGS, agent);
           if (tool.name === 'list_blocks' && input.block !== undefined) for (const { id, name } of this.store.list('block')) if (name === String(input.block).toLowerCase()) this.look(id, agent);
-          return { result: { content: [{ type: 'text', text: typeof said === 'string' ? said : JSON.stringify(said, null, 2) }] } };
-        } catch (trouble) {
-          if (!(trouble instanceof Mistake)) console.error(trouble);
-          return { result: { isError: true, content: [{ type: 'text', text: trouble instanceof Mistake ? trouble.message : 'That did not work. The text may hold something this cannot write.' }] } };
-        }
+          return said;
+        });
+        return { result: { ...(bad ? { isError: true } : {}), content: [{ type: 'text', text }] } };
       }
       // The one thing an agent needs more than tools for: how to design a block.
       case 'prompts/list':

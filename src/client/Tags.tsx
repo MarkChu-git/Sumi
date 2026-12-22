@@ -4,8 +4,10 @@ import { langsOf, SLUG, slugify, type Tag } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
 import { Icon } from './icons.tsx';
 import { languageName, usePosts, useSettings, useStatus, useTags, useWorld } from './library.tsx';
-import { Entries } from './Posts.tsx';
-import { Head, Line, Row } from './parts.tsx';
+import { Head } from './Head.tsx';
+import { Entries, howListed } from './Posts.tsx';
+import { Line, Row } from './parts.tsx';
+import { usePrefs } from './prefs.ts';
 import { go, Link, to } from './route.ts';
 import { rowKeys, usePageKeys } from './shortcuts.ts';
 import { nameTag, tagMenu, takeNaming, useTagCounts } from './tags.ts';
@@ -60,6 +62,7 @@ export function TagPage({ id, sideOpen }: { id: string; sideOpen: boolean }) {
 function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
   const world = useWorld();
   const { sync } = world;
+  const prefs = usePrefs();
   const { languages, translate } = useSettings();
   const all = usePosts();
   const tags = useTags();
@@ -89,7 +92,7 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
         </Pop>
       </Head>
       <div className="scroll">
-        <div className="entries tag-page">
+        <div className="entries tag-page" {...howListed(prefs)}>
           <Line
             ref={name}
             label={t('Name')}

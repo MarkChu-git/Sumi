@@ -2,7 +2,7 @@
 
 import * as Y from 'yjs';
 
-import { below, ID, isBody, isField, isPerson, isWritable, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, OWNER, postOfBody, readFields, SETTINGS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
+import { below, ID, isBody, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, OWNER, postOfBody, readFields, SETTINGS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { bring, holds, pick } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import type { Op, Snapshot, SyncAction, Tx } from '../shared/protocol.ts';
@@ -124,7 +124,7 @@ export class Store {
 
   /** What a post is there for. One whose space is nowhere to be found stays in. */
   kindOf(post: Pick<Post, 'space'>): Space['kind'] {
-    return this.get('space', post.space)?.kind ?? 'notes';
+    return post.space === LENT.site ? 'site' : this.get('space', post.space)?.kind ?? 'notes';
   }
 
   postsBySlug(slug: string): Post[] {
@@ -270,6 +270,7 @@ export class Store {
   private drop(model: ModelName, id: string, by: string): SyncAction[] {
     if (model === 'post') {
       this.db.query('DELETE FROM agent_edits WHERE post = ?').run(id);
+      this.db.query('DELETE FROM addresses WHERE post = ?').run(id);
       for (const table of ['bodies', 'body_updates', 'versions', 'seen']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
     }
     this.db.query('DELETE FROM records WHERE model = ? AND id = ?').run(model, id);
@@ -370,7 +371,8 @@ export class Store {
   /** Puts words that gave way in the margin, where a click brings them back. */
   private layBeside(post: string, field: string, words: string, by: string): SyncAction[] {
     if (by === 'server') return [];
-    const lang = field.split(':')[1];
+    const [name, part] = field.split(':');
+    const lang = name === 'own' ? undefined : part;
     const body = lang ? `${post}:${lang}` : post;
     const open = this.list('remark').filter((remark) => remark.post === post && remark.by === by && remark.wish?.field === field && !remark.closed);
     if (open.some(({ wish }) => holds(wish!.words, words))) return [];
@@ -603,7 +605,7 @@ export class Store {
     return this.db.query<VersionInfo, [string]>('SELECT id, title, before, at FROM versions WHERE body = ? ORDER BY id DESC LIMIT 200').all(body);
   }
 
-  version(id: number): { body: string; state: Uint8Array } | null {
-    return this.db.query<{ body: string; state: Uint8Array }, [number]>('SELECT body, state FROM versions WHERE id = ?').get(id);
+  version(id: number): { body: string; at: string; state: Uint8Array } | null {
+    return this.db.query<{ body: string; at: string; state: Uint8Array }, [number]>('SELECT body, at, state FROM versions WHERE id = ?').get(id);
   }
 }

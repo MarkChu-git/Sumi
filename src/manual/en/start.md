@@ -6,7 +6,7 @@ Inkstone is where you write. Your posts go out to a site of your own, your notes
 
 1. Press `C`, or the + beside your site in the sidebar.
 2. Give it a title and write. Everything is saved as you type.
-3. Press **Publish** at the top right. If it says **No address**, press that and take the one offered with **Use this**.
+3. Press **Publish** at the top right, look at the address it will have, and press **Publish** again.
 
 Without a site of your own the post appears at `/read`, on Inkstone itself. You can connect a site later, and nothing you wrote has to change for it: [Next.js](nextjs.md), [Astro](astro.md), [Hugo](hugo.md), [Hexo](hexo.md).
 
@@ -14,13 +14,13 @@ Without a site of your own the post appears at `/read`, on Inkstone itself. You 
 
 | In the sidebar | What is there |
 | --- | --- |
-| For you | Posts an agent or a guest needs an answer on, and drafts whose day has come |
+| For you | What an [agent asks to do](agents.md#when-it-asks), posts where somebody needs an answer, and drafts whose day has come |
 | Drafts | On their way out, not published yet |
 | Deferred | Drafts you [put off](publish.md#how-far-along-it-is) |
 | Published | What readers can open |
 | A space of notes | [Notes](notes.md), which never go out |
 
-The arrow in front of a name shows the titles in it, right in the sidebar.
+The arrow in front of a name shows the titles in it, right in the sidebar. What is there when you open Inkstone is up to you: **Settings, Appearance, Open at start**.
 
 ## Finding your way
 
@@ -28,11 +28,12 @@ The arrow in front of a name shows the titles in it, right in the sidebar.
 - `?` shows all shortcuts.
 - A right click on a post, a space or a tag shows what can be done with it.
 - The question mark beside a page's title opens the help for that page.
+- Any page here can be changed: press **Edit**, or a word in it. What you write stays in this browser.
 - The mark in the browser's tab tells how it goes: ink in the stone while a post is going live, a yellow dot when something came up while you were elsewhere, grey without a network, a red dot when saving fails.
 
 ## Without a network
 
-The library is kept in your browser too. Inkstone opens and takes what you write without a network, and sends it when there is one again. The sidebar says **Offline** in the meantime. Publishing has to wait.
+The library is kept in your browser too. Inkstone opens and takes what you write without a network, and sends it when there is one again. The top of the page you write in says where your writing is: **Saving**, **Saved**, **Offline**, or **Offline, saved here** while it waits. If something could not be saved, a red line across the top says so. Publishing has to wait.
 
 Until then what you wrote is in this browser alone, so do not clear its data or use a private window. Safari clears sites that you do not open for seven days.
 

@@ -4,6 +4,7 @@ import { autoUpdate, computePosition, flip, offset, shift, size, type Placement 
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
+import { keysOn } from '../../shared/keys.ts';
 import { locale, t } from '../../shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import { ofMenu } from '../shortcuts.ts';
@@ -16,7 +17,7 @@ export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) =>
 }
 
 export const isMac = /Mac|iPhone|iPad/u.test(navigator.platform);
-export const keys = (text: string) => (isMac ? text : text.replaceAll('⌘', 'Ctrl ').replaceAll('⇧', 'Shift ').replaceAll('⌥', 'Alt '));
+export const keys = (text: string) => keysOn(isMac, text);
 /** The input method is still using this key. */
 export const composing = (event: React.KeyboardEvent) => event.nativeEvent.isComposing || event.keyCode === 229;
 
@@ -156,7 +157,7 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: bo
   );
 }
 
-export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** What stood there fades away after it is gone, so that nothing waits for it. */
 export function fadeOut(element: HTMLElement): void {
@@ -202,6 +203,9 @@ export function Unfold({ open, className, children }: { open: boolean; className
 /** A place on the screen, for what opens where the pointer was. */
 export interface Spot { x: number; y: number }
 
+/** What each panel hangs on. */
+const hungOn = new WeakMap<Element, HTMLElement>();
+
 /** A panel hung on something. Closes on a click elsewhere, on Escape and when focus leaves. */
 export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, className = '', children, label }: {
   anchor: HTMLElement | Spot | null;
@@ -238,10 +242,14 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
       });
     });
   }, [anchor, placement, gap]);
+  React.useLayoutEffect(() => { if (anchor instanceof HTMLElement) hungOn.set(panel.current!, anchor); }, [anchor]);
   React.useEffect(() => {
     const outside = (event: PointerEvent) => {
-      const target = event.target as Element;
-      if (!panel.current?.contains(target) && !(anchor instanceof HTMLElement && anchor.contains(target))) close();
+      // A menu that hangs on something in here is a part of it.
+      for (let at: Element | null | undefined = event.target as Element; at; at = hungOn.get(at.closest('.hang')!)) {
+        if (panel.current?.contains(at) || (anchor instanceof HTMLElement && anchor.contains(at))) return;
+      }
+      close();
     };
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);

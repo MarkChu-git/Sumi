@@ -41,7 +41,15 @@ A widget runs in a frame of its own: it can neither see nor change the page arou
 
 ## Another language
 
-Add a language to a post with `⌘K`, and write the two side by side. Which languages there are, and whether new posts start with them, is under **Settings, General**.
+Add a language to a post with `⌘K`, and write the two side by side. Which languages there are, and whether new posts start with them, is under **Settings, Writing**.
+
+## The way you like it
+
+Under **Settings, Writing** you choose the face, the size and the width of the text you write in. Readers see none of it. There is also:
+
+- **Focus mode**: all but the sentence or the paragraph you are in steps back.
+- **Typewriter scrolling**: the line you write stays at the same height.
+- **Smart punctuation**: straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
 
 ## Go back to an earlier version
 
@@ -50,6 +58,12 @@ Add a language to a post with `⌘K`, and write the two side by side. Which lang
 ## Comment in the margin
 
 Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. Readers see none of this.
+
+## Look over what agents changed
+
+A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did.
+
+Keep or revert them one agent at a time, or all together. What you wrote in between stays either way.
 
 ## Several at once
 

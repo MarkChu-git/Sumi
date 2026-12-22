@@ -1,16 +1,18 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { authorsOf, bodyId, inLang, langField, langsOf, SLUG, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
+import { ownKey } from '../shared/fields.ts';
+import { authorsOf, bodyId, inLang, isLent, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '../shared/model.ts';
 import { t, titled } from '../shared/words.ts';
 import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
+import { Answer } from './Fields.tsx';
 import { Icon } from './icons.tsx';
-import { languageName, publicUrl, useGlimpses, useKind, usePosts, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
+import { allows, languageName, publicUrl, useFields, useGlimpses, useKind, usePosts, useSettings, useStatus, useTags, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
 import { Area, Dot, Face, Line, Row, STATE_NAMES, useStanding } from './parts.tsx';
 import { go, to } from './route.ts';
-import { moveTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
+import { moveTo, openTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
 import { StageWord } from './stage.tsx';
 import { Button, Menu, moment, Picker, Pop, Switch, Unfold } from './ui/ui.tsx';
@@ -36,9 +38,11 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
   focus: string | null;
   onFocused: () => void;
 }) {
-  const { sync } = useWorld();
+  const world = useWorld();
+  const { sync } = world;
   const note = useKind(post) === 'notes';
   const { languages, credits, comments } = useSettings();
+  const fields = useFields(post);
   const glimpses = useGlimpses();
   const posts = usePosts();
   const root = React.useRef<HTMLDivElement>(null);
@@ -61,8 +65,9 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
     if (text && posts.some((other) => other.id !== post.id && other.slug === text)) return { bad: t('Taken') };
     return { good: text };
   };
-  const suggested = slugify(post['title:en'] || post.title).split('-').slice(0, 8).join('-');
-  const free = suggested && !posts.some((other) => other.id !== post.id && other.slug === suggested);
+  const offer = post.title.trim() ? slugFor(post, posts) : '';
+  // Pages of this server lead on by themselves.
+  const own = publicUrl(world, post).startsWith(`${world.library.origin}/read/`);
   const moved = post.live && post.live.fields.slug !== post.slug;
 
   const others = [...new Set([...langsOf(post), ...languages])].filter((code) => code !== post.lang);
@@ -85,11 +90,11 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
           <Row icon="tag" name={t('Tags')} field="tags"><Tags post={post} onChange={(tags) => set({ tags })} /></Row>
           <Row icon="clock" name={t('Date')} field="publishedAt"><When post={post} onChange={(publishedAt) => set({ publishedAt })} /></Row>
           <Row icon="link" name={t('Address')} field="slug">
-            <Line label={t('Address')} value={post.slug} placeholder={free ? suggested : 'my-post'} check={readSlug} onSave={(slug) => set({ slug })} />
-            {!post.slug && free && <Button className="prop-use" onClick={() => set({ slug: suggested })}>{t('Use this')}</Button>}
-            {moved && <p className="prop-note">{t('The old address stops working')}</p>}
+            <Line label={t('Address')} value={post.slug} placeholder={offer || 'my-post'} check={readSlug} onSave={(slug) => set({ slug })} />
+            {!post.slug && offer && <Button className="prop-use" onClick={() => set({ slug: offer })}>{t('Use this')}</Button>}
+            {moved && <p className="prop-note">{t(own ? 'Old links will lead here' : 'The site has to redirect the old address')}</p>}
           </Row>
-          <Row icon="eye" name={t('Visibility')} field="visibility">
+          {!isLent(post.space) && <><Row icon="eye" name={t('Visibility')} field="visibility">
             <Choose
               label={t('Who can read')}
               value={post.visibility}
@@ -97,7 +102,7 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
               onChange={(visibility) => set({ visibility })}
             />
           </Row>
-          <Row icon="pin" name={t('Pin')} field="featured"><Switch label={t('Pin')} on={post.featured} onChange={(featured) => set({ featured })} /></Row>
+          <Row icon="pin" name={t('Pin')} field="featured"><Switch label={t('Pin')} on={post.featured} onChange={(featured) => set({ featured })} /></Row></>}
           {comments && (
             <Row icon="comment" name={t('Comments')} field="comments">
               <Choose
@@ -135,6 +140,11 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
             />
           </div>
           {(credits || post.credits.length > 0) && <Credits credits={post.credits} onChange={(value) => set({ credits: value })} />}
+          {fields.length > 0 && (
+            <Section name={t('Fields')} id="own" start force={focus?.startsWith('own:')}>
+              {fields.map((field) => <Answer key={field.key} post={post} field={field} onChange={(answer) => set({ [ownKey(field.key)]: answer })} />)}
+            </Section>
+          )}
           <Section name={t('Search and sharing')} id="seo" start force={focus !== null && SEO_FIELDS.includes(focus)}>
             <Seo post={post} lang={lang} opening={reading.texts[lang]?.opening ?? ''} />
           </Section>
@@ -147,13 +157,13 @@ export function Panel({ post, lang, reading, focus, onFocused }: {
 /** The space it is kept in, once there is another. */
 function Place({ post }: { post: Post }) {
   const world = useWorld();
-  const spaces = useSpaces();
-  const space = spaces.find(({ id }) => id === post.space);
-  if (spaces.length < 2 || !space) return null;
+  const space = useSpaces().find(({ id }) => id === post.space);
+  const spaces = openTo(world);
+  if (!space || !spaces.some(({ id }) => id !== space.id)) return null;
   return (
     <Row icon="folder" name={t('Space')} field="space">
-      <Pop label={t('Space')} button={(props) => <button type="button" className="prop-button" disabled={Boolean(post.live)} title={post.live ? t('Unpublish first') : undefined} {...props}>{spaceName(space)}<Icon name="down" size={12} /></button>}>
-        {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === post.space, run: () => moveTo(world, post, other) }))} />}
+      <Pop label={t('Space')} button={(props) => <button type="button" className="prop-button" disabled={Boolean(post.live) || isLent(post.space)} title={post.live ? t('Unpublish first') : undefined} {...props}>{spaceName(space)}<Icon name="down" size={12} /></button>}>
+        {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === post.space, run: () => void moveTo(world, post, other) }))} />}
       </Pop>
     </Row>
   );
@@ -173,7 +183,7 @@ function Status({ post, lang }: { post: Post; lang: string }) {
               onDone={close}
               items={[
                 { id: 'open', label: t('Open page'), icon: 'out', run: () => void window.open(publicUrl(world, post, lang), '_blank', 'noopener') },
-                { id: 'down', label: t('Unpublish'), icon: 'down-tray', danger: true, apart: true, disabled: status === 'offline', run: () => void takeDown(post) },
+                ...(allows(world, 'publish', post) ? [{ id: 'down', label: t('Unpublish'), icon: 'down-tray' as const, danger: true, apart: true, disabled: status === 'offline', run: () => void takeDown(post) }] : []),
               ]}
             />
           )}
@@ -186,7 +196,7 @@ function Status({ post, lang }: { post: Post; lang: string }) {
 /** Who the readers are told wrote it. */
 function Authors({ post, onChange }: { post: Post; onChange: (authors: string[]) => void }) {
   const settings = useSettings();
-  if (!settings.authors.length) return <button type="button" className="prop-button" data-blank="" onClick={() => go(to.settings('authors'))}>{t('Add')}</button>;
+  if (!settings.authors.length) return <button type="button" className="prop-button" data-blank="" onClick={() => go(to.settings('site'))}>{t('Add')}</button>;
   return <AuthorPick post={post} onChange={onChange} className="prop-button">{authorsOf(post, settings).map((author) => <span key={author.id} className="author"><Face of={author} size={18} />{author.name || t('Untitled')}</span>)}</AuthorPick>;
 }
 
@@ -204,7 +214,7 @@ export function AuthorPick({ post, onChange, className, children }: { post: Post
               // Several can have written it; somebody has to have.
               run: () => onChange(now.includes(author.id) ? (now.length > 1 ? now.filter((id) => id !== author.id) : now) : [...now, author.id]),
             })),
-            { id: 'edit', label: t('Edit authors'), icon: 'pencil', apart: true, run: () => go(to.settings('authors')) },
+            { id: 'edit', label: t('Edit authors'), icon: 'pencil', apart: true, run: () => go(to.settings('site')) },
           ]}
         />
       )}

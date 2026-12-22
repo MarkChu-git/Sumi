@@ -2,6 +2,9 @@
 // gives it, and how to ask for one. Bundled into each of them,
 // and like them under the MIT licence in their folders.
 
+/** Words as they are, a number as a number, a switch as yes or no, a list as a list. */
+export type Fields = Record<string, string | number | boolean | string[]>;
+
 /** A post in one language. */
 export interface Text {
   title: string;
@@ -11,6 +14,8 @@ export interface Text {
   html: string;
   markdown: string;
   words: number;
+  /** The text read out by a machine, which readers have to be told. */
+  audio?: { url: string; seconds: number; parts: { from: number; to: number; begins: string }[] };
   /** Where readers find it, as set in Inkstone. */
   url: string | null;
 }
@@ -18,6 +23,8 @@ export interface Post {
   release: string;
   id: string;
   slug: string;
+  /** The addresses it had before. They are to lead to this one. */
+  former?: string[];
   visibility: 'public' | 'unlisted';
   featured: boolean;
   authors: { name: string; url: string; avatar: string; bio: string }[];
@@ -34,6 +41,8 @@ export interface Post {
   /** The language it was written in. */
   lang: string;
   texts: Record<string, Text>;
+  /** What the site asks of its posts, by the names given in Inkstone. */
+  fields?: Fields;
 }
 
 /** Asks the site API. Not being there is an answer, anything else that went wrong is not. */
