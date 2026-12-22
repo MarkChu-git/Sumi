@@ -116,6 +116,20 @@ test('nothing outside their spaces or above their level answers', async () => {
   expect((await fetch(`${origin}/api/me`, { headers: { cookie: '' } }).then((answer) => answer.json()) as { people?: object }).people).toBeUndefined();
 });
 
+test('only the owner points the server at what is inside their network', async () => {
+  const second = as((await enter((await invite('inside@example.com', { may: 'publish' })).link))!);
+  const site = `sites/${MAIN}`;
+  for (const inside of ['http://127.0.0.1:9/x', 'http://169.254.169.254/latest', 'http://nas/x', 'http://10.0.0.2/x', 'http://[::1]/x']) {
+    expect(await second('POST', `${site}/notices`, { url: inside })).toEqual({ status: 400, data: { error: 'inside' } });
+    expect(await second('PATCH', site, { hook: inside })).toEqual({ status: 400, data: { error: 'inside' } });
+    expect((await second('PUT', `${site}/outlet`, { address: inside, key: 'k' })).data).toMatchObject({ field: 'address' });
+    expect(await second('PUT', 'storage', { endpoint: inside, bucket: 'b', key: 'k', secret: 's' })).toEqual({ status: 400, data: { field: 'endpoint' } });
+  }
+  expect((await owner('PATCH', site, { hook: 'http://127.0.0.1:9/x' })).status).toBe(200);
+  expect((await second('PATCH', site, { hook: '' })).status).toBe(200);
+  expect((await second('POST', `${site}/notices`, { url: 'https://93.184.216.34/x' })).status).toBe(201);
+});
+
 test('a change is looked at before it is written', () => {
   const member = (level: 'read' | 'suggest' | 'write' | 'publish', spaces: string[] | null = ['space-shared']) => ({ id: 'p_00000000-0000-4000-8000-000000000000', may: level, without: [], spaces, places: {}, agents: false });
   const ask = (level: Parameters<typeof member>[0], ...what: Parameters<typeof tx>) => people.trouble(member(level), tx(...what));

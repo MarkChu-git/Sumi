@@ -69,6 +69,33 @@ parent.postMessage('inkstone:ready', editor);
 
 订阅源和邮件里不能运行程序，那里显示的是一个带标题的链接。
 
+## 事件
+
+读者能看到文章以后，[发布通知](sites.md#通知别人)里的地址会收到一个 `POST`：
+
+```json
+{
+  "type": "post.published",
+  "timestamp": "2026-05-01T09:00:12.000Z",
+  "data": {
+    "site": "Rain",
+    "post": {
+      "id": "…", "slug": "first-rain", "title": "First rain", "excerpt": "…",
+      "url": "https://example.com/blog/first-rain", "lang": "en",
+      "translations": [{ "lang": "zh", "title": "初雨", "url": "…" }],
+      "tags": ["Weather"], "authors": ["Ada"], "cover": "",
+      "published_at": "…", "updated_at": "…", "fields": { "rating": 4 }
+    }
+  }
+}
+```
+
+`type` 是 `post.published`、`post.updated`、`post.unpublished`，或者从设置里发的 `test`。改成不公开列出的文章算作取消发布。取消发布的文章只带 `id`、`slug`、`title` 和 `url`。
+
+签名按照 [Standard Webhooks](https://www.standardwebhooks.com) 的规定，可以直接用它的库来核对：`webhook-signature` 是 `v1,` 加上对 `{webhook-id}.{webhook-timestamp}.{正文}` 算出的 HMAC-SHA256，用 Base64 写出。密钥是给你看过的那一串里 `whsec_` 后面的部分，先用 Base64 解码。
+
+请在十秒内返回任意 2xx。否则会在大约十分钟里再试四次，`webhook-id` 不变，可以用它认出已经收到过的事件。
+
 ## 朗读
 
 能听的文章，每种有朗读的语言都带着 `audio`：
