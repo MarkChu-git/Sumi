@@ -24,6 +24,7 @@ import type { Exports } from './export.ts';
 import type { Guests } from './guests.ts';
 import { libraryTools, linkTo, nameOf, sees, spaceOf, type Own } from './library-tools.ts';
 import { Mistake } from './mistake.ts';
+import type { Notices } from './notices.ts';
 import type { Outlets } from './outlets.ts';
 import type { Photos } from './photos.ts';
 import type { Releases, Sighting } from './release.ts';
@@ -172,6 +173,7 @@ export class Agents {
     private schedule: Schedule,
     private widgets: Widgets,
     private speech: Speech,
+    private notices: Notices,
     private wants: Wants,
     private own: Own,
   ) {
@@ -888,7 +890,7 @@ export class Agents {
           return { taken_back: { by: parts.map(({ by }) => by), fields: [...new Set(parts.flatMap(({ fields }) => Object.keys(fields)))], texts: new Set(parts.flatMap(({ bodies }) => bodies)).size } };
         },
       },
-      ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), own: this.own, change: this.change }, agent),
+      ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), own: this.own, change: this.change }, agent),
       ...widgetTools(this.widgets, this.texts, this.config),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
       ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),

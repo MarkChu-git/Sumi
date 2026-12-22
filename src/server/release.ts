@@ -78,11 +78,14 @@ export interface Sighting {
 /** `gone`: asked for as it stood so long ago that nobody can tell any more. */
 type Read = CheckedText & { rev: number; gone: boolean };
 
+const isListed = (post: Post | null) => Boolean(post?.live && (post.live.fields.visibility ?? 'public') === 'public');
 const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
 const isBlank = (text: CheckedText) => text.node.textContent === '' && text.node.childCount <= 1 && !text.node.firstChild?.isAtom;
 
 export class Releases {
   private watching = new Map<string, AbortController>();
+  /** Hears of each release that has reached readers. */
+  onLive: (release: Release) => void = () => undefined;
   get busy(): boolean { return this.watching.size > 0; }
 
   constructor(
@@ -164,8 +167,9 @@ export class Releases {
     if (!this.outgoing(id)) return null;
     const issues = checkPost(post, texts, this.shelf.now.grammar, this.fields(post)).filter((issue) => issue.level === 'stop');
     if (issues.length) return { issues };
+    const before = isListed(now);
     const { release, url } = this.record(post, texts, by);
-    this.begin(release, { post: id, space: post.space, kind: 'publish', by, url });
+    this.begin(release, { post: id, space: post.space, kind: 'publish', by, url, before });
     this.speech.followUp(post, by, () => { void this.sound(id); });
     return { release };
   }
@@ -317,7 +321,7 @@ export class Releases {
     const release = newId();
     this.store.db.query('DELETE FROM published WHERE post = ?').run(id);
     this.store.set('post', id, { status: 'draft', live: null, asked: null, due: null }, by);
-    this.begin(release, { post: id, space: post.space, kind: 'unpublish', by, url: post.live.url });
+    this.begin(release, { post: id, space: post.space, kind: 'unpublish', by, url: post.live.url, before: isListed(post) });
     return { release };
   }
 
@@ -339,11 +343,15 @@ export class Releases {
     return true;
   }
 
-  private begin(id: string, fields: Pick<Release, 'post' | 'space' | 'kind' | 'by' | 'url'>): void {
+  private begin(id: string, fields: Pick<Release, 'post' | 'space' | 'kind' | 'by' | 'url' | 'before'>): void {
+    let { before } = fields;
     for (const earlier of this.store.list('release')) {
-      if (earlier.post === fields.post && earlier.state !== 'live' && earlier.state !== 'replaced') this.settle(earlier.id, 'replaced', null);
+      if (earlier.post !== fields.post || earlier.state === 'live' || earlier.state === 'replaced') continue;
+      // That one never got there, so readers have what they had before it.
+      if (earlier.before !== undefined) before = earlier.before;
+      this.settle(earlier.id, 'replaced', null);
     }
-    this.store.add('release', id, { ...fields, state: 'sent', error: null, liveAt: null, sentAt: new Date().toISOString() });
+    this.store.add('release', id, { ...fields, before, state: 'sent', error: null, liveAt: null, sentAt: new Date().toISOString() });
     void this.send(this.store.get('release', id)!);
   }
 
@@ -351,6 +359,7 @@ export class Releases {
     this.watching.get(id)?.abort();
     this.watching.delete(id);
     this.store.set('release', id, { state, error, ...(state === 'live' ? { liveAt: new Date().toISOString() } : {}) });
+    if (state === 'live') this.onLive(this.store.get('release', id)!);
   }
 
   /** The one it went to, wherever the post is by now. Releases of before there were several do not say. */
