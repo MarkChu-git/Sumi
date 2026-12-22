@@ -11,7 +11,7 @@ import type { AgentState } from '../shared/protocol.ts';
 import { may, type Agent, type Auth } from './auth.ts';
 import { HookError, Hooks, isAddress, isSecret, REVOKED, type Hook, type Send } from './hooks.ts';
 import { sees, spaceOf } from './library-tools.ts';
-import { Mistake } from './mistake.ts';
+import { Mistake, missing } from './mistake.ts';
 import type { People } from './people.ts';
 import type { Store } from './store.ts';
 import { flag, string, type Input } from './tool.ts';
@@ -148,7 +148,7 @@ export class Events {
     if (strange) throw new Mistake(`"${strange}" is not something ${NAME} takes.`);
     if ((all !== undefined && typeof all !== 'boolean') || [post, space].some((value) => value !== undefined && typeof value !== 'string')) throw new Mistake('post and space are texts, all is true or false.');
     const found = post === undefined ? null : [this.store.get('post', post as string), ...this.store.postsBySlug(post as string)].find((entry) => entry && sees(agent, entry.space));
-    if (found === undefined) throw new Mistake(`There is no post "${post as string}".`);
+    if (found === undefined) throw missing(`There is no post "${post as string}".`);
     return { post: found?.id ?? null, space: space === undefined ? null : spaceOf(this.store, space, agent).id, all: all === true };
   }
 

@@ -4,7 +4,8 @@ import { Hono } from 'hono';
 
 import { SKILL, skillFor } from '../../shared/blocks/guide.ts';
 import { said } from '../../shared/text/widget-code.ts';
-import { instructions, ownBlocks } from '../agents.ts';
+import { instructions } from '../agents.ts';
+import { ownBlocks } from '../block-tools.ts';
 import type { House } from '../app.ts';
 import { answerQuestion, designBlock, designWidget } from '../ask.ts';
 import { zip } from '../export.ts';
