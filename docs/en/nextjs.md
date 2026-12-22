@@ -1,4 +1,4 @@
-# With Next.js
+# Publish to Next.js
 
 From nothing to a post on your own Next.js site. Your site reads the posts from Inkstone, and Inkstone tells it when one changes.
 

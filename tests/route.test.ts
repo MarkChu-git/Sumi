@@ -39,5 +39,6 @@ test('an address from before, or half of one, leads to what comes nearest', () =
   expect(at('/settings/languages')).toMatchObject({ page: 'settings', section: 'site' });
   expect(at('/settings/import')).toMatchObject({ page: 'settings', section: 'transfer' });
   expect(at('/docs')).toEqual({ page: 'docs', doc: 'start' });
+  expect(at('/docs/zh/write')).toEqual({ page: 'docs', doc: 'write' });
   for (const path of ['/p', '/s', '/login', '/nothing', '/a/b/c/d']) expect([path, at(path)]).toEqual([path, { page: 'posts', space: 'default', shelf: 'all' }]);
 });

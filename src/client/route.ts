@@ -6,6 +6,7 @@ import { createRootRoute, createRoute, createRouter, Link as RouterLink, linkOpt
 import * as React from 'react';
 
 import { MAIN, type Post } from '../shared/model.ts';
+import { spoken } from '../shared/words.ts';
 
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'published', 'unlisted', 'archived'] as const;
@@ -35,6 +36,8 @@ export const pages = {
   tags: createRoute({ getParentRoute, path: '/tags' }),
   tag: createRoute({ getParentRoute, path: '/tags/$id' }),
   docs: createRoute({ getParentRoute, path: '/docs/{-$doc}', params: { parse: ({ doc }) => ({ doc: doc ?? 'start' }), stringify: ({ doc }) => ({ doc }) } }),
+  /** The same in one language, whatever the browser's is. */
+  told: createRoute({ getParentRoute, path: '/docs/$tongue/$doc' }),
   settings: createRoute({
     getParentRoute, path: '/settings/{-$section}/{-$item}',
     params: {
@@ -71,7 +74,9 @@ export const to = {
   tags: (): Place => linkOptions({ to: '/tags' }),
   tag: (id: string): Place => linkOptions({ to: '/tags/$id', params: { id } }),
   /** `part`: a heading there. */
-  doc: (doc = 'start', part = ''): Place => linkOptions({ to: '/docs/{-$doc}', params: { doc }, hash: part }),
+  doc: (doc = 'start', part = ''): Place => (spoken
+    ? linkOptions({ to: '/docs/$tongue/$doc', params: { tongue: spoken, doc }, hash: part })
+    : linkOptions({ to: '/docs/{-$doc}', params: { doc }, hash: part })),
   /** `item`: one of what is listed there. */
   settings: (section: Section = 'look', item?: string): Place => linkOptions({ to: '/settings/{-$section}/{-$item}', params: { section, item } }),
 };
@@ -103,6 +108,7 @@ export function read(match: Match | undefined): Route {
     case '/tags': return { page: 'tags' };
     case '/tags/$id': return { page: 'tag', ...match.params };
     case '/docs/{-$doc}': return { page: 'docs', ...match.params };
+    case '/docs/$tongue/$doc': return { page: 'docs', doc: match.params.doc };
     case '/settings/{-$section}/{-$item}': return { page: 'settings', ...match.params };
     case '/{-$shelf}': return { page: 'posts', space: MAIN, ...match.params };
     default: return { page: 'posts', space: MAIN, shelf: 'all' };

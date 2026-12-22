@@ -4,16 +4,17 @@ import { RouterProvider } from '@tanstack/react-router';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { tongue } from '../shared/words.ts';
 import { answers } from './answers.ts';
 import { api, type Library, type Me } from './api.ts';
 import { App } from './App.tsx';
 import { GuestDoor } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
-import { DocsDoor } from './Docs.tsx';
+import { DocsDoor, ready } from './Docs.tsx';
 import { writeIn } from './look.ts';
 import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx';
 import { isNew, Login } from './Login.tsx';
-import { root, router, useRoute } from './route.ts';
+import { read, root, router, useRoute } from './route.ts';
 import './styles.css';
 import { startFiles } from './sync/files.ts';
 import { mender } from './sync/mend.ts';
@@ -90,7 +91,9 @@ function Root() {
   // Whoever comes in now need not be who was here before: nothing of theirs is shown first.
   const enter = React.useCallback(() => { localStorage.removeItem(KEPT); if (world) window.location.reload(); else void start(); }, [world, start]);
   const leave = React.useCallback(() => setDoor(null), []);
-  if (door && !door.open && route.page === 'docs') return <DocsDoor doc={route.doc} />;
+  // The manual is for everybody, so it does not wait to hear who this is.
+  const [known] = React.useState(() => localStorage.getItem(KEPT) !== null);
+  if (route.page === 'docs' && (door ? !door.open : !world && !known)) return <DocsDoor doc={route.doc} />;
   return (
     <>
       {(!door || door.open) && (owner ? <Authorize me={owner} /> : world && <WorldProvider value={world}><App /></WorldProvider>)}
@@ -111,7 +114,11 @@ if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => void keepApp().catch(() => undefined));
 }
 
+document.documentElement.lang = tongue;
 root.update({ component: Root });
+const first = lent ? null : read(router.matchRoutes(router.latestLocation).at(-1));
+// The page may have come with the text of the manual in it. It is taken over once the same can be put there.
+if (first?.page === 'docs') await ready(first.doc);
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={answers}>
     {lent ? <GuestDoor of={lent} /> : <RouterProvider router={router} />}

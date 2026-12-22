@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import type { Font, SettingsFields } from '../shared/model.ts';
 import { t } from '../shared/words.ts';
+import { drawn, ICON, markTab } from './tab.ts';
 
 /** Faces that come as files are only fetched by those who write in them. */
 const FACES: Record<Font, { load: () => Promise<unknown>; first: string } | null> = {
@@ -34,18 +35,6 @@ export async function writeIn(font: Font): Promise<void> {
   if (wanted === font) root.dataset.font = font;
 }
 
-const ICON = 64;
-const drawn = async (src: string): Promise<CanvasRenderingContext2D> => {
-  const image = new Image();
-  image.src = src;
-  await image.decode();
-  const { naturalWidth: w, naturalHeight: h } = image;
-  const pen = Object.assign(document.createElement('canvas'), { width: ICON, height: ICON }).getContext('2d', { willReadFrequently: true })!;
-  const fit = ICON / Math.max(w, h, 1);
-  pen.drawImage(image, (ICON - w * fit) / 2, (ICON - h * fit) / 2, w * fit, h * fit);
-  return pen;
-};
-
 /** Whether a picture is one shade of grey on nothing. Left as it is, it would be gone in one of the themes. */
 export async function isInk(file: File): Promise<boolean> {
   const src = URL.createObjectURL(file);
@@ -69,30 +58,11 @@ export async function isInk(file: File): Promise<boolean> {
   }
 }
 
-const system = matchMedia('(prefers-color-scheme: dark)');
-
 export function useLook({ accent, font, logo, logoInk }: SettingsFields): void {
   React.useLayoutEffect(() => {
     if (accent) root.style.setProperty('--own', accent);
     root.toggleAttribute('data-own', Boolean(accent));
   }, [accent]);
   React.useEffect(() => void writeIn(font), [font]);
-  React.useEffect(() => {
-    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')!;
-    icon.type = logo ? '' : 'image/svg+xml';
-    icon.href = logo || '/icon.svg';
-    if (!logo || !logoInk) return undefined;
-    // The tab goes by the system's theme, whatever is chosen here.
-    let over = false;
-    const tint = () => void drawn(logo).then((pen) => {
-      if (over) return;
-      pen.globalCompositeOperation = 'source-in';
-      pen.fillStyle = system.matches ? '#eeeeec' : '#262523';
-      pen.fillRect(0, 0, ICON, ICON);
-      icon.href = pen.canvas.toDataURL();
-    }).catch(() => undefined);
-    tint();
-    system.addEventListener('change', tint);
-    return () => { over = true; system.removeEventListener('change', tint); };
-  }, [logo, logoInk]);
+  React.useEffect(() => markTab({ logo, logoInk }), [logo, logoInk]);
 }
