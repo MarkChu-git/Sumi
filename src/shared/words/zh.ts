@@ -1092,6 +1092,8 @@ export const zh = {
   'Docs': '文档',
   'Inkstone docs': 'Inkstone 文档',
   'Full page': '整页查看',
+  'Only in this browser': '仅保存在此浏览器',
+  'Restore original': '恢复原文',
   'Getting started': '开始使用',
   'Publishing': '发布',
   'Notes and spaces': '笔记和空间',
