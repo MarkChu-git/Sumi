@@ -27,13 +27,15 @@ export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post, today: str
 /** When it came out, or was last touched. */
 export const dateOf = (post: Post): string => (post.live ? post.publishedAt! : post.updatedAt);
 const rankOf = (post: Post, steps: boolean) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : post.due ? -1 : steps ? 3 - STAGES.indexOf(post.stage) : 0);
+/** Two of the same moment, always the same way round: a browser and the server keep them in orders of their own. */
+const byName = (a: Post, b: Post) => (a.id < b.id ? -1 : 1);
 /** What is still being written first, the furthest along on top where there are `steps`, then what is out, and in each the latest. What was put off goes by when it is back. */
 export function inOrder(posts: readonly Post[], steps = true): Post[] {
   const rank = new Map(posts.map((post) => [post, rankOf(post, steps)]));
-  return posts.toSorted((a, b) => rank.get(a)! - rank.get(b)! || (rank.get(a) === 5 && a.deferred.localeCompare(b.deferred)) || (rank.get(a) === -1 && a.due!.at.localeCompare(b.due!.at)) || dateOf(b).localeCompare(dateOf(a)));
+  return posts.toSorted((a, b) => rank.get(a)! - rank.get(b)! || (rank.get(a) === 5 && a.deferred.localeCompare(b.deferred)) || (rank.get(a) === -1 && a.due!.at.localeCompare(b.due!.at)) || dateOf(b).localeCompare(dateOf(a)) || byName(a, b));
 }
 /** What stays in here by when it was begun: a diary is not shuffled by reading it again. */
-export const byDay = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+export const byDay = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt) || byName(a, b));
 
 /** Han text is counted by the character, the rest by the word. */
 export const lengthOf = (n: number, lang: string) => (/^(?:zh|ja)/u.test(lang) ? t('{n} character|{n} characters', { n }) : t('{n} word|{n} words', { n }));
