@@ -942,6 +942,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .door-ask .button[type='submit'] { height: 42px; padding: 0 24px; border-radius: 21px; font-size: 14.5px; }
 .door-ask .door-less, .door-ask .door-less:hover:not(:disabled) { height: 32px; padding: 0; background: none; color: var(--ink-3); font-size: 14px; }
 .door-ask .door-less:hover:not(:disabled) { color: var(--ink); }
+.door-ask header .door-host { display: flex; align-items: center; gap: 10px; }
 .door-ask .door-once { order: 3; color: var(--ink-3); font-size: 13px; line-height: 20px; }
 .door-ask code { font: 13px var(--code); color: var(--ink); }
 .door-ask > div { order: 2; }

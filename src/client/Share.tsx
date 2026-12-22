@@ -28,7 +28,7 @@ export function Handed({ link }: { link: string }) {
   return (
     <>
       <Copied name={t('Link')} text={link} />
-      <p>{t('Works once, within 7 days. Send it any way you like')}</p>
+      <p>{t('Works once, within 7 days, however you send it')}</p>
     </>
   );
 }

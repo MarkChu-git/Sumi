@@ -4,7 +4,7 @@ import * as React from 'react';
 import { newLook } from '../shared/face/address.ts';
 import { chooseTongue, t, tongue, TONGUES } from '../shared/words.ts';
 import { api, Refused, type Me } from './api.ts';
-import { FacePicker } from './face/FacePicker.tsx';
+import { FacePicker, Portrait } from './face/FacePicker.tsx';
 import { Maker } from './Maker.tsx';
 import { Logo } from './Marks.tsx';
 import { addPasskey, hasPasskeys } from './passkey.ts';
@@ -227,14 +227,14 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
           <>
             {me.demo ? <header><Title>{t('Who writes {name}?', { name: called })}</Title><p>{t('Your name goes on posts. A demo needs no email and no password')}</p></header> : me.owner
               ? <header><Title>{t('Who writes {name}?', { name: called })}</Title><p>{t('Your name goes on posts, the email is to sign in with')}</p></header>
-              : <header><p>{!host ? t('You are invited') : reads ? t('{name} shared this with you', { name: host }) : t('{name} invites you to write', { name: host })}</p><Title>{what}</Title></header>}
+              : <header><p className="door-host">{host && <Portrait look={me.faces?.owner} size={26} />}{!host ? t('You are invited') : reads ? t('{name} shared this with you', { name: host }) : t('{name} invites you to write', { name: host })}</p><Title>{what}</Title></header>}
             <div className="door-you">
               <FacePicker look={avatar} files={me.in} onChange={setPicked} />
               <Field label={t('Your name')} name="name" maxLength={80} autoComplete="name" autoCapitalize="words" value={name} onChange={(event) => setName(event.target.value)} />
             </div>
             {!me.demo && me.owner && address}
             <div>{main(me.owner || me.demo ? t('Continue') : reads ? t('Open') : t('Start writing'))}{(me.owner || me.demo) && !me.named && back('site')}</div>
-            {!me.owner && !me.demo && <p className="door-once">{t('This link works once. To write on another device too, add a way to sign in under Settings')}</p>}
+            {!me.owner && !me.demo && <p className="door-once">{t('This link works only once, so add a way to sign in under Settings before you change devices')}</p>}
           </>
         )}
         {step === 'way' && (
