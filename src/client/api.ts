@@ -164,6 +164,9 @@ const post = <T>(path: string, body?: unknown) => ask<T>('POST', path, body);
 let songs = 'songs';
 export const songsFrom = (path: string) => { songs = path; };
 
+/** One of the pages that a link leads to. Without it, the one that was shared. */
+const onPage = (page: string) => (page ? `?page=${encodeURIComponent(page)}` : '');
+
 export const api = {
   me: () => get<Me | Library>('me'),
   useLink: (code: string) => post('login/link', { code }),
@@ -273,13 +276,14 @@ export const api = {
   copyToDrive: () => post<Backups>('drive/copies'),
   goBackToDrive: (id: string) => post<unknown>(`drive/copies/${id}/restore`),
 
-  share: (id: string, how: { open: boolean; remarks?: boolean }) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
+  share: (id: string, how: { open: boolean; remarks?: boolean; under?: boolean }) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
   /** A note by its link. Null when the link leads nowhere, or no longer does. */
-  readNote: (key: string) => ask<GuestNote & { own?: string; library: GuestLibrary }>('GET', `note/${key}`, undefined, undefined, 'no-cache')
+  shareAll: (space: string, how: { open: boolean; remarks?: boolean }) => post<{ shared: Shared | null }>(`spaces/${space}/share`, how),
+  readNote: (key: string, page: string) => ask<GuestNote & { own?: string; library: GuestLibrary }>('GET', `note/${key}${onPage(page)}`, undefined, undefined, 'no-cache')
     .catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
-  sayOnNote: (key: string, said: object) => post(`note/${key}/remarks`, said),
-  changeOnNote: (key: string, id: string, text: string) => ask('PATCH', `note/${key}/remarks/${id}`, { text }),
-  removeOnNote: (key: string, id: string) => ask('DELETE', `note/${key}/remarks/${id}`),
+  sayOnNote: (key: string, page: string, said: object) => post(`note/${key}/remarks${onPage(page)}`, said),
+  changeOnNote: (key: string, page: string, id: string, text: string) => ask('PATCH', `note/${key}/remarks/${id}${onPage(page)}`, { text }),
+  removeOnNote: (key: string, page: string, id: string) => ask('DELETE', `note/${key}/remarks/${id}${onPage(page)}`),
 
   /** `seen`: what of it was on the screen, which is what goes out. */
   publish: (post_: string, seen: { sync: number; revisions: Record<string, number> }) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`, { seen }),

@@ -2253,6 +2253,16 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .guest { position: relative; display: flex; flex-direction: column; height: 100dvh; background: var(--page); --aside: 312px; }
 .guest .head-title { font-weight: 500; }
 .guest .column { padding-bottom: 120px; }
+.guest[data-pages] { display: grid; grid-template: auto minmax(0, 1fr) / 248px minmax(0, 1fr); }
+.guest[data-pages] > .head { grid-column: 1 / -1; }
+.guest-pages { padding: 8px 10px 24px; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; color: var(--ink-2); }
+.guest-pages h2 { padding: 4px 8px 8px; font-weight: 550; color: var(--ink); }
+:is(.guest-pages, .guest-fold) .side-row { padding-left: calc(8px + var(--depth) * 14px); }
+.guest-fold { margin-bottom: 24px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink-2); }
+.guest-fold summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; list-style: none; cursor: pointer; }
+.guest-fold summary::-webkit-details-marker { display: none; }
+.guest-fold[open] summary .icon { rotate: 180deg; }
+.guest-fold nav { padding: 0 6px 6px; }
 .ed-bar-say { display: flex; align-items: center; gap: 6px; padding: 0 10px 0 8px; }
 
 .lend { width: min(360px, calc(100vw - 16px)); padding: 12px; }
@@ -2282,6 +2292,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-made .set-copy > span { display: none; }
 .lend-made .set-copy code { flex: 1; min-width: 0; overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .lend-people + .lend-link { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.lend-under { min-height: 32px; padding: 0 3px 0 10px; }
+.lend-under .lend-name { color: var(--ink-2); }
 .lend-mark { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--hover); color: var(--ink-2); }
 .lend-address { display: flex; align-items: center; gap: 4px; margin: 2px 0 4px; padding: 3px 3px 3px 10px; border-radius: 9px; background: var(--hover); }
 .lend-address code { flex: 1; overflow: hidden; font: inherit; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
