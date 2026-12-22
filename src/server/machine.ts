@@ -7,11 +7,16 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { open, rename, unlink } from 'node:fs/promises';
 import { join, normalize } from 'node:path';
 
+import type { Part } from '../shared/crop.ts';
 import { createApp, type App, type Line, type Pages } from './app.ts';
 import { configFrom, type Config, type ConfigFile } from './config.ts';
 import { prepare, type Database } from './db.ts';
 import { MEDIA_LIMIT, type Coming, type Ground } from './files.ts';
 import { keepListIn } from './outside.ts';
+import { cutPng } from './png.ts';
+
+/** Four bytes each while it is open. */
+const MOST_PIXELS = 50_000_000;
 
 export const DATA = process.env.DATA_DIR ?? 'data';
 
@@ -93,6 +98,22 @@ export class Folder implements Ground {
   }
 
   remove(name: string): Promise<void> { return unlink(join(this.folder, name)); }
+
+  async cut(picture: Uint8Array<ArrayBuffer>, choose: (w: number, h: number) => Part) {
+    try {
+      const { format } = await new Bun.Image(picture, { maxPixels: MOST_PIXELS }).metadata();
+      // Upright, as everybody sees it: a phone writes down which way it was held.
+      const whole = await new Bun.Image(picture, { maxPixels: MOST_PIXELS }).png({ compressionLevel: 1 }).bytes();
+      const view = new DataView(whole.buffer, whole.byteOffset);
+      const part = choose(view.getUint32(16), view.getUint32(20));
+      const cut = new Bun.Image(cutPng(whole, part));
+      const out = await (format === 'jpeg' ? cut.jpeg({ quality: 90 }) : cut.webp(format === 'png' ? { lossless: true } : { quality: 90 })).bytes();
+      return { picture: new Response(out as Uint8Array<ArrayBuffer>, { headers: { 'Content-Type': format === 'jpeg' ? 'image/jpeg' : 'image/webp' } }), w: part.w, h: part.h };
+    } catch (error) {
+      if (!String((error as { code?: string }).code).startsWith('ERR_IMAGE_')) throw error;
+      return null;
+    }
+  }
 }
 
 /** The build, compressed once: not every server in front of this one does it. */

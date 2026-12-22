@@ -85,7 +85,7 @@ export function Help({ onClose }: { onClose: () => void }) {
           placeholder={library.asks ? t('Search, or ask how to write something') : t('Search')}
           aria-label={t('Search')}
           spellCheck={false}
-          autoComplete="off"
+          autoComplete="off" data-1p-ignore=""
           onChange={(event) => { setQuery(event.target.value); setAnswer(null); }}
           onKeyDown={(event) => {
             if (composing(event)) return;
