@@ -5,6 +5,7 @@
 import { grammarFor, type CodeRule, type DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { SongSource } from '../shared/text/music-input.ts';
 import { bucketFrom, type Bucket } from './s3.ts';
+import { REACH, type Reach } from './speech/makers.ts';
 
 export interface ConfigFile {
   /** Marks of the site's own that a text may hold. */
@@ -42,6 +43,8 @@ export interface Config {
   siteToken: string | null;
   /** Where files go, unless another is chosen in the app. */
   bucket: Bucket | null;
+  /** Who reads texts out, and what in this network may be asked to. */
+  speech: Reach;
   /** Where browsers reach this server. */
   origin: string;
   port: number;
@@ -65,10 +68,16 @@ export function configFrom(file: ConfigFile, env: Record<string, string | undefi
     hook: env.SITE_HOOK || null,
     siteToken: env.SITE_TOKEN || null,
     bucket: env.S3_ENDPOINT ? fromEnvironment(env) : null,
+    speech: {
+      gemini: bare(env.SPEECH_GEMINI_URL) || REACH.gemini, openai: bare(env.SPEECH_OPENAI_URL) || REACH.openai,
+      inside: (env.SPEECH_INSIDE ?? '').split(',').map(bare).filter(Boolean),
+    },
     origin: (env.ORIGIN ?? `http://localhost:${port}`).replace(/\/$/u, ''),
     port,
   };
 }
+
+const bare = (address = '') => address.trim().replace(/\/+$/u, '');
 
 function fromEnvironment(env: Record<string, string | undefined>): Bucket {
   const bucket = bucketFrom({ endpoint: env.S3_ENDPOINT, bucket: env.S3_BUCKET, region: env.S3_REGION, prefix: env.S3_PREFIX, key: env.S3_ACCESS_KEY_ID, secret: env.S3_SECRET_ACCESS_KEY, public: env.S3_PUBLIC_URL });
