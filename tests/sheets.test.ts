@@ -13,7 +13,7 @@ import { PRINT } from '../src/server/sheets/print.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
 writeFileSync(join(folder, 'index.html'), '<!doctype html><title>Inkstone</title>');
-const port = 4797;
+const port = 4792;
 const origin = `http://localhost:${port}`;
 const { app, server } = start(readConfig({ PORT: String(port), ORIGIN: origin }, folder), { db: openDatabase(':memory:'), dist: folder, ground: new Folder(join(folder, 'media')) });
 afterAll(() => void server.stop(true));
