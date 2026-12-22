@@ -10,6 +10,10 @@ import type { Published, PublishedText } from './release.ts';
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
 const day = (date: string, lang: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(new Date(date));
 
+/** What a text brings to a page to be more than it is by itself. */
+export const scriptsFor = (html: string, origin: string): string => ([['data-widget=', 'widgets'], ['data-speech=', 'speech']] as const)
+  .filter(([sign]) => html.includes(sign)).map(([, name]) => `<script src="${escape(origin)}/${name}.js" defer></script>`).join('');
+
 /** What the owner chose for the app holds for its pages too. */
 type Look = Pick<SettingsFields, 'accent' | 'font'>;
 
@@ -109,7 +113,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   const credit = by ? (/^https?:/u.test(by.url) ? `<a href="${escape(by.url)}">${escape(by.name)}</a>` : escape(by.name)) : '';
   const caption = [escape(post.shareImageCaption ?? ''), credit].filter(Boolean).join(' · ');
   const cover = post.shareImage ? `<figure class="cover"><img src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
-  return page(lang, look, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>${others}</p><div class="prose">${html}</div></article>${html.includes('data-widget=') ? `<script src="${escape(config.origin)}/widgets.js" defer></script>` : ''}`);
+  return page(lang, look, head, `<article>${cover}<h1>${escape(text.title)}</h1><p class="meta">${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>${others}</p><div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
 }
 
 export function renderList(posts: Published[], settings: SettingsFields): string {

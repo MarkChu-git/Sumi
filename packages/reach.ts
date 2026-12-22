@@ -11,6 +11,8 @@ export interface Text {
   html: string;
   markdown: string;
   words: number;
+  /** The text read out by a machine, which readers have to be told. */
+  audio?: { url: string; seconds: number; parts: { from: number; to: number; begins: string }[] };
   /** Where readers find it, as set in Inkstone. */
   url: string | null;
 }
