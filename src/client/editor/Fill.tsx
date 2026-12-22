@@ -26,7 +26,7 @@ function troubleOf(name: string, { key, label, type }: BlockField, value: string
   return check.status === 'bad' ? check.message.replace(key, label || key) : null;
 }
 
-function Picture({ value, label, onChange }: { value: string; label: string; onChange: (value: string) => void }) {
+export function Picture({ value, label, onChange }: { value: string; label: string; onChange: (value: string) => void }) {
   const files = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = React.useState(false);
   const take = (file: File | undefined) => {

@@ -3,9 +3,9 @@
 // so caching stays with the site, which has its own ways.
 
 import { withFootnotes } from '../../../src/server/body.ts';
-import { following, reach, type Post } from '../../reach.ts';
+import { following, reach, type Fields, type Post } from '../../reach.ts';
 
-export type { Post, Text } from '../../reach.ts';
+export type { Fields, Post, Text } from '../../reach.ts';
 
 /** What a list and a page's head want to know. Plain values only, so any cache can hold it. */
 export interface Entry {
@@ -39,6 +39,8 @@ export interface Entry {
   audio: { url: string; seconds: number; parts: { from: number; to: number; begins: string }[] } | null;
   /** Where readers find it, as set in Inkstone. */
   url: string | null;
+  /** What your site asks of its posts: the fields set in Inkstone, by their names. */
+  fields: Fields;
 }
 /** With its text, finished. Which version it is stands in it too, for Inkstone to see when it is live. */
 export interface Whole extends Entry { html: string }
@@ -61,7 +63,7 @@ function entryOf(post: Post, lang: string): Entry {
     tags: post.tags.map(({ slug, name, names }) => ({ slug, name: names[lang] || name })), authors: post.authors,
     cover: post.shareImage, coverAlt: post.shareImageAlt, shareImage: text.seo.image ?? '',
     featured: post.featured, unlisted: post.visibility === 'unlisted', noindex: post.noindex || post.visibility === 'unlisted',
-    canonical: post.canonical, words: text.words, audio: text.audio ?? null, url: text.url,
+    canonical: post.canonical, words: text.words, audio: text.audio ?? null, url: text.url, fields: post.fields ?? {},
   };
 }
 

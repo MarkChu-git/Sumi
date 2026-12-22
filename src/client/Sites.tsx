@@ -16,6 +16,7 @@ import { Icon } from './icons.tsx';
 import { useSettings, useWorld } from './library.tsx';
 import { Copied, Group, Line, NoAnswer, SetRow as Row } from './parts.tsx';
 import { nameTrouble, openSpace, spaceName, useSpaces } from './spaces.tsx';
+import { SiteFields } from './Fields.tsx';
 import { OutletRow } from './Outlet.tsx';
 import { Button, Menu, Pop, say } from './ui/ui.tsx';
 
@@ -138,7 +139,10 @@ export function Sites() {
     <div className="set-sites">
       <NoAnswer to={links} />
       {sites.map((space) => (
-        <Site key={space.id} space={space} named={sites.length > 1} links={links.data?.find((link) => link.space === space.id)} onLinks={() => askAgain(ask.sites)} />
+        <React.Fragment key={space.id}>
+          <Site space={space} named={sites.length > 1} links={links.data?.find((link) => link.space === space.id)} onLinks={() => askAgain(ask.sites)} />
+          <SiteFields space={space} />
+        </React.Fragment>
       ))}
       <div className="set-more"><Button icon="plus" kind="plain" onClick={() => openSpace(world, 'site')}>{t('Add site')}</Button></div>
     </div>
