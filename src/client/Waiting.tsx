@@ -46,13 +46,13 @@ const inFull = (need: Need): string => (need.kind === 'changes' ? t('{by} change
   : need.kind === 'answer' && need.by.length > 1 ? t('{by} wait for an answer', { by: named(need.by) }) : inShort(need));
 
 const AT_MOST = 3;
-/** The marks of everybody who is meant, side by side. */
-export function Faces({ of }: { of: Caller[] }) {
+/** The marks of everybody who is meant, one overlapping the other. How many more there are stands in the last of them. */
+export function Faces({ of, size = 18 }: { of: Caller[]; size?: number }) {
   if (!of.length) return <Dot state="deferred" />;
   return (
     <span className="whose">
-      {of.slice(0, AT_MOST).map((one) => (one.guest ? <AgentMark key={`${one.by}:${one.name}`} name={one.name} guest /> : <ByMark key={one.by} by={one.by} />))}
-      {of.length > AT_MOST && <span>+{of.length - AT_MOST}</span>}
+      {of.slice(0, AT_MOST).map((one) => (one.guest ? <AgentMark key={`${one.by}:${one.name}`} name={one.name} guest /> : <ByMark key={one.by} by={one.by} size={size} />))}
+      {of.length > AT_MOST && <span className="mark mark-letter">+{of.length - AT_MOST}</span>}
     </span>
   );
 }

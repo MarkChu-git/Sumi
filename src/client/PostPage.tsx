@@ -446,7 +446,7 @@ function Agents({ post, lang, looking, onLook, onPublish, onThread }: { post: Po
   const elsewhere = unread?.bodies.find((other) => other !== body);
   return (
     <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
-      <Faces of={now.by} />
+      <Faces of={now.by} size={24} />
       {unread ? (
         <>
           <p>{t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}<span>{ago(unread.at)}</span></p>

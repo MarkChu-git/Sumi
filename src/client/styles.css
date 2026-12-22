@@ -289,8 +289,10 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .head-now[data-shown] { opacity: 1; translate: 0; }
 .around { display: flex; align-items: center; gap: 12px; color: var(--ink-3); white-space: nowrap; }
 .around-agent { display: flex; align-items: center; gap: 6px; }
-.around-people { display: flex; align-items: center; gap: 7px; }
-.around-one { --one: oklch(0.62 0.15 var(--hue)); display: flex; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--page), 0 0 0 3px var(--one); animation: appear 160ms; }
+.around-people { display: flex; align-items: center; }
+.around-one:not(:first-child) { margin-inline-start: -4px; }
+.around-people > span:not(.around-one) { margin-inline-start: 7px; }
+.around-one { --one: oklch(0.62 0.15 var(--hue)); display: flex; border-radius: 50%; background: var(--page); box-shadow: 0 0 0 1.5px var(--page), 0 0 0 3px var(--one); animation: appear 160ms; }
 
 .tabs { display: flex; gap: 2px; }
 .tabs button { height: 28px; padding: 0 10px; border-radius: 7px; color: var(--ink-2); white-space: nowrap; }
@@ -549,8 +551,19 @@ button.entry-need { position: relative; z-index: 1; margin-inline: -6px; padding
 button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 .entry-words { overflow: hidden; text-overflow: ellipsis; }
 .entry-rest { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.whose { display: inline-flex; flex: none; align-items: center; gap: 3px; }
-.whose > span:not(.mark, .face) { margin-left: 2px; color: var(--ink-3); }
+/* Several who belong together, each in front of the one before. The edge between
+   two is cut out of the one behind, so it is clean on any ground. */
+.whose { --face: 18px; --over: 5px; --edge: 1.5px; display: inline-flex; flex: none; align-items: center; }
+.whose > :is(.mark, .face) { width: var(--face); height: var(--face); transition: translate 380ms var(--spring); }
+.whose > :not(:last-child) { margin-inline-end: calc(var(--over) * -1); mask: radial-gradient(circle at calc(var(--face) * 1.5 - var(--over)) 50%, #0000 calc(var(--face) / 2 + var(--edge)), #000 calc(var(--face) / 2 + var(--edge) + 0.5px)); }
+.whose > :hover { translate: 0 -3px; }
+.whose > :has(+ :hover), .whose > :hover + * { translate: 0 -1px; }
+.whose:has(> :nth-child(2)) > :is(.mark, .face:not(.face-drawn)) { border-radius: 50%; background: color-mix(in oklab, var(--ink) 13%, transparent); }
+.whose:has(> :nth-child(2)) > .mark i { width: calc(var(--face) * 0.62); height: calc(var(--face) * 0.62); }
+/* A letter stands in the middle of what is left of its circle. */
+.whose > .mark:not(:last-child) { padding-inline-end: calc(var(--over) - 1px); }
+.agent-bar .whose { --face: 24px; --over: 7px; --edge: 2px; }
+.agent-bar .whose > .mark-letter { font-size: 11px; }
 .entry-state[data-state='trouble'] { color: var(--danger); }
 .entry-cover { background: var(--hover); object-fit: cover; outline: 1px solid var(--line); outline-offset: -1px; }
 .entry-more { position: absolute; z-index: 1; opacity: 0; transition: opacity 40ms; }
