@@ -7,7 +7,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { late } from '../src/client/sync/renew.ts';
+import { late, whenLoaded } from '../src/client/sync/renew.ts';
 
 test('the page names everything it loads later', async () => {
   const dist = mkdtempSync(join(tmpdir(), 'inkstone-late-'));
@@ -38,4 +38,21 @@ test('what is gone from the server brings the new page, and is only then said to
   // No network, or it was loaded anew just now.
   await expect(late(gone, anew(false))).rejects.toThrow('404');
   expect(asked).toBe(2);
+});
+
+test('the app is kept for later also when it comes after the page has loaded', () => {
+  const real = { document: globalThis.document, window: globalThis.window };
+  const page = { readyState: 'interactive' };
+  const waits: (() => void)[] = [];
+  let kept = 0;
+  Object.assign(globalThis, { document: page, window: { addEventListener: (_: string, run: () => void) => waits.push(run) } });
+  try {
+    whenLoaded(() => { kept += 1; });
+    expect(kept).toBe(0);
+    for (const run of waits) run();
+    expect(kept).toBe(1);
+    page.readyState = 'complete';
+    whenLoaded(() => { kept += 1; });
+    expect([kept, waits.length]).toEqual([2, 1]);
+  } finally { Object.assign(globalThis, real); }
 });
