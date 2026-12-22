@@ -42,7 +42,7 @@ Posts, tags and settings travel as small changes with a number each. Texts are [
 
 Requests come in through [Hono](https://hono.dev), a file per subject in `src/server/doors`. A route names who may use it before it says what it does. In the app, `route.ts` has every address, and links are made with `to` from there; `answers.ts` has what the server is asked while somebody looks at it.
 
-What can be done here by an agent or a script is said once, in the tools of `src/server/agents.ts`: MCP, `/v1` and its OpenAPI document are made from it. Whoever adds a route for the app says in `tests/doors.test.ts` which of them does the same.
+What can be done here by an agent or a script is said once, in the operations of `src/server/agents.ts`. `/v1` and its OpenAPI document have each by itself. Agents get the few verbs of `src/server/verbs.ts`, one for each kind of consequence; a new operation goes under one of them, and `tests/verbs.test.ts` fails until it does. Whoever adds a route for the app says in `tests/doors.test.ts` which of them does the same.
 
 ## Things to keep to
 
