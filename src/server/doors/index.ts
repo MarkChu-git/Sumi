@@ -5,6 +5,9 @@ import { Hono } from 'hono';
 import { methodNotAllowed } from 'hono/method-not-allowed';
 
 import type { House } from '../app.ts';
+import { mediaHeaders } from '../files.ts';
+import { drawnIn } from '../../shared/face/address.ts';
+import { faceFile } from '../../shared/face/draw.ts';
 import { answerMcp, comesFromElsewhere } from '../mcp.ts';
 import { Sight } from '../people.ts';
 import { account } from './account.ts';
@@ -60,10 +63,14 @@ export function doors(house: House): Hono<Env> {
   app.all('/.well-known/*', ({ req }) => oauth.describe(req.path) ?? new Response(null, { status: 404 }));
 
   app.get('/media/:name', ({ req }) => files.serve(req.param('name'), req.raw));
+  app.get('/face/:name', ({ req }) => {
+    const face = drawnIn(`/face/${req.param('name')}`);
+    return new Response(face === null ? null : faceFile(face), { status: face === null ? 404 : 200, headers: mediaHeaders('image/svg+xml') });
+  });
   app.get('/widget/:name', ({ req }) => widgets.serve(req.param('name'), req.raw));
   app.get('/health', () => new Response('ok'));
   app.route('/', views(house));
   // Nobody who asks for one of these is helped by the app instead.
-  for (const area of ['media', 'widget', 'read', 'draft', 'n']) app.all(`/${area}/*`, () => new Response(null, { status: 404 }));
+  for (const area of ['media', 'face', 'widget', 'read', 'draft', 'n']) app.all(`/${area}/*`, () => new Response(null, { status: 404 }));
   return app;
 }

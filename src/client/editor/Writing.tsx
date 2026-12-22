@@ -15,7 +15,7 @@ import { textNodes } from '../../shared/text/nodes.ts';
 import { t } from '../../shared/words.ts';
 import { api } from '../api.ts';
 import { useShell } from '../App.tsx';
-import { useDraws, useSettings } from '../library.tsx';
+import { useDraws, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
 import { hasArrived, settleFiles, takeFilm, takePicture, takeSound } from '../sync/files.ts';
@@ -30,6 +30,7 @@ import { Bookmark, Embed } from './cards/Pages.tsx';
 import { Tables } from './cards/Tables.tsx';
 import { hand, Widget } from './cards/Widget.tsx';
 import { Carets, type CaretHost } from './carets.ts';
+import { Composing } from './composing.ts';
 import { Changes, showChanges } from './changes.ts';
 import { Figure } from './Figure.tsx';
 import { Fill } from './Fill.tsx';
@@ -112,6 +113,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
     const place = editor && remarks ? placeHere(editor.view, doc.getXmlFragment('default')) : null;
     if (place) remarks!.onRemark?.(place);
   });
+  const { sync } = useWorld();
   const { music, credits } = useSettings();
   const takesSongs = useLatest(() => music);
   const files = React.useMemo(() => ({
@@ -141,6 +143,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
       HtmlBlock,
       Lint.configure({ grammar: grammarNow }),
       Changes,
+      Composing.configure({ hold: () => sync.compose(body) }),
       Carets.configure({ host: carets ?? null }),
       Heard,
       Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
@@ -149,7 +152,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, space, bef
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
-    ], [doc, lang, grammarNow, piecesNow, songSources, files, top, save, takesSongs, pick, remark, taken, carets]),
+    ], [doc, lang, grammarNow, piecesNow, songSources, files, top, save, takesSongs, pick, remark, taken, carets, sync, body]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({

@@ -6,8 +6,8 @@ These parts are not under the TuuHub License. Each keeps its own.
 
 | What | Whose | Licence |
 | --- | --- | --- |
-| Shapes of drawn faces, `src/client/face/draw.ts` | [boring-avatars](https://github.com/boringdesigners/boring-avatars), copyright (c) 2021 boringdesigners | MIT |
-| Their colours, `src/client/face/palettes.ts` | [Nice Color Palettes](https://github.com/Jam3/nice-color-palettes), copyright (c) 2016 Jam3 | MIT |
+| Shapes of drawn faces, `src/shared/face/draw.ts` | [boring-avatars](https://github.com/boringdesigners/boring-avatars), copyright (c) 2021 boringdesigners | MIT |
+| Their colours, `src/shared/face/palettes.ts` | [Nice Color Palettes](https://github.com/Jam3/nice-color-palettes), copyright (c) 2016 Jam3 | MIT |
 | Names and shapes of controls for widgets, `src/parts/ui.tsx` | [shadcn/ui](https://github.com/shadcn-ui/ui), copyright (c) 2023 shadcn | MIT |
 | Pictures, film and sound of the demo, `demo/media`, and where they appear in `.github/images` | Named one by one in [`demo/media/credits.ts`](demo/media/credits.ts) | [Unsplash](https://unsplash.com/license), [Pexels](https://www.pexels.com/license/), CC0 |
 

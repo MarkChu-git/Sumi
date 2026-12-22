@@ -1,5 +1,7 @@
-// Somebody's own face, and the way to another one: press it and five come out
-// of it in an arc to its right (or left, where the window ends), with a button in its place that deals five more.
+// What somebody looks like, and the way to another face: press it and five come
+// out of it in an arc to its right (or left, where the window ends), with a
+// button in its place that deals five more. The last in the arc takes a picture
+// of one's own, which can be dropped on the face as well.
 //
 // It opens on the press and not on the release, so one can slide onto a face
 // and let go there, or tap twice. What is done with a pointer is done as it
@@ -11,20 +13,47 @@ import { createPortal } from 'react-dom';
 
 import { t } from '../../shared/words.ts';
 import { Icon } from '../icons.tsx';
-import { drawFace, offerFaces } from './draw.ts';
+import { drawFace, offerFaces } from '../../shared/face/draw.ts';
+import { drawnAt, drawnIn, lookOf } from '../../shared/face/address.ts';
+import { keepFace, pictureUrl, whyNotSent } from '../sync/files.ts';
+import { say } from '../ui/ui.tsx';
 
-const RADIUS = 86;
-const ANGLES = [-72, -36, 0, 36, 72];
+const RADIUS = 96;
+const ANGLES = [-75, -45, -15, 15, 45];
+const FILE_ANGLE = 75;
 /** Further than this and a press is a slide. */
 const SLIDE = 8;
 const FOLDS_MS = 140;
 const LEAVES_MS = 220;
 
-export const Drawn = React.memo(function Drawn({ face, size }: { face: number; size?: number }) {
+const spotAt = (angle: number, side: number, index: number) => ({
+  '--x': `${Math.round(Math.cos(angle * Math.PI / 180) * RADIUS) * side}px`, '--y': `${Math.round(Math.sin(angle * Math.PI / 180) * RADIUS)}px`, '--i': index + 1,
+} as React.CSSProperties);
+
+const Drawn = React.memo(function Drawn({ face, size }: { face: number; size?: number }) {
   return <span className="face face-drawn" style={size ? { width: size, height: size, '--face': `${size}px` } as React.CSSProperties : undefined} aria-hidden="true" dangerouslySetInnerHTML={{ __html: drawFace(face) }} />;
 });
 
-export function FacePicker({ face, size = 46, onChange }: { face: number; size?: number; onChange: (face: number) => void }) {
+/** A face by its address, see shared/face/address.ts. */
+export function Portrait({ look, size = 20 }: { look: string | undefined; size?: number }) {
+  const [bad, setBad] = React.useState<string | null>(null);
+  const at = look ?? '';
+  const drawn = drawnIn(at);
+  if (drawn !== null || !at || at === bad) return <Drawn face={drawn ?? drawnIn(lookOf(at))!} size={size} />;
+  return <img className="face" src={pictureUrl(at) ?? undefined} width={size} height={size} alt="" draggable={false} referrerPolicy="no-referrer" onError={() => setBad(at)} />;
+}
+
+/** `files`: whether a picture can be sent from here. */
+export function FacePicker({ look, size = 46, files = true, onChange }: { look: string; size?: number; files?: boolean; onChange: (look: string) => void }) {
+  const [busy, setBusy] = React.useState(false);
+  const input = React.useRef<HTMLInputElement>(null);
+  const take = (file: File | undefined) => {
+    if (!files || busy || !file?.type.startsWith('image/')) return;
+    setBusy(true);
+    keepFace(file).then(onChange, (error: unknown) => say(whyNotSent(error), { bad: true })).finally(() => setBusy(false));
+  };
+  // What is drawn anew is unlike this one. A picture has no number of its own.
+  const face = drawnIn(look) ?? drawnIn(lookOf(look))!;
   const [out, setOut] = React.useState<'no' | 'yes' | 'leaving'>('no');
   const [spot, setSpot] = React.useState({ x: 0, y: 0 });
   const [turn, setTurn] = React.useState(0);
@@ -56,7 +85,8 @@ export function FacePicker({ face, size = 46, onChange }: { face: number; size?:
     const button = on?.closest<HTMLElement>('[data-at]');
     if (!button || !fan.current?.contains(button)) return;
     if (button.dataset.at === 'more') return more();
-    onChange(offer[Number(button.dataset.at)]!);
+    if (button.dataset.at === 'file') input.current!.click();
+    else onChange(drawnAt(offer[Number(button.dataset.at)]!));
     close();
   };
 
@@ -121,9 +151,12 @@ export function FacePicker({ face, size = 46, onChange }: { face: number; size?:
 
   return (
     <>
-      <button ref={own} type="button" className="face-own" style={{ width: size, height: size }} aria-label={t('Choose a face')} title={t('Choose a face')} aria-expanded={out === 'yes'} onKeyDown={out === 'yes' ? onKeyDown : undefined} {...pointer}>
-        <Drawn key={face} face={face} size={size} />
+      <button ref={own} type="button" className="face-own" style={{ width: size, height: size }} aria-label={t('Choose a face')} title={t('Choose a face')} aria-busy={busy || undefined}
+        onDragOver={(event) => { if (files) event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); take(event.dataTransfer.files[0]); }}
+        aria-expanded={out === 'yes'} onKeyDown={out === 'yes' ? onKeyDown : undefined} {...pointer}>
+        <Portrait key={look} look={look} size={size} />
       </button>
+      {files && <input ref={input} type="file" accept="image/*" hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />}
       {out !== 'no' && createPortal(
         <div
           ref={fan} popover="manual" role="group" className="face-fan" aria-label={t('Choose a face')} data-out={(out === 'yes') || undefined} data-left={side < 0 || undefined}
@@ -133,12 +166,13 @@ export function FacePicker({ face, size = 46, onChange }: { face: number; size?:
           {ANGLES.map((angle, index) => (
             <button
               key={angle} type="button" data-at={index} aria-label={t('Face {n}', { n: index + 1 })} data-folded={folded || undefined}
-              style={{ '--x': `${Math.round(Math.cos(angle * Math.PI / 180) * RADIUS) * side}px`, '--y': `${Math.round(Math.sin(angle * Math.PI / 180) * RADIUS)}px`, '--i': index + 1 } as React.CSSProperties}
+              style={spotAt(angle, side, index)}
               {...pointer}
             >
               <Drawn face={offer[index]!} size={44} />
             </button>
           ))}
+          {files && <button type="button" data-at="file" aria-label={t('Your own picture')} title={t('Your own picture')} data-folded={folded || undefined} style={spotAt(FILE_ANGLE, side, ANGLES.length)} {...pointer}><Icon name="image" size={18} /></button>}
           <button type="button" data-at="more" aria-label={t('More faces')} style={{ '--turn': turn } as React.CSSProperties} {...pointer}><Icon name="again" size={18} /></button>
         </div>,
         own.current?.closest('dialog') ?? document.body,

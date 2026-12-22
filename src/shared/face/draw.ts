@@ -3,13 +3,13 @@
 //
 // The shapes are those of boring-avatars, https://github.com/boringdesigners/boring-avatars,
 // MIT, copyright (c) 2021 boringdesigners. Left out are its mask and filter:
-// both need an id, and the same face can be on a page twice. The circle and the
-// softness of a wash come from styles.css.
+// both need an id, and the same face can be on a page twice. There, the circle
+// and the softness of a wash come from styles.css; a file has its own.
 //
 // What comes out is made of numbers and the colours of palettes.ts and nothing
 // else, so it can be put into the page as markup.
 
-import { faceOf, newFaces, PAIRS } from '../../shared/face.ts';
+import { faceOf, newFaces, PAIRS } from './number.ts';
 import { paletteOf, PALETTES } from './palettes.ts';
 
 const STYLES = ['cartoon', 'wash', 'mist'] as const;
@@ -78,4 +78,13 @@ export function offerFaces(count: number, now: number, turn: number): number[] {
     const { pair, palette, shape } = partsOf(face);
     return faceOf(pair, (shape * PALETTES + palette) * STYLES.length + ((turn + index) % STYLES.length));
   });
+}
+
+/** The same as a picture of its own, for where this app does not draw: a square, as any other picture of somebody. */
+export function faceFile(face: number): string {
+  const [, size, inside] = /viewBox="0 0 (\d+) \d+"[^>]*>(.*)<\/svg>$/su.exec(drawFace(face))!;
+  const soft = STYLES[partsOf(face).style] !== 'cartoon';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 ${size} ${size}" fill="none">`
+    + (soft ? `<filter id="soft" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${Number(size) * 0.088}"/></filter><g filter="url(#soft)">${inside}</g>` : inside)
+    + '</svg>';
 }

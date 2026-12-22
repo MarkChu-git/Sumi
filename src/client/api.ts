@@ -10,7 +10,7 @@ import type { WidgetWish } from '../shared/text/widget-guide.ts';
 import type { Room } from './Reach.tsx';
 import type { Made } from './widgets.ts';
 
-export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; /** The number their face is drawn from. */ face: number }
+export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; /** What they look like: shared/face/address.ts. */ avatar: string }
 /** Somebody who was let in, as the owner sees them. */
 export interface Member { id: string; /** Empty until they have come in. */ name: string; email: string; may: Permission; without: Ability[]; spaces: string[] | null; createdAt: string; seenAt: string | null; /** Until when their link is good, while it was not used. */ waits: number | null }
 export interface Me {
@@ -31,7 +31,7 @@ export interface Me {
   spaces?: string[] | null;
   /** What everybody who writes here goes by, by id. */
   people?: Record<string, string>;
-  faces?: Record<string, number>;
+  faces?: Record<string, string>;
   name: string;
   logo: string;
   logoInk: boolean;
@@ -115,12 +115,18 @@ export const api = {
   loginOptions: () => post<never>('login/options'),
   login: (answer: unknown) => post('login/passkey', answer),
   loginWith: (email: string, password: string) => post('login/password', { email, password }),
-  saveAccount: (said: { site?: string; name: string; email: string; face?: number }) => post<{ person: Person }>('account', said).then(({ person }) => person),
+  saveAccount: (said: { site?: string; name: string; email: string; avatar?: string }) => post<{ person: Person }>('account', said).then(({ person }) => person),
+  keepFace: async (picture: Blob): Promise<string> => {
+    const response = await fetch('/api/account/picture', { method: 'POST', headers: { 'Content-Type': picture.type }, body: picture });
+    const data = await response.json().catch(() => ({})) as { url: string };
+    if (!response.ok) throw new Refused(response.status, data);
+    return data.url;
+  },
   setPassword: (password: string) => post('account/password', { password }),
   dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),
   /** A copy of the demo for this visitor alone. */
-  makeDemo: (said: { site: string; name: string; face: number }) => post('demo', said),
+  makeDemo: (said: { site: string; name: string; avatar: string }) => post('demo', said),
   dropDemo: () => ask('DELETE', 'demo'),
   passkeyOptions: () => post<never>('passkey/options'),
   addPasskey: (answer: unknown) => post('passkey/register', answer),
