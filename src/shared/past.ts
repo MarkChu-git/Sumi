@@ -13,6 +13,8 @@ export interface Step { sync: number; by: string; at: string; was: Fields }
 
 /** What belongs to one picture goes and comes back with it. */
 const COVER = ['shareImage', 'shareImageAlt', 'shareImageCaption', 'shareImageBy'];
+/** The others, each by itself. Where it lies and how far along it is are plain to see and have no place here. */
+const SINGLE = ['tags', 'authors', 'credits', 'slug', 'publishedAt', 'visibility', 'featured', 'comments', 'langs', 'canonical', 'noindex'];
 /** Written letter by letter: one spell of it is one change. */
 const TYPED = /title|excerpt|seo|^own:/iu;
 const SPELL_MS = 10 * 60_000;
@@ -32,7 +34,7 @@ const muchLess = (now: unknown, was: unknown) => length(was) > 0 && length(now) 
 function kindsOf(post: Post, body: string, steps: Step[]): [string, string[]][] {
   const lang = body.split(':')[1] ?? post.lang;
   const own = new Set([...Object.keys(post), ...steps.flatMap(({ was }) => Object.keys(was))].filter((key) => key.startsWith('own:')));
-  return [['shareImage', COVER], ...[...BY_LANGUAGE.map((field) => langField(post, field, lang) as string), 'tags', 'authors', 'credits', ...own].map((key): [string, string[]] => [key, [key]])];
+  return [['shareImage', COVER], ...[...BY_LANGUAGE.map((field) => langField(post, field, lang) as string), ...SINGLE, ...own].map((key): [string, string[]] => [key, [key]])];
 }
 
 export function pastOf(post: Post, body: string, steps: Step[], most = 100): Past[] {

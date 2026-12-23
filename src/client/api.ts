@@ -327,7 +327,8 @@ export const api = {
   },
   /** The same text in other blocks, if it still stands at `rev`. */
   restate: (body: string, rev: number, update: Uint8Array<ArrayBuffer>) => post(`restate/${encodeURIComponent(body)}?rev=${rev}`, new Blob([update], { type: 'application/octet-stream' })),
-  restore: (id: number) => post(`versions/${id}`),
+  /** `before`: the version with what stood there until then. */
+  restore: (id: number) => post<{ before: number | null }>(`versions/${id}`),
 
   /** Fetched by the server: a page may not read what is on another site. */
   takeMedia: (url: string) => post<{ url: string }>('media/from', { url }).then((kept) => kept.url),

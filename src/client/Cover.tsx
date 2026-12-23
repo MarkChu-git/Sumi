@@ -13,6 +13,7 @@ import { keepPicture, whyNotSent } from './sync/files.ts';
 import type { Sync } from './sync/sync.ts';
 import { Button, say } from './ui/ui.tsx';
 import { Img } from './ui/Img.tsx';
+import { undoing } from './undo.ts';
 
 const NO_COVER: Partial<PostFields> = { shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null };
 const coverOf = ({ shareImage, shareImageAlt, shareImageCaption, shareImageBy }: Post) => ({ shareImage, shareImageAlt, shareImageCaption, shareImageBy });
@@ -21,7 +22,7 @@ const coverOf = ({ shareImage, shareImageAlt, shareImageCaption, shareImageBy }:
 export function removeCover(sync: Sync, post: Post): void {
   const was = coverOf(post);
   sync.update('post', post.id, NO_COVER);
-  say(t('Cover removed'), { icon: 'trash', action: { label: t('Undo'), run: () => sync.update('post', post.id, was) } });
+  say(t('Cover removed'), { icon: 'trash', action: undoing(sync, () => sync.update('post', post.id, was)) });
 }
 
 export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void }) {
@@ -30,7 +31,7 @@ export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void
     // As it is by now: an upload may have taken a while.
     const was = coverOf(sync.posts.find(({ id }) => id === post.id) ?? post);
     sync.update('post', post.id, { ...NO_COVER, ...fields });
-    if (was.shareImage && was.shareImage !== fields.shareImage) say(t('Cover replaced'), { action: { label: t('Undo'), run: () => sync.update('post', post.id, was) } });
+    if (was.shareImage && was.shareImage !== fields.shareImage) say(t('Cover replaced'), { action: undoing(sync, () => sync.update('post', post.id, was)) });
   };
   return (
     <Pictures
@@ -67,7 +68,7 @@ export function Cover({ post, fixed, onChange, onDown }: { post: Post; fixed: bo
         <Button icon="swap" label={t('Replace')} onClick={onChange} />
         <Button icon="close" label={t('Remove')} onClick={() => removeCover(sync, post)} />
       </div>}
-      {cropping && <Crop src={src} onClose={() => setCropping(false)} onCut={(cut) => { sync.update('post', post.id, { shareImage: cut.src }); say(t('Cropped'), { action: { label: t('Undo'), run: () => sync.update('post', post.id, { shareImage: src }) } }); }} />}
+      {cropping && <Crop src={src} onClose={() => setCropping(false)} onCut={(cut) => { sync.update('post', post.id, { shareImage: cut.src }); say(t('Cropped'), { action: undoing(sync, () => sync.update('post', post.id, { shareImage: src })) }); }} />}
       <figcaption className="ed-caption">
         <Area label={t('Cover caption')} fixed={fixed} placeholder={fixed ? '' : t('Add a caption')} value={post.shareImageCaption} onChange={(shareImageCaption) => sync.update('post', post.id, { shareImageCaption })} onDown={onDown} />
         {by && <span>{by.url ? <a href={by.url} target="_blank" rel="noreferrer">{by.name}</a> : by.name}{isUnsplash(by.url) && <> / <a href={UNSPLASH_HOME} target="_blank" rel="noreferrer">Unsplash</a></>}</span>}

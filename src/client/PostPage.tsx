@@ -40,6 +40,7 @@ import type { Seeing } from './Waiting.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { ago, Button, Menu, Hang, NARROW, Pop, say, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
+import { useTextHistory } from './undo.ts';
 
 export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | null; sideOpen: boolean }) {
   const post = usePost(id);
@@ -83,6 +84,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const [scrolled, setScrolled] = React.useState(false);
   const [editor, setEditor] = React.useState<Editor | null>(null);
+  useTextHistory(editor, post.id);
   const [looking, setLooking] = React.useState<Looking | null>(null);
   const [called, setCalled] = React.useState(0);
   const [focusField, setFocusField] = React.useState<string | null>(null);
@@ -200,7 +202,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     setDraft(place);
     if (!narrow) setSide('margin');
   });
-  const retake = useLatest((ids: string[], taken: boolean) => { for (const id of ids) sync.update('remark', id, { closed: taken ? 'taken' : null }); });
+  const retake = useLatest((ids: string[], taken: boolean) => { for (const id of ids) sync.update('remark', id, { closed: taken ? 'taken' : null }, true); });
   /** Chosen beside the text, so the text comes to it. */
   const goTo = (id: string | null) => {
     setActive(id);
@@ -478,7 +480,7 @@ function Translate({ post, lang, editor }: { post: Post; lang: string; editor: E
     await held.ready;
     editor?.commands.setContent(read(held.doc).toJSON() as object, { emitUpdate: true });
     held.release();
-    if (!inLang(post, 'title', lang)) sync.update('post', post.id, { [langField(post, 'title', lang)]: post.title });
+    if (!inLang(post, 'title', lang)) sync.update('post', post.id, { [langField(post, 'title', lang)]: post.title }, true);
     editor?.commands.focus('start');
   };
   return (

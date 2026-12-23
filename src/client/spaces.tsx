@@ -82,11 +82,16 @@ export async function place(world: World, id: string, target: Post, where: Where
   const under = where === 'in' ? target.id : target.under;
   const row = notesIn(sync.posts, target.space, under).filter((other) => other.id !== id);
   row.splice(where === 'in' ? row.length : row.findIndex((other) => other.id === target.id) + (where === 'after' ? 1 : 0), 0, post);
+  const inside = post.space === target.space ? [] : below(sync.posts, id);
   row.forEach((other, index) => {
     if (other.id === id) sync.update('post', id, { ...(post.space === target.space ? {} : { space: target.space }), under, order: index + 1 });
     else if (other.order !== index + 1) sync.update('post', other.id, { order: index + 1 });
   });
+  if (inside.length) sync.steps.along(inside.map(standing));
 }
+
+/** Where one lies that goes along with another. */
+const standing = ({ id, space, under, order }: Post) => ({ model: 'post', id, was: { space, under, order } });
 
 /** Those who would come to see it there are named first: nobody shares a diary by dragging it. */
 async function isMeant(world: World, post: Post, space: string): Promise<boolean> {
@@ -118,7 +123,9 @@ export async function moveTo(world: World, post: Post, space: Space): Promise<vo
   if (!mayGo(world, post, space.id) || !await isMeant(world, post, space.id)) return;
   const { space: from, under, order } = post;
   const alone = !below(sync.posts, post.id).length;
+  const inside = below(sync.posts, post.id);
   sync.update('post', post.id, { space: space.id, under: '', order: lastIn(world, space.id) });
+  sync.steps.along(inside.map(standing));
   // What lay under it may have been left behind, and one step back would not bring that together again.
   say(t('Moved to {name}', { name: roomName(space) }), alone ? { action: { label: t('Undo'), run: () => sync.update('post', post.id, { space: from, under, order }) } } : {});
 }

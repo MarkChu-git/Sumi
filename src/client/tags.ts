@@ -9,7 +9,7 @@ import { usePosts, type World } from './library.tsx';
 import { go, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { type MenuItem } from './ui/ui.tsx';
-import { remove } from './undo.ts';
+import { bare, remove } from './undo.ts';
 
 export function useTagCounts(): Map<string, number> {
   const posts = usePosts();
@@ -24,7 +24,14 @@ export function removeTag({ sync }: World, tag: Tag): void {
   const here = window.location.pathname === `/tags/${tag.id}`;
   if (here) go(to.tags(), 'replace');
   remove(sync, 'tag', tag.id, {
-    last: () => { for (const post of sync.posts) if (post.tags.includes(tag.id)) sync.update('post', post.id, { tags: post.tags.filter((id) => id !== tag.id) }); },
+    last: () => { for (const post of sync.posts) if (post.tags.includes(tag.id)) sync.update('post', post.id, { tags: post.tags.filter((id) => id !== tag.id) }, true); },
+    again: () => {
+      const had = sync.posts.filter((post) => post.tags.includes(tag.id)).map(({ id, tags }) => ({ id, at: tags.indexOf(tag.id) }));
+      return () => {
+        const next = sync.createTag(bare(tag));
+        for (const { id, at } of had) { const post = sync.posts.find((other) => other.id === id); if (post) sync.update('post', id, { tags: post.tags.toSpliced(at, 0, next) }, true); }
+      };
+    },
     back: () => { if (here) go(to.tag(tag.id)); },
   });
 }
