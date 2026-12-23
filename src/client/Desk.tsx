@@ -1,6 +1,7 @@
 // A page of the manual with a caret in it: the same editor as for a post, with
 // nothing behind it but this browser.
 
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/core';
 import { DOMParser as Reader, Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
@@ -10,6 +11,7 @@ import * as Y from 'yjs';
 
 import { NEW_SETTINGS } from '../shared/model.ts';
 import { t, tongue } from '../shared/words.ts';
+import { answers } from './answers.ts';
 import { copyOf, keepCopy, turnOf } from './copies.ts';
 import type { Doc } from './docs.ts';
 import type { Spot } from './Docs.tsx';
@@ -105,11 +107,13 @@ export function Desk({ id, original, spot, begun, scroller }: { id: string; orig
   }, [editor, begun, spot]);
 
   return (
-    <WorldProvider value={world}>
-      <div className="doc-desk">
-        <Area ref={titled} className="doc-title" label={t('Title')} placeholder={t('Title')} lang={tongue} value={title} onChange={rename} onDown={() => editor?.commands.focus('start')} />
-        <Writing bare body={`doc:${id}`} doc={doc} lang={tongue} scroller={scroller} onTop={() => titled.current?.focus()} onEditor={setEditor} />
-      </div>
-    </WorldProvider>
+    <QueryClientProvider client={answers}>
+      <WorldProvider value={world}>
+        <div className="doc-desk">
+          <Area ref={titled} className="doc-title" label={t('Title')} placeholder={t('Title')} lang={tongue} value={title} onChange={rename} onDown={() => editor?.commands.focus('start')} />
+          <Writing bare body={`doc:${id}`} doc={doc} lang={tongue} scroller={scroller} onTop={() => titled.current?.focus()} onEditor={setEditor} />
+        </div>
+      </WorldProvider>
+    </QueryClientProvider>
   );
 }
