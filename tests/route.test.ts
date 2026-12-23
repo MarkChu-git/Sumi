@@ -22,6 +22,7 @@ test('a place has one address, and the address leads there', () => {
     [to.text({ id: 'p1', lang: 'zh' }, 'zh'), '/p/p1', { page: 'post', id: 'p1', lang: null }],
     [to.text({ id: 'p1', lang: 'zh' }, 'en-GB'), '/p/p1/en-GB', { page: 'post', id: 'p1', lang: 'en-GB' }],
     [to.tags(), '/tags', { page: 'tags' }],
+    [to.templates(), '/templates', { page: 'templates' }],
     [to.tag('t1'), '/tags/t1', { page: 'tag', id: 't1' }],
     [to.doc(), '/docs/start', { page: 'docs', doc: 'start' }],
     [to.doc('write', 'pictures'), '/docs/write#pictures', { page: 'docs', doc: 'write' }],

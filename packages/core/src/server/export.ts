@@ -53,9 +53,10 @@ export class Exports {
       ...line('lang', lang),
       ...line('date', post.publishedAt),
       ...line('updated', post.updatedAt),
-      ...line('status', post.archivedAt ? 'archived' : post.live ? 'published' : 'draft'),
-      ...line('stage', post.live || post.archivedAt || post.stage === NEW_POST.stage || !hasSteps(this.store.get('space', post.space) ?? NEW_SPACE) ? '' : post.stage),
+      ...line('status', post.keptAs ? '' : post.archivedAt ? 'archived' : post.live ? 'published' : 'draft'),
+      ...line('stage', post.live || post.archivedAt || post.stage === NEW_POST.stage || post.keptAs || !hasSteps(this.store.get('space', post.space) ?? NEW_SPACE) ? '' : post.stage),
       ...line('deferred', post.live || this.store.kindOf(post) !== 'site' ? '' : post.deferred),
+      ...line('kept_as', post.keptAs ?? ''),
       ...line('page', post.visibility === 'page'),
       ...line('unlisted', post.visibility === 'unlisted'),
       ...line('featured', post.featured),
@@ -79,6 +80,7 @@ export class Exports {
 
   /** What is put in order lies in folders the way it lies there. */
   private folder(post: Post): string {
+    if (post.keptAs) return `${post.keptAs}s`;
     const space = this.store.get('space', post.space);
     const home = this.store.kindOf(post) === 'site' ? ['posts', ...(post.space === MAIN ? [] : [plain(space?.name ?? '')])] : ['notes', plain(space?.name ?? '')];
     if (!isByHand(space ?? NEW_SPACE)) return home.join('/');

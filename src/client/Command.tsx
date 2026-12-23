@@ -1,13 +1,13 @@
 import * as React from 'react';
 
 import { isLent, langsOf, postOfBody, type Post } from '#core/shared/model.ts';
-import { t } from '#core/shared/words.ts';
+import { t, titled } from '#core/shared/words.ts';
 import { archive, copyUrl, newPost } from './actions.ts';
 import { useShell } from './shell.ts';
 import { DOCS } from './Docs.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { openTo } from './spaces.tsx';
-import { allows, languageName, titleOf, usePosts, useSettings, useWorld } from './library.tsx';
+import { allows, languageName, titleOf, useKeptPosts, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
 import { prefer, prefs } from './prefs.ts';
@@ -16,6 +16,7 @@ import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
 import { KEYS, onPage } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { setTheme } from './theme.ts';
+import { iconOf, newAs, templatesOf, titleIn } from './templates.ts';
 import { Dialog, Picker, type Choice } from './ui/ui.tsx';
 
 interface Act extends Choice { words: string; name: IconName; run: () => void }
@@ -27,6 +28,7 @@ export function Command({ onClose }: { onClose: () => void }) {
   const settings = useSettings();
   const route = useRoute();
   const posts = usePosts();
+  const kept = [...useKeptPosts('template'), ...useKeptPosts('snippet')];
   const [query, setQuery] = React.useState('');
   const here = route.page === 'post' ? posts.find((post) => post.id === route.id) : undefined;
   const words = query.trim().toLowerCase();
@@ -56,6 +58,8 @@ export function Command({ onClose }: { onClose: () => void }) {
       ]),
     ] : []),
     ...(room ? [{ id: 'new', keys: KEYS.create, name: 'compose', label: t('New post'), words: 'new post xinwenzhang xie', run: () => newPost(world, { space: room.id }) } satisfies Act] : []),
+    ...(room && words ? templatesOf(world).map((template): Act => ({ id: `as:${template.id}`, name: iconOf(template), label: t('New from {title}', { title: titled(titleIn(template)) }), words: 'new template moban muban xinjian', run: () => void newAs(world, template) })) : []),
+    { id: 'templates', name: 'template', label: t('Templates and snippets'), words: 'templates snippets moban muban pianduan', run: () => go(to.templates()) },
     { id: 'tags', keys: KEYS.tags, name: 'tag', label: t('Manage tags'), words: 'tags biaoqian', run: () => go(to.tags()) },
     ...(sync.trash.length ? [{ id: 'trash', name: 'trash', label: t('Trash'), words: 'trash deleted restore huishouzhan shanchu', run: () => go(to.trash()) } satisfies Act] : []),
     { id: 'settings', keys: KEYS.settings, name: 'gear', label: t('Settings'), words: 'settings shezhi', run: () => go(to.settings()) },
@@ -85,8 +89,11 @@ export function Command({ onClose }: { onClose: () => void }) {
   }, [sync, read]);
 
   const names = (post: Post) => Object.entries(post).filter(([key]) => /^(?:title|slug)/u.test(key)).map(([, value]) => value).join(' ').toLowerCase();
-  const inTitle = posts.filter((post) => !words || names(post).includes(words)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const inText = words.length > 1 ? posts.filter((post) => !inTitle.includes(post) && texts.get(post.id)?.toLowerCase().includes(words)) : [];
+  // What is kept to be used again is no post, but whoever asks for it by name wants it.
+  const all = words ? [...posts, ...kept] : posts;
+  const inTitle = all.filter((post) => !words || names(post).includes(words)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const inText = words.length > 1 ? all.filter((post) => !inTitle.includes(post) && texts.get(post.id)?.toLowerCase().includes(words)) : [];
+  const markOf = (post: Post) => (post.keptAs ? <Icon name={post.keptAs} /> : <PostDot post={post} />);
   const around = (post: Post) => {
     const text = texts.get(post.id) ?? '';
     const at = text.toLowerCase().indexOf(words);
@@ -95,8 +102,8 @@ export function Command({ onClose }: { onClose: () => void }) {
   const actions = acts.filter((act) => !words || `${act.label} ${act.words}`.toLowerCase().includes(words));
   const choices: Choice[] = [
     ...(words ? [] : actions.slice(0, here ? 5 : 1).map((act) => ({ ...act, group: here ? titleOf(here) : t('Actions') }))),
-    ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: <PostDot post={post} />, hint: post.slug, group: t('Posts') })),
-    ...inText.slice(0, 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: <PostDot post={post} />, hint: around(post), group: t('Text') })),
+    ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: post.slug, group: t('Posts') })),
+    ...inText.slice(0, 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: around(post), group: t('Text') })),
     ...(words ? actions : actions.slice(here ? 5 : 1)).map((act) => ({ ...act, group: t('Actions') })),
   ].map((choice) => ('name' in choice ? { ...choice, icon: <Icon name={choice.name as IconName} /> } : choice));
 

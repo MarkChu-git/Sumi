@@ -4,12 +4,15 @@
 // have it over HTTP at /v1 as it stands there; agents over MCP at /mcp, by the
 // few verbs of verbs.ts that lead to it.
 
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import type { JSONContent } from '@tiptap/core';
+import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { begunAs, blanksFor, fill, filled } from '../shared/templates.ts';
 import { photoBlock } from '../shared/pictures.ts';
+import { placesOf } from '../shared/says.ts';
 import type { Presence, Thrown, Tx } from '../shared/protocol.ts';
 import { bring, pick } from '../shared/merge.ts';
 import { promptFor, SKILL, SKILL_ABOUT, SKILL_AT, skillFor } from '../shared/blocks/guide.ts';
@@ -60,7 +63,7 @@ const POST = string('The post or note: its id, its slug, or its title.');
 const FOR = string('The person it is for, by name. Everybody who works on it when left out.');
 const whom = ({ for: name }: Input): string | undefined => (typeof name === 'string' && name.trim() ? name : undefined);
 const SEEN = string('With markdown: the version read_post gave you, or your last edit_post. What others wrote since then stays.');
-const WHY = string('What for, in a few words of the owner\'s language. The very same for all of one matter, in other posts too: they see it as one, and keep or take it back as one.');
+const WHY = string('What for, in a few words of the owner\'s language. The very same for all of one matter: they see it, keep it or take it back as one.');
 const matterOf = ({ why }: Input): string => String(why ?? '').replace(/\s+/gu, ' ').trim().slice(0, 120);
 
 /** What clients take in of what a server says about itself, at least Claude Code: the rest is cut off. */
@@ -119,6 +122,7 @@ const REFUSED: Record<string, string> = {
   main: 'The first space stays.',
   name: 'Another one goes by that name. Pick one that nobody can mix up with it.',
   nameless: 'It needs a name.',
+  keptAs: 'What it is kept as was said when it was made. Make another one with kept_as.',
   under: 'It can only lie under another one of the same space, where those are sorted by hand, and not under itself.',
 };
 
@@ -213,7 +217,7 @@ export class Agents {
   /** One that is there for readers, as a note is not. */
   private outgoing(input: Input, agent: Agent): Post {
     const post = this.post(input, agent);
-    if (this.store.kindOf(post) !== 'site') throw new Mistake('That is a note, and what is in its space does not go out. Moved into the space of a site it becomes a draft.');
+    if (this.store.kindOf(post) !== 'site') throw new Mistake(post.keptAs ? `That is a ${post.keptAs}, which is there to be used again and never goes out.` : 'That is a note, and what is in its space does not go out. Moved into the space of a site it becomes a draft.');
     return post;
   }
 
@@ -477,7 +481,7 @@ export class Agents {
   /** How far along it is, where that is said. */
   private stageOf(post: Post): Stage | null {
     const space = this.store.get('space', post.space);
-    return space && hasSteps(space) && !post.live && !post.archivedAt ? post.stage : null;
+    return space && hasSteps(space) && !post.keptAs && !post.live && !post.archivedAt ? post.stage : null;
   }
 
   private describe(post: Post) {
@@ -498,7 +502,8 @@ export class Agents {
     const stage = this.stageOf(post);
     const own = fieldsOf(space);
     const said = stage ? { stage } : {};
-    const place = space && isByHand(space) ? { under: post.under || null, order: post.order, notes_under: this.store.list('post').filter(({ under }) => under === post.id).length } : {};
+    const place = space && isByHand(space) && !post.keptAs ? { under: post.under || null, order: post.order, notes_under: this.store.list('post').filter(({ under }) => under === post.id).length } : {};
+    if (post.keptAs) return { ...common, kind: post.keptAs };
     if (space?.kind !== 'site') {
       return { ...common, kind: 'note' as const, ...(post.archivedAt ? { status: 'archived' as const } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks, ...(post.shared.code ? { code: post.shared.code } : {}) } };
     }
@@ -545,24 +550,24 @@ export class Agents {
       seo_title: string('Only when search results should not say the title.'),
       seo_description: string('Only when search results should not say the excerpt.'),
       slug: string('The last part of the address, one for all languages. Words joined by hyphens.'),
-      tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, the main one first. New names become new tags; look at list_tags before making one.' },
-      featured: flag('Kept at the top of lists.'),
-      visibility: string('page: for everybody, but no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it.', { enum: [...VISIBILITIES] }),
+      tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, the main one first. New names become new tags; look at list_tags first.' },
+      featured: flag('At the top of lists.'),
+      visibility: string('page: no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it.', { enum: [...VISIBILITIES] }),
       stage: string('How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does.', { enum: [...STAGES] }),
-      deferred: string('Puts a draft out of the way: a day such as 2026-05-01 on which it comes back by itself, or "someday". Empty brings it back now.'),
+      deferred: string('Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now.'),
       share_image: string('The cover: address of the picture for lists, link previews and the top of the page.'),
       share_image_alt: string('What it shows.'),
       share_image_caption: string('The line under it. May hold [links](https://…).'),
       share_image_by: { type: ['object', 'null'], properties: { name: string('Whose picture it is.'), url: string('Where they are found.') }, description: 'Comes by itself from find_photos.' },
       authors: list('Names from get_settings, in their order.'),
       published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone.'),
-      space: string('Where it is kept: id or name. Moved into a site\'s space a note becomes a draft. What lies under it comes along to a space sorted by hand, and stays behind for one sorted by date.'),
+      space: string('Where it is kept: id or name. Moved into a site\'s space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date.'),
       under: string('In a space sorted by hand: the id of its parent. Empty for the top.'),
-      order: { type: 'number', description: 'In a space sorted by hand: among those beside it, the lowest first.' },
+      order: { type: 'number', description: 'In a space sorted by hand: the lowest first.' },
       canonical: string('Where this text first appeared, if elsewhere.'),
       noindex: flag('Ask search engines to leave it out.'),
-      translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text but is not published.' },
-      sheet: { type: ['object', 'null'], description: 'Its pages as PDF or Word: paper, font, size, columns, cover, contents, header and more. {} tells all it takes.' },
+      translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished.' },
+      sheet: { type: ['object', 'null'], description: 'Its pages as PDF or Word: paper, size, columns, cover, header and more. {} tells all it takes.' },
       ...(own.length ? { fields: { type: 'object', description: `What the site asks of its posts besides, by name. Those left out stay, an empty one is taken away. ${own.map(([space, fields]) => `${own.length > 1 ? `${nameOf(this.store, space)}: ` : ''}${fields.map(describeField).join('; ')}.`).join(' ')}` } } : {}),
       ...(comments ? { comments: string('Who may comment.', { enum: ['open', 'verified', 'closed'] }) } : {}),
       ...(credits ? {
@@ -578,13 +583,14 @@ export class Agents {
         name: 'list_posts',
         description: 'Posts and notes with their fields, the last changed first. link leads to one from another text, [words](link): readers get its public address, also when that changes.',
         needs: 'read',
-        properties: { space: string('Only in this one: id or name.'), under: string('Only those right under this one. Empty for those at the top.'), status: string('Only posts that are this. deferred: drafts the owner put off for now. archived: also notes.', { enum: ['draft', 'deferred', 'published', 'archived'] }), stage: string('Only drafts this far along.', { enum: [...STAGES] }), changed_since: string('Only what changed after this time, such as 2026-05-01T09:00:00Z.'), query: string('Words in the title, slug or text.'), limit: { type: 'integer', description: '50 when left out.' } },
+        properties: { space: string('Only in this one: id or name.'), under: string('Only those right under this one. Empty for those at the top.'), status: string('deferred: drafts the owner put off. archived: also notes.', { enum: ['draft', 'deferred', 'published', 'archived'] }), stage: string('Only drafts this far along.', { enum: [...STAGES] }), kept_as: string('Templates to begin a post from, or snippets to put into one.', { enum: [...KEPT_AS] }), changed_since: string('Only what changed after this time, such as 2026-05-01T09:00:00Z.'), query: string('Words in the title, slug or text.'), limit: { type: 'integer', description: '50 when left out.' } },
         run: (input) => {
           const space = input.space === undefined ? null : spaceOf(this.store, input.space, agent).id;
           const since = input.changed_since === undefined ? 0 : Date.parse(String(input.changed_since));
           if (Number.isNaN(since)) throw new Mistake('changed_since is not a time. Give it such as 2026-05-01T09:00:00Z.');
           const words = String(input.query ?? '').toLowerCase().split(/\s+/u).filter(Boolean);
           const posts = this.posts(agent)
+            .filter((post) => post.keptAs === input.kept_as)
             .filter((post) => (space === null || post.space === space) && (input.under === undefined || post.under === input.under))
             .filter((post) => !since || Date.parse(post.updatedAt) > since)
             .filter((post) => (input.status ? this.statusOf(post) === input.status : !post.archivedAt))
@@ -634,19 +640,31 @@ export class Agents {
         name: 'create_post',
         description: 'A new draft, which nobody but the owner sees until it is published; or a new note, when space is one for notes.',
         needs: 'write',
-        properties: { ...FIELDS, markdown: string('The text.'), lang: LANG },
+        properties: { ...FIELDS, markdown: string('The text.'), lang: LANG, from: string('A template to begin a new one from.'), kept_as: string('Makes a new template or snippet. {date} and {author} in it are filled in when used.', { enum: [...KEPT_AS] }) },
         required: ['title'],
         run: (input) => {
-          const lang = input.lang === undefined ? readsLike(languages, `${String(input.title)}\n${wordsOf(this.texts.piece(String(input.markdown ?? '')))}`) ?? languages[0]! : String(input.lang);
+          const from = input.from === undefined ? null : this.post({ post: input.from }, agent);
+          if (from && from.keptAs !== 'template') throw new Mistake(`"${from.title}" is no template. list_posts shows them with kept_as.`);
+          const lang = from && input.lang === undefined ? from.lang : input.lang === undefined ? readsLike(languages, `${String(input.title)}\n${wordsOf(this.texts.piece(String(input.markdown ?? '')))}`) ?? languages[0]! : String(input.lang);
           if (!languages.includes(lang)) throw new Mistake(`Posts here come in ${languages.join(', ')}.`);
           const id = crypto.randomUUID();
           const set = this.readField(input, null, lang, agent);
           set.space ??= this.homeOf(set.under, agent);
           if (!set.space) throw new Mistake('There is no space to write in. Ask the owner to let you into one.');
-          const langs = this.store.kindOf({ space: set.space }) === 'site' ? newLangs(this.store.settings, lang) : { lang, langs: [] };
-          this.change({ model: 'post', record: id, op: 'create', set: { ...langs, ...set } }, agent);
+          if (input.kept_as !== undefined) set.keptAs = input.kept_as as KeptAs;
+          const langs = from?.lang === lang ? { lang, langs: from.langs } : this.store.kindOf(set as Post) === 'site' ? newLangs(this.store.settings, lang) : { lang, langs: [] };
+          const home = this.store.get('space', set.space);
+          const zone = home ? placesOf(home).zone : '';
+          const blanks = (to: string) => blanksFor({ authors: set.authors ?? [] }, this.store.settings, to, zone);
+          this.change({ model: 'post', record: id, op: 'create', set: { ...(from ? begunAs(from, from.space === set.space, (text, to) => fill(text, blanks(to))) : {}), ...langs, ...set } }, agent);
           const post = this.store.get('post', id)!;
           this.present({ by: agent.name, post: id, doing: 'writing' });
+          if (from) for (const to of langsOf(post)) if (langsOf(from).includes(to) || to === lang) {
+            if (to === lang && input.markdown) continue;
+            const said = filled(this.texts.read(this.store.doc(bodyId(from, langsOf(from).includes(to) ? to : from.lang))).toJSON() as JSONContent, blanks(to));
+            const change = this.texts.difference(this.store.doc(bodyId(post, to)), ProseMirrorNode.fromJSON(this.texts.schema, said));
+            if (change) this.store.write(bodyId(post, to), change, agent.name);
+          }
           if (input.markdown) {
             this.write(post, lang, agent, () => String(input.markdown), null);
             this.saw(post, lang, agent, String(input.markdown));
@@ -859,7 +877,7 @@ export class Agents {
         outside: true,
         description: 'Puts the post, or the changes made since it went out, before readers. Without the permission for it this asks the owner instead.',
         needs: 'publish',
-        properties: { post: POST, at: string('Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty takes back a time that was set.'), already_out: flag('For a post brought here that readers have at its address already: counts it as published on its published_at, and calls no site.'), note: string('For the owner: what changed and why it is ready.') },
+        properties: { post: POST, at: string('Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty takes that back.'), already_out: flag('For a post readers have at its address already: counts it as published on its published_at, and calls no site.'), note: string('For the owner: what changed and why it is ready.') },
         required: ['post'],
         // It waits with the post, where the owner looks it over and sends it out themselves.
         ask: (input) => {

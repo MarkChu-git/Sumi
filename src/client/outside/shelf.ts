@@ -2,7 +2,7 @@
 // all look alike, whoever they came from.
 
 import type { BlockFields } from '#core/shared/blocks/define.ts';
-import type { Author, PictureBy, Stage } from '#core/shared/model.ts';
+import type { Author, KeptAs, PictureBy, Stage } from '#core/shared/model.ts';
 import type { PageSetup } from '#core/shared/sheet.ts';
 
 export interface Incoming {
@@ -36,6 +36,8 @@ export interface Incoming {
   /** How far along a draft was, and whether it was put off. */
   stage?: Stage;
   deferred?: string;
+  /** No post, but kept here to be used again. */
+  keptAs?: KeptAs;
   cover: { src: string; alt: string; caption: string; by: PictureBy | null };
   publishedAt: string | null;
   /** Readers have it already. */
