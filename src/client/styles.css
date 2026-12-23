@@ -2235,6 +2235,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
     .app[data-side] .veil { background: var(--ground); }
     .veil .tint { background-color: var(--ground); }
   }
+  .app:not([data-side]) .veil .tint { background-color: var(--page); }
   /* One sheet of paper from edge to edge, behind the browser's bars too. It scrolls as a whole, so that they draw back. */
   html { background: var(--page); scroll-padding-top: calc(var(--head) + 12px); }
   body { background: var(--page); }

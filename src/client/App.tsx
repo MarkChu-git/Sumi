@@ -54,6 +54,13 @@ export function App() {
   const route = useRoute();
   const narrow = useMedia(NARROW);
   const [drawer, setDrawer] = React.useState(false);
+  // Safari keeps the last colour it took from the strips behind its bars. So they stay for a moment after the sidebar closes, in the colour of the page.
+  const [tinted, setTinted] = React.useState(false);
+  React.useEffect(() => {
+    if (drawer) { setTinted(true); return; }
+    const gone = window.setTimeout(() => setTinted(false), 400);
+    return () => window.clearTimeout(gone);
+  }, [drawer]);
   const [side, setSide] = useKept('side', true);
   const [width, setWidth] = useWidth('side', SIDE);
   const [peek, setPeek] = React.useState(false);
@@ -149,7 +156,7 @@ export function App() {
       <Tab />
       <button type="button" className="button button-main skip" onClick={() => (sheet.current!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? sheet.current!).focus()}>{t('Skip to content')}</button>
       <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
-        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{drawer && <Tint />}</div>}
+        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{(drawer || tinted) && <Tint />}</div>}
         {!narrow && !side && !peek && <Peek onPeek={() => setPeek(true)} />}
         <div
           className="side"
