@@ -301,9 +301,9 @@ export interface Operations {
     share_image?: string;
     /** What the cover shows. */
     share_image_alt?: string;
-    /** What is written under the cover. */
+    /** The line under it. May hold [links](https://…). */
     share_image_caption?: string;
-    /** Filled in by itself for a picture from find_photos. */
+    /** Comes by itself from find_photos. */
     share_image_by?: {
       /** Whose picture it is. */
       name?: string;
@@ -889,9 +889,9 @@ export interface Operations {
     share_image?: string;
     /** What the cover shows. */
     share_image_alt?: string;
-    /** What is written under the cover. */
+    /** The line under it. May hold [links](https://…). */
     share_image_caption?: string;
-    /** Filled in by itself for a picture from find_photos. */
+    /** Comes by itself from find_photos. */
     share_image_by?: {
       /** Whose picture it is. */
       name?: string;

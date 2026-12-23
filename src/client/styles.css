@@ -1360,13 +1360,6 @@ textarea.title::placeholder { opacity: 0.45; }
 .cover { position: relative; margin-bottom: 24px; }
 .cover img { --round: 10px; display: block; width: 100%; aspect-ratio: 2.35; border-radius: 10px; background: var(--hover); object-fit: cover; }
 .cover-bad { padding: 20px; border-radius: 10px; background: var(--hover); color: var(--ink-2); overflow-wrap: anywhere; }
-.cover .ed-caption { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.8em; }
-.cover .ed-caption .area { width: auto; max-width: 100%; text-align: center; }
-.cover .ed-caption .area:placeholder-shown { opacity: 0; transition: opacity var(--quick); }
-.cover:is(:hover, :focus-within) .ed-caption .area:placeholder-shown { opacity: 1; }
-/* While there is no caption, whose picture it is stands in the middle by itself. */
-.cover .ed-caption:has(> .area:placeholder-shown + span) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-.cover .ed-caption:has(> span) > .area:placeholder-shown { justify-self: end; width: max-content; max-width: none; white-space: nowrap; }
 
 .ed { position: relative; }
 /* Its own edge reaches the text, so nothing lies between the two. */
@@ -1610,15 +1603,17 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 }
 
 /* One line under a cover, a picture, a gallery, a film: the same everywhere. */
-.ed-caption { min-height: 21px; margin: 10px 0 0; font: 420 13.5px/21px var(--sans); color: var(--ink-3); text-align: center; }
+.ed-caption { min-height: 21px; margin: 10px 0 0; font: 420 13.5px/21px var(--sans); color: var(--ink-3); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.ed-caption .ed-line { white-space: pre-wrap; }
 /* One that is not there leaves no more room than a gap between blocks. */
 .ed-card:not(.ed-inside .ed-card):has(> .ed-caption[data-empty]) { margin-bottom: 4px; }
 .ed-caption a { text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .ed-caption a:hover { color: var(--ink-2); text-decoration-color: currentColor; }
 .ed-caption::before { content: var(--number, none); margin-inline-end: 0.5em; font-weight: 600; color: var(--ink-2); }
 .ed-caption[data-empty] { position: relative; }
-.ed-caption[data-empty]::before { content: var(--number, attr(data-placeholder)); position: absolute; inset-inline: 0; margin: 0; opacity: var(--numbered, 0); pointer-events: none; transition: opacity var(--quick); }
-.ed-card:is(:hover, [data-selected]) .ed-caption[data-empty]::before, .ed-inside .ed-caption[data-empty]::before { opacity: var(--numbered, 0.75); }
+.ed-caption[data-empty]::before { content: var(--number, attr(data-placeholder)); position: absolute; inset-inline: 0; margin: 0; font-weight: 420; color: inherit; opacity: var(--numbered, 0); pointer-events: none; transition: opacity var(--quick); }
+[data-numbered] .ed-caption[data-empty]::before { font-weight: 600; color: var(--ink-2); }
+.ed-card:is(:hover, [data-selected]) .ed-caption[data-empty]::before, .cover:is(:hover, :focus-within) .ed-caption[data-empty]::before, .ed-inside .ed-caption[data-empty]::before { opacity: var(--numbered, 0.75); }
 
 /* What can be done with a card. Waits a moment, so that passing over is not asking. */
 .ed-tools { position: absolute; z-index: 3; top: 10px; right: 10px; display: flex; gap: 1px; padding: 3px; border-radius: 9px; background: var(--raise); box-shadow: var(--shadow); font-family: var(--sans); opacity: 0; visibility: hidden; transition: opacity 40ms, visibility 0s 40ms; }
