@@ -148,6 +148,7 @@ export function Write() {
       <Group name={t('Editing')}>
         <Row name={t('Focus mode')} icon="focus"><Tabs label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
         <SwitchRow name={t('Typewriter scrolling')} icon="keyboard" on={prefs.typewriter} onChange={(typewriter) => prefer({ typewriter })} />
+        <SwitchRow name={t('Floating tools')} icon="letter" on={prefs.tools} onChange={(tools) => prefer({ tools })} />
         <SwitchRow name={t('Word count')} icon="hash" on={prefs.count} onChange={(count) => prefer({ count })} />
         <SwitchRow name={t('Spell check')} icon="spell" on={prefs.spell} onChange={(spell) => prefer({ spell })} />
         <SwitchRow name={t('Smart punctuation')} icon="marks" on={prefs.quotes} onChange={(quotes) => prefer({ quotes })} />

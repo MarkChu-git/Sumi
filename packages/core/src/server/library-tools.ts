@@ -94,6 +94,8 @@ const orNone = (description: string, more: object = {}) => ({ type: ['string', '
 const LIKES = {
   accent: ['accent', orNone('#rrggbb, empty for plain ink, or null for the one of the library.')],
   opens: ['opens', string('What is there when Inkstone is opened.', { enum: ['last', 'all', 'waiting', 'new'] })],
+  help_buttons: ['asks', flag('The question marks that open the manual.')],
+  sidebar_hides: ['hidden', { type: 'array', items: { type: 'string' }, description: 'What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space.' }],
   list_is_dense: ['dense', flag('Posts lie closer together in the list.')],
   list_covers: ['covers', flag('Their covers.')],
   list_excerpts: ['openings', flag('How each begins.')],
@@ -109,6 +111,7 @@ const LIKES = {
   length: ['count', flag('How long the text is, over it.')],
   spelling: ['spell', flag('Marks words the browser does not know.')],
   smart_punctuation: ['quotes', flag('Straight quotes, -- and ... become what they stand for as they are typed.')],
+  floating_tools: ['tools', flag('The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them.')],
   author: ['author', orNone('The id of who a new post is by, or null for the first of them.')],
 } satisfies Named<Prefs>;
 /** Fields by the names an agent knows them by. */
