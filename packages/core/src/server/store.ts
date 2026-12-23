@@ -4,12 +4,13 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 
 import * as Y from 'yjs';
 
+import { contains } from '../../../merge/src/index.ts';
+import { lostIn, overruledBy, takesAway } from '../../../merge/src/yjs.ts';
 import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TRASH_DAYS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
-import { bring, holds, pick, wentOn } from '../shared/merge.ts';
+import { mergeRecord, pick, rebase } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import { pastOf, SPELL_MS, type Past } from '../shared/past.ts';
 import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
-import { lostIn, overruledBy, takesAway } from '../shared/text/lost.ts';
 import type { Database } from './db.ts';
 
 type Fields = Record<string, unknown>;
@@ -155,8 +156,9 @@ export class Store {
     return this.db.query('SELECT 1 FROM records WHERE model = ? AND id = ?').get(model, id) !== null;
   }
 
-  /** What a post is there for. One whose space is nowhere to be found stays in. */
-  kindOf(post: Pick<Post, 'space'>): Space['kind'] {
+  /** What a post is there for. One whose space is nowhere to be found stays in, and so does what is kept to be used again. */
+  kindOf(post: Pick<Post, 'space' | 'keptAs'>): Space['kind'] {
+    if (post.keptAs) return 'notes';
     return post.space === LENT.site ? 'site' : this.get('space', post.space)?.kind ?? 'notes';
   }
 
@@ -226,11 +228,11 @@ export class Store {
   }
 
   /** What a change comes to, when others changed the same since its writer looked. */
-  private brought(tx: Tx, mine: Fields, record: Fields | null): Pick<ReturnType<typeof bring>, 'set' | 'over'> {
+  private brought(tx: Tx, mine: Fields, record: Fields | null): Pick<ReturnType<typeof mergeRecord>, 'set' | 'over'> {
     if (tx.op !== 'update' || !record || typeof tx.was !== 'object' || tx.was === null) return { set: mine, over: {} };
     // Written offline long before what stands here now, it gives way.
     const older = (field: string) => { const { at } = this.lastWord(tx.model, tx.record, field) ?? {}; return Boolean(at) && Date.parse(tx.at) + AT_ONCE_MS < Date.parse(at!); };
-    const both = bring(tx.was, mine, record, older);
+    const both = mergeRecord(tx.was, mine, record, older);
     // Two that will do can make one that is too long.
     for (let read = readFields(tx.model, both.set); 'bad' in read; read = readFields(tx.model, both.set)) both.set[read.bad] = mine[read.bad];
     return both;
@@ -264,7 +266,7 @@ export class Store {
     }
     const had = tx.was ?? {};
     const made = before && before.part > (tx.from ?? -1) ? toAction(before).made : null;
-    if (made) tx = { ...tx, was: wentOn(made, had) };
+    if (made) tx = { ...tx, was: rebase(made, had) };
     const read = readFields(tx.model, tx.set);
     if ('bad' in read) return { refused: read.bad };
     if (tx.model === 'post' && read.fields.tags) read.fields.tags = this.oneOfEach(read.fields.tags as string[]);
@@ -542,24 +544,28 @@ export class Store {
   private canLieUnder(id: string, under: string, space: string): boolean {
     if (!under) return true;
     const above = this.get('post', under);
+    if (above?.keptAs) return false;
     return this.isByHand(space) && above?.space === space && under !== id && !below(this.list('post'), id).some((post) => post.id === under);
   }
 
   /** One begun offline is taken in even if the place it was meant for is gone. */
   private house(id: string, post: Post): void {
     if (!this.get('space', post.space)) post.space = MAIN;
-    if (!this.canLieUnder(id, post.under, post.space)) post.under = '';
+    if (post.keptAs || !this.canLieUnder(id, post.under, post.space)) post.under = '';
   }
 
   /** Adds to `set` what a move brings with it, and moves what lies under the post. */
   private move(post: Post, set: Fields, by: string): { refused: string } | { along: SyncAction[] } {
     const space = String(set.space ?? post.space);
+    // What it is was said when it was begun: a post that others lie under or readers have cannot turn into something else.
+    if ('keptAs' in set && set.keptAs !== post.keptAs) return { refused: 'keptAs' };
+    if (post.keptAs && set.under) return { refused: 'under' };
     if (space === post.space) return 'under' in set && !this.canLieUnder(post.id, String(set.under), space) ? { refused: 'under' } : { along: [] };
     if (!this.get('space', space)) return { refused: 'space' };
     const inside = this.isByHand(space) ? below(this.list('post'), post.id) : [];
     if ([post, ...inside].some(({ live }) => live)) return { refused: 'live' };
     if (!('under' in set) || !this.canLieUnder(post.id, String(set.under), space)) set.under = '';
-    const goesOut = this.kindOf({ space }) === 'site';
+    const goesOut = this.kindOf({ ...post, space }) === 'site';
     const slug = goesOut ? this.slugsFor(space) : () => ({});
     Object.assign(set, settle(post, goesOut), slug({ ...post, ...set } as Post));
     if (this.isByHand(space)) return { along: inside.map((one) => this.change('post', one.id, { space, ...settle(one, goesOut), ...slug(one) }, by, null)) };
@@ -609,9 +615,9 @@ export class Store {
     const lang = name === 'own' ? undefined : part;
     const body = lang ? `${post}:${lang}` : post;
     const open = this.list('remark').filter((remark) => remark.post === post && remark.by === by && remark.wish?.field === field && !remark.closed);
-    if (open.some(({ wish }) => holds(wish!.words, words))) return [];
+    if (open.some(({ wish }) => contains(wish!.words, words))) return [];
     // Somebody who types on says all of it again.
-    return [...open.filter(({ wish }) => holds(words, wish!.words)).map(({ id }) => this.change('remark', id, { closed: 'left' }, by, null)), this.insert('remark', crypto.randomUUID(), { ...NEW_REMARK, by, guest: null, heard: null, post, body, wish: { field, words } }, by)];
+    return [...open.filter(({ wish }) => contains(words, wish!.words)).map(({ id }) => this.change('remark', id, { closed: 'left' }, by, null)), this.insert('remark', crypto.randomUUID(), { ...NEW_REMARK, by, guest: null, heard: null, post, body, wish: { field, words } }, by)];
   }
   /** The same for an agent. */
   beside(post: string, field: string, words: string, by: string): void {

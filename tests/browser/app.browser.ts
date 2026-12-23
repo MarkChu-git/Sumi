@@ -1,5 +1,7 @@
 // What people do most: write, find it again, put it out, look around.
 
+import type { Page } from '@playwright/test';
+
 import { SECTIONS } from '../../src/client/route.ts';
 import { expect, test, textOf } from './page.ts';
 
@@ -47,7 +49,10 @@ test('a post is written, kept, put out and read', async ({ inside: page }) => {
   await page.keyboard.press('Enter');
   await page.keyboard.type('And a quotation.');
   await expect(textOf(page).locator('blockquote')).toContainText('And a quotation.');
-  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  const saved = page.getByRole('button', { name: 'Saved' });
+  await expect(saved).toBeVisible();
+  // It stands in the line at the top, not over what is under it.
+  expect((await saved.boundingBox())!.height).toBeLessThan(40);
   await page.reload();
   await expect(textOf(page)).toContainText('Some words.');
 
@@ -57,6 +62,58 @@ test('a post is written, kept, put out and read', async ({ inside: page }) => {
   await page.goto('/read');
   await page.getByRole('link', { name: 'A quiet title' }).first().click();
   await expect(page.locator('body')).toContainText('And a quotation.');
+});
+
+test('lines stand in the middle, and words are found and replaced', async ({ inside: page }) => {
+  await page.goto('/drafts');
+  await page.getByRole('main').waitFor();
+  await page.keyboard.press('c');
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Aligned');
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('The rain came. The rain went.');
+  await page.keyboard.press('Shift+Home');
+  await page.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitem', { name: 'Align' }).click();
+  await page.getByRole('menuitemradio', { name: 'Align centre' }).click();
+  await expect(text.locator('p').first()).toHaveCSS('text-align', 'center');
+  // As a heading it stays there, and so does the line after it until Backspace.
+  await page.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitemradio', { name: 'Heading 1' }).click();
+  await expect(text.locator('h2')).toHaveCSS('text-align', 'center');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(text.locator('p').first()).toHaveCSS('text-align', 'center');
+  await page.keyboard.press('Backspace');
+  await expect(text.locator('p').first()).not.toHaveCSS('text-align', 'center');
+  await page.keyboard.type('/right');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- ');
+  await expect(text.locator('li p')).not.toHaveCSS('text-align', 'right');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('replace');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Find', exact: true })).toBeFocused();
+  await page.keyboard.type('rain');
+  await page.getByRole('textbox', { name: 'Replace with' }).fill('snow');
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(text).toContainText('The snow came. The snow went.');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text).toContainText('The rain came. The rain went.');
+});
+
+test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+  await page.goto('/p/demo-everything');
+  await textOf(page).getByText('A line in the middle').dblclick({ position: { x: 170, y: 12 } });
+  const bar = page.getByRole('toolbar', { name: 'Formatting' });
+  await expect(bar.getByRole('button', { name: 'Comment' })).toBeInViewport({ ratio: 1 });
+  await expect(bar.getByRole('button', { name: 'Text style' })).toBeInViewport({ ratio: 1 });
+  await context.close();
 });
 
 test('every kind of content opens', async ({ inside: page }) => {
@@ -73,8 +130,22 @@ test('every page of the settings opens', async ({ inside: page }) => {
   }
 });
 
+test('what takes the room is told by space and by post, and a large picture gets smaller', async ({ inside: page }) => {
+  await page.goto('/settings/data');
+  const pictures = page.locator('.set-row', { hasText: 'Large pictures' });
+  await pictures.getByRole('button', { name: 'Compress' }).click();
+  await expect(page.getByText(/^Freed /u)).toBeVisible();
+  await expect(pictures).toHaveCount(0);
+  const space = page.locator('.use-room').first();
+  await space.getByRole('button').first().click();
+  const post = space.getByRole('link').first();
+  const title = await post.locator('b').innerText();
+  await post.click();
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(title);
+});
+
 test('every list opens', async ({ inside: page }) => {
-  for (const at of ['/waiting', '/drafts', '/deferred', '/published', '/archived', '/tags', '/trash', '/s/demo-notes']) {
+  for (const at of ['/waiting', '/drafts', '/deferred', '/published', '/archived', '/tags', '/templates', '/trash', '/s/demo-notes']) {
     await page.goto(at);
     await expect(page.getByRole('main')).not.toBeEmpty();
   }
@@ -97,6 +168,44 @@ test('what stands beside a post opens', async ({ inside: page }) => {
   }
 });
 
+test('a post begins as a template, and a part of it is kept and put in again', async ({ inside: page }) => {
+  await page.goto('/');
+  await page.getByRole('main').waitFor();
+  await page.keyboard.press('c');
+  await page.getByRole('button', { name: 'Template', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Homework' }).click();
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Homework');
+  await expect(textOf(page)).toContainText('Question 1');
+  await expect(textOf(page)).not.toContainText('{date}');
+  // Nothing to begin any more.
+  await expect(page.getByRole('button', { name: 'Template', exact: true })).toHaveCount(0);
+
+  await textOf(page).getByRole('heading', { name: 'Question 2' }).click({ clickCount: 3 });
+  await page.getByRole('button', { name: 'Save as snippet' }).click();
+  await page.getByRole('textbox', { name: 'Name of the snippet' }).fill('Another question');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Snippet saved')).toBeVisible();
+  await textOf(page).locator('p').last().click();
+  await page.keyboard.type('/another');
+  await page.getByRole('option', { name: 'Another question' }).click();
+  await expect(textOf(page).getByRole('heading', { name: 'Question 2' })).toHaveCount(2);
+
+  await page.goto('/templates');
+  await expect(page.getByRole('main').getByRole('link')).toHaveText(['Field note, {date}', 'Another question', 'How it was measured', 'Sign-off']);
+  await page.goto('/drafts');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Homework' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Another question' })).toHaveCount(0);
+});
+
+test('a post is kept as a template to begin others as', async ({ inside: page }) => {
+  await page.goto('/p/demo-ready');
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Save as template' }).click();
+  await page.getByRole('button', { name: 'Open' }).click();
+  await expect(page.getByText('are filled in when used')).toBeVisible();
+  await expect(page.locator('.head').getByRole('button', { name: 'Publish' })).toHaveCount(0);
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true });
   test('a post opens and can be written in', async ({ inside: page }) => {
@@ -104,6 +213,75 @@ test.describe('on a phone', () => {
     await page.keyboard.type('Hello. ');
     await expect(textOf(page)).toContainText('Hello.');
   });
+
+  test('the text has a size of its own there', async ({ inside: page, browser, baseURL }) => {
+    const size = (of: Page) => of.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text'));
+    await page.goto('/settings/write');
+    const slide = page.getByRole('slider', { name: 'Font size' });
+    await slide.fill('18');
+    await expect.poll(() => size(page)).toBe('18px');
+    const desk = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, storageState: await page.context().storageState() });
+    const there = await desk.newPage();
+    await there.goto('/settings/write');
+    await expect(there.getByRole('slider', { name: 'Font size' })).toHaveValue('16');
+    await there.getByRole('slider', { name: 'Font size' }).fill('20');
+    await expect.poll(() => size(there)).toBe('20px');
+    await desk.close();
+    await page.reload();
+    await expect(slide).toHaveValue('18');
+  });
+
+  test('the settings are a list, and back leads the way one came', async ({ inside: page }) => {
+    await page.goto('/drafts');
+    await page.goto('/settings');
+    const main = page.getByRole('main');
+    const back = page.locator('.head').getByRole('button').first();
+    await main.getByRole('link', { name: 'Blocks' }).click();
+    await expect(page).toHaveURL(/\/settings\/blocks$/u);
+    await back.click();
+    await expect(page).toHaveURL(/\/settings$/u);
+    // Straight to a page inside, as from a link in the manual: back still goes to the list.
+    await page.goto('/settings/blocks/book');
+    await back.click();
+    await expect(page).toHaveURL(/\/settings\/blocks$/u);
+    await back.click();
+    await expect(page).toHaveURL(/\/settings$/u);
+  });
+});
+
+test('a new block of code begins in the language chosen last', async ({ inside: page }) => {
+  const block = textOf(page).locator('.ed-code', { hasText: 'as it is' });
+  const kind = block.locator('.ed-code-kind');
+  const add = async (post: string) => {
+    await page.goto(`/p/${post}`);
+    await textOf(page).focus();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/code');
+    await page.getByRole('option', { name: 'Code block' }).click();
+    await page.keyboard.type('as it is');
+  };
+  await add('demo-rain');
+  await expect(kind).toHaveText('Plain text');
+  await kind.click();
+  await page.keyboard.type('pyth');
+  await page.keyboard.press('Enter');
+  await expect(kind).toHaveText('Python');
+  // The shortcut that makes one unmakes one, whatever language that is in.
+  const other = textOf(page).locator('.ed-code', { hasNotText: 'as it is' });
+  await expect(other.locator('.ed-code-kind')).toHaveText('JavaScript');
+  // It stays where it is while a hand comes for it.
+  await page.mouse.move(2, 2);
+  const at = (await other.locator('.ed-code-kind').boundingBox())!.x;
+  await other.hover();
+  await expect(other.getByRole('button', { name: 'Copy' })).toHaveCSS('opacity', '1');
+  expect((await other.locator('.ed-code-kind').boundingBox())!.x).toBe(at);
+  await other.locator('pre').click();
+  await page.keyboard.press('ControlOrMeta+Shift+Backslash');
+  await expect(other).toHaveCount(0);
+  // It is known in every text.
+  await add('demo-asked');
+  await expect(kind).toHaveText('Python');
 });
 
 test('the line under a cover is one text, whose picture it is included', async ({ inside: page }) => {
@@ -131,12 +309,21 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await page.goto('/settings/write');
   const asks = page.locator('.sets .ask');
   await expect(asks).toHaveCount(1);
-  await page.getByRole('switch', { name: 'Floating tools' }).click();
+  const shown = page.locator('[data-name="Show"]').getByRole('button');
+  await expect(shown).toHaveText('All');
+  await shown.click();
+  await page.getByRole('menuitemcheckbox', { name: 'Floating tools' }).click();
+  await expect(shown).toHaveText('Word count');
+  await page.keyboard.press('Escape');
   await page.goto('/settings/look');
   await page.getByRole('switch', { name: 'Help buttons' }).click();
+  await page.getByRole('button', { name: 'Titles only' }).click();
   await page.goto('/settings/write');
-  await page.getByRole('switch', { name: 'Floating tools' }).waitFor();
+  await expect(shown).toHaveText('Word count');
   await expect(asks).toHaveCount(0);
+  await page.goto('/s/default');
+  await expect(page.locator('.entry-title').first()).toBeVisible();
+  await expect(page.locator('.entry-opening:visible')).toHaveCount(0);
 
   await page.goto('/p/demo-rain');
   await textOf(page).locator('p').nth(1).dblclick();
@@ -147,6 +334,117 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await page.keyboard.press('Escape');
   await expect(bar).toHaveCount(0);
   await expect(page.locator('.ed-insert')).toHaveCount(0);
+});
+
+test('in focus mode the line that is written stays where it is', async ({ inside: page }) => {
+  await page.goto('/settings/write');
+  await page.locator('[data-name="Focus mode"]').getByRole('button').click();
+  await page.getByRole('menuitemradio', { name: 'Sentence' }).click();
+  await page.goto('/p/demo-rain');
+  await textOf(page).focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  // As when pictures further up are still on their way.
+  await page.evaluate(() => { let grown = 0; setInterval(() => { document.querySelector<HTMLElement>('.meta')!.style.paddingBottom = `${grown += 3}px`; }, 40); });
+  const line = async (words: string) => {
+    await page.keyboard.press('Enter');
+    await page.keyboard.type(words);
+    // It glides there.
+    await page.waitForTimeout(500);
+    return (await textOf(page).getByText(words).boundingBox())!.y;
+  };
+  const first = await line('The first of them.');
+  for (const words of ['Then the second.', 'And a third.']) expect(Math.abs(await line(words) - first)).toBeLessThan(4);
+  // The others have stepped back.
+  await expect(textOf(page).locator('.now').first()).toContainText('And a third.');
+  await expect(textOf(page).locator('.now', { hasText: 'second' })).toHaveCount(0);
+});
+
+test('what is read out is ticked in one menu', async ({ inside: page }) => {
+  await page.goto('/settings/speech');
+  const range = page.locator('[data-name="What is read"]').getByRole('button');
+  const tick = (name: string) => page.getByRole('menuitemcheckbox', { name }).click();
+  await expect(range).toHaveText('Text and title');
+  await range.click();
+  // The menu stays for the next one.
+  await tick('Captions');
+  await tick('Tables');
+  await expect(range).toHaveText('Text and 3 more');
+  await tick('Title');
+  await page.keyboard.press('Escape');
+  // Seen at once, and sent one after another: a page read again before the last has gone would not have it.
+  await expect.poll(() => page.evaluate(() => fetch('/api/speech').then((answer) => answer.json()).then(({ choice }) => choice.reads.title))).toBe(false);
+  await page.reload();
+  await expect(range).toHaveText('Text, captions, and tables');
+});
+
+test('a shortcut gets other keys, and the usual ones back', async ({ inside: page }) => {
+  page.setDefaultTimeout(4000);
+  const own = (name: string) => page.locator(`.set-row[data-name="${name}"] .key-own`);
+  const has = (name: string, keys: string) => expect(own(name)).toHaveAccessibleName(`${name} ${keys}`);
+  const give = async (name: string, ...keys: string[]) => { await own(name).click(); for (const key of keys) await page.keyboard.press(key); };
+  // The guide leads there.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('?');
+  await page.getByRole('button', { name: 'Change shortcuts' }).click();
+  await expect(page).toHaveURL(/\/settings\/keys$/u);
+  await expect(page.getByRole('button', { name: 'Restore all' })).toHaveCount(0);
+
+  await give('Bold', 'Control+Alt+b');
+  await has('Bold', 'Ctrl Alt B');
+  await give('Sidebar', 'Escape');
+  await has('Sidebar', 'Ctrl \\');
+  await expect(page).toHaveURL(/\/settings\/keys$/u);
+  // A letter alone would be written, and what copies goes on copying.
+  await give('Underline', 'u');
+  await expect(page.getByText('Hold Ctrl or Alt with it')).toBeVisible();
+  await give('Underline', 'Control+c');
+  await expect(page.getByText('Ctrl C cannot be used')).toBeVisible();
+  await has('Underline', 'Ctrl U');
+  // Whoever has them already can change places.
+  await give('Italic', 'Control+Shift+h');
+  await expect(page.getByText('Ctrl Shift H is for “Highlight”')).toBeVisible();
+  await has('Italic', 'Ctrl I');
+  await page.getByRole('button', { name: 'Swap' }).click();
+  await has('Italic', 'Ctrl Shift H');
+  await has('Highlight', 'Ctrl I');
+  // One after the other.
+  await give('All posts', 'x', 'a');
+  await has('All posts', 'X A');
+  await give('New post or note', 'Control+Shift+o');
+  await has('New post or note', 'Ctrl Shift O');
+  // The server has it all, and a browser that forgot hears it from there.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('prefs-unsent'))).toBeNull();
+  await page.evaluate(() => localStorage.removeItem('prefs'));
+
+  await page.reload();
+  await has('Bold', 'Ctrl Alt B');
+  await page.keyboard.press('x');
+  await page.keyboard.press('a');
+  await expect(page).not.toHaveURL(/settings/u);
+  await page.goto('/p/demo-start');
+  const line = textOf(page).locator('p', { hasText: 'Written by hand' });
+  await textOf(page).focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Written by hand');
+  await expect(line).toHaveCount(1);
+  await page.keyboard.press('Shift+Home');
+  await page.keyboard.press('Control+b');
+  await expect(line.locator('strong')).toHaveCount(0);
+  await page.keyboard.press('Control+Alt+b');
+  await expect(line.locator('strong')).not.toHaveCount(0);
+  await page.keyboard.press('Control+i');
+  await expect(line.locator('mark')).not.toHaveCount(0);
+  await expect(line.locator('em')).toHaveCount(0);
+
+  await page.goto('/settings/keys');
+  await page.locator('.set-row[data-name="Bold"]').getByRole('button', { name: 'Restore' }).click();
+  await has('Bold', 'Ctrl B');
+  await has('Italic', 'Ctrl Shift H');
+  await page.getByRole('button', { name: 'Restore all' }).click();
+  await has('Italic', 'Ctrl I');
+  await has('All posts', 'G A');
+  await expect(page.getByRole('button', { name: 'Restore all' })).toHaveCount(0);
 });
 
 test('a row is left out of the sidebar and brought back', async ({ inside: page }) => {
@@ -177,6 +475,87 @@ test('a row is left out of the sidebar and brought back', async ({ inside: page 
   await expect(drafts.first()).toBeVisible();
 });
 
+test('what nobody needs is left out of the insert menu, and found by its name', async ({ inside: page }) => {
+  const offered = page.getByRole('listbox', { name: 'Insert' }).getByRole('option');
+  const row = (name: string) => offered.filter({ has: page.getByText(name, { exact: true }) });
+  const ask = async () => {
+    await textOf(page).focus();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/');
+  };
+  await ask();
+  // The menu stays for the next one.
+  for (const name of ['Gallery', 'Video']) {
+    await row(name).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Hide from menu' }).click();
+    await expect(row(name)).toHaveCount(0);
+  }
+  await expect(offered.nth(1)).toHaveText('Music');
+  await page.keyboard.type('gallery');
+  await expect(row('Gallery')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('prefs-unsent'))).toBeNull();
+  await page.reload();
+  await ask();
+  await expect(offered.nth(1)).toHaveText('Music');
+  await row('Music').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Show hidden' }).click();
+  await page.getByRole('menuitem', { name: 'Video' }).click();
+  await expect(offered.nth(1)).toHaveText('Video');
+
+  await page.goto('/settings/write');
+  const left = page.locator('[data-name="Hidden in insert menu"]');
+  await left.getByRole('button', { name: 'Show hidden' }).click();
+  await expect(left).toHaveCount(0);
+  await page.goto('/p/demo-start');
+  await ask();
+  await expect(offered.nth(1)).toHaveText('Gallery');
+});
+
+test('what was used last is near, and what was folded stays folded, in every browser', async ({ inside: page }) => {
+  const offered = page.getByRole('listbox', { name: 'Insert' }).getByRole('option');
+  const ask = async () => {
+    await textOf(page).focus();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/');
+  };
+  await page.goto('/p/demo-rain');
+  await textOf(page).waitFor();
+  await ask();
+  await expect(offered.first()).toHaveText('Picture');
+  for (const name of ['Divider', 'Callout']) {
+    await offered.filter({ hasText: name }).click();
+    await ask();
+  }
+  // In the order of the menu, and not of their use.
+  await expect(offered.nth(0)).toHaveText('Callout');
+  await expect(offered.nth(1)).toHaveText(/^Divider/u);
+  await expect(offered.nth(2)).toHaveText('Picture');
+  await expect(offered.nth(2)).toHaveAttribute('data-apart', 'true');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.getByRole('button', { name: 'Phone' }).click();
+  await page.getByRole('button', { name: 'Back to writing' }).first().click();
+  const notes = page.locator('.side-group', { has: page.locator('a[href="/s/demo-notes"]') });
+  await notes.locator('.side-space').hover();
+  await notes.locator('.side-space [aria-expanded]').click();
+  await expect(notes.locator('.side-note')).toHaveCount(0);
+  await page.waitForTimeout(600);
+
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/p/demo-asked');
+  await textOf(page).waitFor();
+  await expect(notes.locator('.side-space [aria-expanded]')).toHaveAttribute('aria-expanded', 'false');
+  await ask();
+  await expect(offered.first()).toHaveText('Callout');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByRole('button', { name: 'Phone' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('a browser that forgot begins as it was left', async ({ inside: page }) => {
   await page.goto('/settings/look');
   await page.getByRole('button', { name: 'Dark' }).click();
@@ -194,4 +573,63 @@ test('a browser that forgot begins as it was left', async ({ inside: page }) => 
   await expect(root).toHaveAttribute('data-theme', 'dark');
   await expect(root).toHaveAttribute('data-scale', 'large');
   await expect(page.getByRole('separator', { name: 'Width' })).toHaveAttribute('aria-valuenow', '264');
+});
+
+test('a text is seen on pages while it is written, and saved as a PDF', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.locator('.views').getByRole('button', { name: 'PDF' }).click();
+  const first = page.getByRole('img', { name: /^Page 1 of \d+$/u });
+  await expect(first).toBeVisible({ timeout: 30_000 });
+  // Drawn, and again with what is written now.
+  const ink = () => first.evaluate((canvas: HTMLCanvasElement) => {
+    const small = document.createElement('canvas');
+    small.width = 80; small.height = 113;
+    const pen = small.getContext('2d')!;
+    pen.drawImage(canvas, 0, 0, 80, 113);
+    return pen.getImageData(0, 0, 80, 113).data.reduce((sum, value) => sum + 255 - value, 0);
+  });
+  await expect.poll(ink).toBeGreaterThan(1000);
+  const before = await ink();
+  await textOf(page).click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.insertText('Many more words than there were, so that the page is another one. '.repeat(4));
+  await expect.poll(ink).not.toBe(before);
+  // Set up otherwise, the page has another shape.
+  const shape = () => first.evaluate((canvas) => canvas.clientHeight / canvas.clientWidth);
+  expect(await shape()).toBeCloseTo(297 / 210, 1);
+  await page.getByRole('button', { name: 'Page setup' }).click();
+  await page.getByRole('button', { name: 'A4' }).click();
+  await page.getByRole('menuitemradio', { name: 'Letter' }).click();
+  await expect.poll(shape).toBeCloseTo(279.4 / 215.9, 2);
+  await page.getByRole('switch', { name: 'Two columns' }).click();
+  await expect(page.getByRole('switch', { name: 'Two columns' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  const saved = page.waitForEvent('download');
+  await page.locator('.views').getByRole('button', { name: 'Download' }).click();
+  expect((await saved).suggestedFilename()).toMatch(/\.pdf$/u);
+});
+
+test('a paper from Typst comes in, and an SVG in it is drawn on its page', async ({ inside: page }) => {
+  // Drawn by the page, since a worker can't draw an SVG.
+  await page.route('**/img/none.png', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"/>' }));
+  await page.route('**/api/pages/*/picture?*', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><path d="M0 0h800v600H0z"/></svg>' }));
+  await page.goto('/settings/data');
+  await page.getByRole('button', { name: 'Typst' }).waitFor();
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'paper.typ', mimeType: 'text/plain', buffer: Buffer.from('#set document(title: "Brought along")\n= One\nIt rains $x^2$.\n#figure(image("img/none.png", width: 80%), caption: [Gone])\n') });
+  await page.getByRole('button', { name: /^Import/u }).last().click();
+  await expect(page.getByText('Imported 1 post')).toBeVisible();
+  await page.goto('/drafts');
+  await page.getByRole('main').getByRole('link', { name: 'Brought along' }).click();
+  await expect(textOf(page)).toContainText('It rains');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.locator('.views').getByRole('button', { name: 'PDF' }).click();
+  // The picture is black, and as wide as most of the page.
+  const dark = () => page.getByRole('img', { name: 'Page 1 of 1' }).evaluate((canvas: HTMLCanvasElement) => {
+    const small = document.createElement('canvas');
+    small.width = 80; small.height = 113;
+    const pen = small.getContext('2d')!;
+    pen.drawImage(canvas, 0, 0, 80, 113);
+    return pen.getImageData(0, 0, 80, 113).data.reduce((sum, value, at) => sum + (at % 4 < 3 && value < 40 ? 1 : 0), 0);
+  });
+  await expect.poll(dark, { timeout: 30_000 }).toBeGreaterThan(3000);
 });

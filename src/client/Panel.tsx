@@ -7,22 +7,26 @@ import { t, titled } from '#core/shared/words.ts';
 import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
 import { Answer } from './Fields.tsx';
-import { Icon } from './icons.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, titleOf, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
 import { Area, Dot, Face, Line, PostDot, Row, STATE_NAMES, useStanding } from './parts.tsx';
+import { turn, useTurned } from './prefs.ts';
 import { go, Link, to } from './route.ts';
 import { moveTo, openTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
 import { StageWord } from './stage.tsx';
 import { Button, Menu, moment, Picker, Pop, Switch, Unfold } from './ui/ui.tsx';
 
-function Section({ name, id, start = false, force, children }: { name: string; id: string; start?: boolean; force?: boolean; children: React.ReactNode }) {
-  const [open, setOpen] = React.useState(() => (localStorage.getItem(`section:${id}`) ?? (start ? '1' : '0')) === '1');
-  React.useEffect(() => { if (force) setOpen(true); }, [force]);
+/** `force`: open for now, however it was left. */
+function Section({ name, id, force = false, children }: { name: string; id: string; force?: boolean; children: React.ReactNode }) {
+  const [forced, setForced] = React.useState(force);
+  React.useEffect(() => { if (force) setForced(true); }, [force]);
+  const key = `panel:${id}`;
+  const open = !useTurned(key) || forced;
   return (
     <section className="prop-section">
-      <h2><button type="button" aria-expanded={open} onClick={() => { localStorage.setItem(`section:${id}`, open ? '0' : '1'); setOpen(!open); }}>{name}<Icon name="right" size={12} /></button></h2>
+      <h2><button type="button" aria-expanded={open} onClick={() => { setForced(false); turn([key], open); }}>{name}<Icon name="right" size={12} /></button></h2>
       <Unfold open={open} className="prop-fold">{children}</Unfold>
     </section>
   );
@@ -146,12 +150,12 @@ export function Panel({ post, lang, reading, open, focus, onFocused }: {
           </div>
           {(credits || post.credits.length > 0) && <Credits credits={post.credits} onChange={(value) => set({ credits: value })} />}
           {fields.length > 0 && (
-            <Section name={t('Fields')} id="own" start force={focus?.startsWith('own:')}>
+            <Section name={t('Fields')} id="own" force={focus?.startsWith('own:')}>
               {fields.map((field) => <Answer key={field.key} post={post} field={field} onChange={(answer) => set({ [ownKey(field.key)]: answer })} />)}
             </Section>
           )}
           <LinkedFrom key={post.id} post={post} open={open} />
-          <Section name={t('Search and sharing')} id="seo" start force={focus !== null && SEO_FIELDS.includes(focus)}>
+          <Section name={t('Search and sharing')} id="seo" force={focus !== null && SEO_FIELDS.includes(focus)}>
             <Seo post={post} lang={lang} opening={reading.texts[lang]?.opening ?? ''} />
           </Section>
         </>
@@ -171,7 +175,7 @@ function LinkedFrom({ post, open }: { post: Post; open: boolean }) {
   const from = data.flatMap((id) => posts.find((other) => other.id === id) ?? []);
   if (!from.length) return null;
   return (
-    <Section name={t('Linked from')} id="linked" start>
+    <Section name={t('Linked from')} id="linked">
       <ul className="prop-links">
         {(all ? from : from.slice(0, SOME)).map((other) => <li key={other.id}><Link to={to.post(other.id)}><PostDot post={other} /><span>{titleOf(other)}</span></Link></li>)}
       </ul>

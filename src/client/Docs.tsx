@@ -8,8 +8,8 @@ import { copyOf, swapCopy, useHasCopy, useTurn } from './copies.ts';
 import type { Desk } from './Desk.tsx';
 import { placeOf, readDoc, SHELF, type Doc } from './docs.ts';
 import { DocEnd, DocFace, Shelf, type DocLink, type Entry } from './DocsParts.tsx';
-import { Head } from './Head.tsx';
-import { Icon } from './icons.tsx';
+import { Head, Hide } from './Head.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { usePrefs } from './prefs.ts';
 import { go, leaveDocs, Link, to, useHash } from './route.ts';
 import { KEYS } from './shortcuts.ts';
@@ -201,7 +201,7 @@ export function DocsList({ doc, alone, onHide }: { doc: string; alone?: boolean;
         {alone
           ? <a href="/" className="side-back"><Ring /><span>{t('Inkstone docs')}</span></a>
           : <button type="button" className="side-back" onClick={leaveDocs}><Icon name="left" /><span>{t('Docs')}</span></button>}
-        {onHide && <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />}
+        {onHide && <Hide onHide={onHide} />}
       </div>
       <label className="side-search">
         <Icon name="search" />

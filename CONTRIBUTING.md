@@ -39,11 +39,17 @@ There are none yet. A tag such as `v0.1.0` on main would build the image for x86
 | `src/client` | The app |
 | `src/server` | What starts the server: on a machine, on Cloudflare, and for a link to sign in |
 | `src/parts` | The libraries a widget may use |
+| `packages/ui` | [What it looks like](packages/ui/README.md): every measure and colour, said once, and the parts everything is made of. It knows nothing of the app |
+| `packages/merge` | [What two wrote apart](packages/merge/README.md), brought together |
+| `packages/speech` | [A long text read out](packages/speech/README.md), by whoever has a voice, as one MP3 |
+| `packages/tiptap` | [What any Tiptap editor can use](packages/tiptap/README.md) of ours |
 | `packages` | [The core](packages/core/README.md), which is Inkstone without the app, what a site installs to read the posts, and what a script does everything else with |
 | `src/manual` | The manual in English and Chinese, shown in the app and on [the website](https://inkstone.tuuhub.com/docs) |
 | `demo` | [The demo](demo/README.md) |
 
-The app and the tests say `#core/…` for `packages/core/src/…`. The core knows nothing of the app.
+The app and the tests say `#core/…` for `packages/core/src/…`, and so for every other package they take something from. The core knows nothing of the app. The packages people can use by themselves know nothing of Inkstone: what is only true here, such as the names of its fields, is handed to them.
+
+Styles take room, corners, letters, shadows, layers and time from `packages/ui/src/tokens.css` by name. `tests/ui.test.ts` counts what is still written by hand in `styles.css`, and there may only be less of it: after taking some out, lower its numbers. `bun run gallery` shows every measure and part on one page.
 
 Posts, tags and settings travel as small changes with a number each. Texts are [Yjs](https://yjs.dev) documents.
 
@@ -57,7 +63,7 @@ What can be done here by an agent or a script is said once, in the operations of
 - A change to what somebody sees or does comes with the change to its page in the manual, in both languages. A new page is named in `SHELF` in `src/client/docs.ts`; one called like a page of settings gives that page its question mark.
 - A new kind of content goes into `demo/posts/one-of-everything.md`. A test asks for it.
 - A new setting gets a type, a default and a check in `packages/core/src/shared/model.ts`. Storing and syncing come with that.
-- Colours, faces and spacing are custom properties at the top of `src/client/styles.css`.
+- Colours, corners, spacing and letters are custom properties in `packages/ui/src/tokens.css`. What only the app has is at the top of `src/client/styles.css`.
 - Demo and test content is made up. Nothing in it is about a real person or site.
 
 ## Licence of what you send

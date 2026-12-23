@@ -65,6 +65,9 @@ export function demoPosts(): DemoPost[] {
   }));
 }
 
+/** This one is as it left the camera, so that there is something to make smaller. */
+const LARGE = 'waterfall.jpg';
+
 /**
  * Gives where each file from `media` is found in it. `spoken`: what whoever comes in reads.
  * It comes first in posts, and notes have only that one.
@@ -91,7 +94,10 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
   const media = new Map<string, string>();
   const sizes = new Map<string, [number, number]>();
   for (const [name, { size }] of Object.entries(CREDITS)) {
-    const kept = await files.keep(new Response(Bun.file(join(HERE, 'media', name))));
+    const file = Bun.file(join(HERE, 'media', name));
+    const kept = await files.keep(name === LARGE
+      ? new Response(await new Bun.Image(await file.bytes()).resize(3200).jpeg({ quality: 92 }).bytes() as Uint8Array<ArrayBuffer>, { headers: { 'content-type': file.type } })
+      : new Response(file));
     if ('error' in kept) throw new Error(`${name}: ${kept.error}`);
     const address = new URL(kept.url, config.origin).href;
     media.set(name, address);
@@ -135,7 +141,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
     const { en, ...others } = post.others;
     if (!en) return post;
     const { instead, ...front } = en.front;
-    const alone = instead || SPACES[post.folder]?.set.kind === 'notes';
+    const alone = instead || post.front.keptAs || SPACES[post.folder]?.set.kind === 'notes';
     if (spoken !== 'en') return alone ? { ...post, others } : post;
     // One whose translation is not finished stays as it is.
     if (!front.title) return post;
@@ -166,7 +172,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
   for (const { slug, folder, front, text, others } of posts.sort((a, b) => depth(a) - depth(b))) {
     const { id, cover, coverAlt, coverCaption, tags = [], authors = [], open, unfilled = [], deferFor, deleted: _, at: begun, ...fields } = front;
     const by = cover ? CREDITS[cover] : undefined;
-    const site = SPACES[folder]?.set.kind !== 'notes';
+    const site = !front.keptAs && SPACES[folder]?.set.kind !== 'notes';
     const at = begun ?? fields.publishedAt ?? '2026-06-20T09:00:00+08:00';
     const langs = Object.keys(others);
     put('post', id!, {

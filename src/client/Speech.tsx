@@ -4,13 +4,14 @@
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
-import { LINES, READS, VOICES, type Choice, type Maker, type SpeechSettings, type Trouble } from '#core/shared/speech.ts';
+import { READS, type Choice, type SpeechSettings, type Trouble } from '#core/shared/speech.ts';
+import { LINES, VOICES, type Maker } from '#speech/voices.ts';
 import { t } from '#core/shared/words.ts';
 import { answers, ask, heard } from './answers.ts';
 import { api, Refused } from './api.ts';
 import { hear, mayHear, quiet, useHearing } from './hearing.ts';
-import { Icon, type IconName } from './icons.tsx';
-import { Area, Choose, Group, Line, NoAnswer, SetRow as Row } from './parts.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
+import { Area, Choose, ChooseAny, Group, Line, NoAnswer, SetRow as Row } from './parts.tsx';
 import { Pic, Pics, SwitchRow } from './settings/parts.tsx';
 import { Button, say } from './ui/ui.tsx';
 
@@ -192,7 +193,7 @@ function Sound({ settings: { choice, tries, ready } }: { settings: SpeechSetting
             {(all ? known : few).map(({ id, tone }) => (
               <div key={id} className="voice" data-on={voices[maker] === id || undefined}>
                 <PlayButton on={heardNow === `voice ${id}`} busy={busy === `voice ${id}`} label={t('Preview {name}', { name: id })} onPress={() => void attempt(`voice ${id}`, id)} />
-                <button type="button" aria-pressed={voices[maker] === id} onClick={() => void choose({ voices: { [maker]: id } })}><b>{id}</b><small>{t(tone)}</small></button>
+                <button type="button" aria-pressed={voices[maker] === id} onClick={() => void choose({ voices: { [maker]: id } })}><b>{id}</b><small>{t(`${tone}@voice`)}</small></button>
               </div>
             ))}
           </div>
@@ -260,10 +261,8 @@ export function SpeechPage() {
       <Service settings={settings} />
       <Sound settings={settings} />
       <Says says={says} />
-      <Group name={t('What is read')}>
-        {READS.map((id) => <SwitchRow key={id} icon={READ_NAMES[id][1]} name={READ_NAMES[id][0]} on={reads[id]} onChange={(on) => void choose({ reads: { [id]: on } })} />)}
-      </Group>
       <Group name={t('Publishing')}>
+        <Row icon="book" name={t('What is read')}><ChooseAny label={t('What is read')} on={reads} always={t('Text')} options={READS.map((id) => [id, ...READ_NAMES[id]] as const)} onChange={(id, on) => void choose({ reads: { [id]: on } })} /></Row>
         <SwitchRow icon="bolt" name={t('Generate on publishing')} on={auto} onChange={(on) => void choose({ auto: on })} />
         <Row icon="frame" name={t('Player')}><Choose label={t('Player')} value={player} options={[['start', t('Start of the post')], ['site', t('Set by the theme')]]} onChange={(next) => void choose({ player: next })} /></Row>
       </Group>

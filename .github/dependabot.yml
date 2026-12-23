@@ -20,6 +20,16 @@ updates:
       packages:
         patterns: ['*']
 
+  - package-ecosystem: bun
+    directory: /packages/theme
+    schedule: { interval: monthly }
+    groups:
+      packages:
+        patterns: ['*']
+    ignore:
+      # `astro check` does not run with TypeScript 7.
+      - { dependency-name: typescript, versions: ['>=7'] }
+
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }

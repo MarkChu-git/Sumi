@@ -51,7 +51,7 @@ async function check(model: string): Promise<string | null> {
 async function plant({ model, file, right, wrong }: Mistake): Promise<string | null> {
   const copy = mkdtempSync(join(tmpdir(), 'models-'));
   try {
-    for (const part of ['packages/core', 'src', 'tests/model', 'package.json', 'tsconfig.json']) {
+    for (const part of ['packages', 'src', 'tests/model', 'package.json', 'tsconfig.json']) {
       cpSync(join(ROOT, part), join(copy, part), { recursive: true, filter: (from) => !from.includes('node_modules') });
     }
     symlinkSync(join(ROOT, 'node_modules'), join(copy, 'node_modules'));

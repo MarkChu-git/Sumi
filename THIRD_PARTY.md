@@ -25,7 +25,9 @@ The MIT licence:
 
 ## In what is built from it
 
-`bun run build` puts the libraries named in `package.json` into the app, and their licences, word for word, into `dist/licences.txt`. A running Inkstone shows that file at `/licences.txt`. The typefaces Inter, Noto Serif SC, Source Serif 4, STIX Two Math and LXGW WenKai stay under the SIL Open Font License 1.1.
+`bun run build` puts the libraries named in `package.json` into the app, and their licences, word for word, into `dist/licences.txt`. A running Inkstone shows that file at `/licences.txt`. The typefaces Inter, Geist Mono, Noto Sans SC, Noto Serif SC, Source Serif 4, STIX Two Math and LXGW WenKai stay under the SIL Open Font License 1.1.
+
+Pages are laid out by [Typst](https://github.com/typst/typst), copyright (c) The Typst Project Developers, under the Apache License 2.0, as built for browsers by [typst.ts](https://github.com/Myriad-Dreamin/typst.ts).
 
 The sound of speech is written as MP3 by [lamejs](https://github.com/shijinyu/lamejs), a port of [LAME](https://lame.sourceforge.io), under the GNU Lesser General Public License 3.0. It is used unchanged from the package `@breezystack/lamejs`. To run Inkstone with another version of it, change that line in `package.json` and build again. The texts of the LGPL and the GPL are in `src/parts/licences`.
 
