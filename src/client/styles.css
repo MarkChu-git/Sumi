@@ -899,7 +899,7 @@ form.set-row > input.field + div { flex: none; }
 .set-tail .switch { width: 36px; height: 22px; border-radius: 11px; }
 .set-tail .switch span { width: 18px; height: 18px; }
 .set-tail .switch[aria-checked='true'] span { translate: 14px; }
-.choose { overflow: hidden; max-width: 240px; text-overflow: ellipsis; white-space: nowrap; }
+.choose { overflow: hidden; max-width: min(240px, 44vw); text-overflow: ellipsis; white-space: nowrap; }
 .set-none { display: flex; align-items: center; gap: 6px; }
 .set-end { padding-left: 4px; }
 .set-fold > .set-end { padding-left: 6px; }
