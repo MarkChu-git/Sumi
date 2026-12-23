@@ -177,6 +177,49 @@ test('a row is left out of the sidebar and brought back', async ({ inside: page 
   await expect(drafts.first()).toBeVisible();
 });
 
+test('what was used last is near, and what was folded stays folded, in every browser', async ({ inside: page }) => {
+  const offered = page.getByRole('listbox', { name: 'Insert' }).getByRole('option');
+  const ask = async () => {
+    await textOf(page).focus();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/');
+  };
+  await page.goto('/p/demo-rain');
+  await textOf(page).waitFor();
+  await ask();
+  await expect(offered.first()).toHaveText('Picture');
+  for (const name of ['Divider', 'Callout']) {
+    await offered.filter({ hasText: name }).click();
+    await ask();
+  }
+  // In the order of the menu, and not of their use.
+  await expect(offered.nth(0)).toHaveText('Callout');
+  await expect(offered.nth(1)).toHaveText(/^Divider/u);
+  await expect(offered.nth(2)).toHaveText('Picture');
+  await expect(offered.nth(2)).toHaveAttribute('data-apart', 'true');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.getByRole('button', { name: 'Phone' }).click();
+  await page.getByRole('button', { name: 'Back to writing' }).first().click();
+  const notes = page.locator('.side-group', { has: page.locator('a[href="/s/demo-notes"]') });
+  await notes.locator('.side-space').hover();
+  await notes.locator('.side-space [aria-expanded]').click();
+  await expect(notes.locator('.side-note')).toHaveCount(0);
+  await page.waitForTimeout(600);
+
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/p/demo-asked');
+  await textOf(page).waitFor();
+  await expect(notes.locator('.side-space [aria-expanded]')).toHaveAttribute('aria-expanded', 'false');
+  await ask();
+  await expect(offered.first()).toHaveText('Callout');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByRole('button', { name: 'Phone' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('a browser that forgot begins as it was left', async ({ inside: page }) => {
   await page.goto('/settings/look');
   await page.getByRole('button', { name: 'Dark' }).click();

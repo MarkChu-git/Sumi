@@ -42,6 +42,12 @@ export interface Prefs {
   /** Who a new post is by. Null for whoever comes first. */
   author: string | null;
 
+  // What is remembered by itself, and never asked about.
+  /** Parts turned from how they begin: a space is open, and a note or a list of posts closed, until somebody says so. */
+  folds: string[];
+  /** What was put into a text last, by its name in the menu. */
+  recent: string[];
+
   // What belongs to a screen, as it was last chosen on one of that kind: it is
   // where a new browser begins, or one that has forgotten.
   desk: Screen;
@@ -49,7 +55,7 @@ export interface Prefs {
 }
 
 /** By the names a browser keeps them under. */
-export const ON_SCREEN = ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties'] as const;
+export const ON_SCREEN = ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code'] as const;
 export type OnScreen = (typeof ON_SCREEN)[number];
 export type Screen = Partial<Record<OnScreen, string>>;
 
@@ -58,7 +64,7 @@ export const NEW_PREFS: Prefs = {
   dense: false, covers: true, openings: true, tags: true,
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
   focus: 'off', typewriter: false, count: true, spell: true, quotes: true,
-  tools: true, asks: true, author: null, desk: {}, touch: {},
+  tools: true, asks: true, author: null, folds: [], recent: [], desk: {}, touch: {},
 };
 
 export const SIZES = { least: 14, most: 22, step: 1 };
@@ -66,10 +72,16 @@ export const LEADINGS = { least: 1.4, most: 2.2, step: 0.05 };
 /** How wide a line is, in ems. */
 export const MEASURES: Record<Prefs['width'], number> = { narrow: 36, regular: 44, wide: 56 };
 
+/** How many of `folds` are kept: what is gone from the library is never taken out of them. */
+export const MOST_FOLDS = 400;
+/** How many of `recent` there are: few enough to be seen at a glance. */
+export const MOST_RECENT = 3;
+
 type Check = { is: string; good: (value: unknown) => boolean };
 const yes: Check = { is: 'true or false', good: (value) => typeof value === 'boolean' };
 const one = (...of: (string | null)[]): Check => ({ is: `one of ${of.map((each) => each ?? 'null').join(', ')}`, good: (value) => of.includes(value as string) });
 const within = ({ least, most }: { least: number; most: number }): Check => ({ is: `${least} to ${most}`, good: (value) => typeof value === 'number' && value >= least && value <= most });
+const names = (most: number, long = 64): Check => ({ is: `a list of at most ${most} names`, good: (value) => Array.isArray(value) && value.length <= most && value.every((each) => typeof each === 'string' && each.length > 0 && each.length <= long) });
 const screen: Check = {
   is: `any of ${ON_SCREEN.join(', ')}, each a word or a number`,
   good: (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -78,12 +90,12 @@ const screen: Check = {
 export const PREFS: Record<keyof Prefs, Check> = {
   accent: { is: '#rrggbb, empty for ink, or null for the library\'s', good: (value) => value === null || value === '' || /^#[\da-f]{6}$/u.test(String(value)) },
   opens: one('last', 'all', 'waiting', 'new'),
-  hidden: { is: 'a list of what to leave out, each by its name or id', good: (value) => Array.isArray(value) && value.length <= 200 && value.every((each) => typeof each === 'string' && each.length > 0 && each.length <= 64) },
+  hidden: names(200),
   dense: yes, covers: yes, openings: yes, tags: yes,
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
   focus: one('off', 'sentence', 'paragraph'), typewriter: yes, count: yes, spell: yes, quotes: yes,
-  tools: yes, asks: yes, desk: screen, touch: screen,
+  tools: yes, asks: yes, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), desk: screen, touch: screen,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };
 
