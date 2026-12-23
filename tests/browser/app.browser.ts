@@ -367,6 +367,16 @@ test('a text is seen on pages while it is written, and saved as a PDF', async ({
   await page.keyboard.press('ControlOrMeta+Home');
   await page.keyboard.insertText('Many more words than there were, so that the page is another one. '.repeat(4));
   await expect.poll(ink).not.toBe(before);
+  // Set up otherwise, the page has another shape.
+  const shape = () => first.evaluate((canvas) => canvas.clientHeight / canvas.clientWidth);
+  expect(await shape()).toBeCloseTo(297 / 210, 1);
+  await page.getByRole('button', { name: 'Page setup' }).click();
+  await page.getByRole('button', { name: 'A4' }).click();
+  await page.getByRole('menuitemradio', { name: 'Letter' }).click();
+  await expect.poll(shape).toBeCloseTo(279.4 / 215.9, 2);
+  await page.getByRole('switch', { name: 'Two columns' }).click();
+  await expect(page.getByRole('switch', { name: 'Two columns' })).toBeChecked();
+  await page.keyboard.press('Escape');
   const saved = page.waitForEvent('download');
   await page.locator('.views').getByRole('button', { name: 'Download' }).click();
   expect((await saved).suggestedFilename()).toMatch(/\.pdf$/u);

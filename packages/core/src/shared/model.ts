@@ -8,6 +8,7 @@
 import { CARD_SERVICE, readCard } from './card.ts';
 import { BLOCK_CHECKS, FIELD_KEY, NEW_BLOCK, type BlockField, type BlockFields } from './blocks/define.ts';
 import { placesOf, type Says } from './says.ts';
+import { isSetup, type PageSetup } from './sheet.ts';
 
 export interface Credit {
   /** `provider/model`. */
@@ -146,6 +147,8 @@ export interface PostFields {
   comments: 'open' | 'verified' | 'closed';
   publishedAt: string | null;
   archivedAt: string | null;
+  /** How it lies on paper, where that is not as usual. */
+  sheet: PageSetup | null;
   title: string;
   excerpt: string;
   seoTitle: string;
@@ -326,7 +329,7 @@ export const isWritable = (model: string): model is Writable => Object.hasOwn(CH
 export const NEW_POST: PostFields = {
   space: MAIN, under: '', order: 0,
   slug: '', status: 'draft', stage: 'writing', deferred: '', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], credits: [],
-  shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null,
+  shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null, sheet: null,
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
 
@@ -481,6 +484,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     comments: oneOf('open', 'verified', 'closed'),
     publishedAt: date,
     archivedAt: date,
+    sheet: isSetup,
     title: text(500),
     excerpt: text(2000),
     seoTitle: text(500),
@@ -562,7 +566,7 @@ export function said(post: Post, lang: string, opening = '') {
 
 /** The fields a reader can notice. */
 export function outward(post: Post): Partial<PostFields> {
-  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, ...fields } = post;
+  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, sheet: _t, ...fields } = post;
   return fields;
 }
 

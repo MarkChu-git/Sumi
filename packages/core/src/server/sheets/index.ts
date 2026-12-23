@@ -73,6 +73,8 @@ export class Sheets {
     return {
       title: text.title,
       about: post.visibility === 'page' ? '' : [...authors, day].join(' · '),
+      date: day,
+      setup: post.sheet,
       authors,
       description: text.excerpt,
       lang,
@@ -82,17 +84,17 @@ export class Sheets {
   }
 
   async word(post: Post, lang: string): Promise<Uint8Array> {
-    return asWord(await this.sheet(post, lang, 'word'), this.store.settings.font, this.picture);
+    return asWord(await this.sheet(post, lang, 'word'), post.sheet?.font ?? this.store.settings.font, this.picture);
   }
 
   /** Pages to print, which ask for it by themselves. */
   async pages(post: Post, lang: string): Promise<string> {
-    return renderPages(await this.sheet(post, lang, 'pdf'), this.store.settings, this.origin);
+    return renderPages(await this.sheet(post, lang, 'pdf'), { ...this.store.settings, font: post.sheet?.font ?? this.store.settings.font }, this.origin);
   }
 
   /** What Typst lays out on pages. */
   async typst(post: Post, lang: string): Promise<Typst> {
-    return asTypst(await this.sheet(post, lang, 'typst'), this.store.settings.font);
+    return asTypst(await this.sheet(post, lang, 'typst'), post.sheet?.font ?? this.store.settings.font);
   }
 
   /** The same for a page of the app, which cannot read a picture that lies on another site. */

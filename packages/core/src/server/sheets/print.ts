@@ -5,10 +5,11 @@
 import { createHash } from 'node:crypto';
 
 import type { SettingsFields } from '../../shared/model.ts';
+import { MARGINS, PAPERS, USUAL } from '../../shared/sheet.ts';
 import { withFootnotes } from '../body.ts';
 import { coloured } from '../coloured.ts';
 import { page, scriptsFor, AS_IT_IS } from '../reader.ts';
-import { either, escape, still, turned, type Turn } from './plain.ts';
+import { counted, either, escape, still, turned, type Turn } from './plain.ts';
 import type { Sheet } from './word.ts';
 
 /** Once everything is there: prints, and goes when that is over. A phone says so at once, so there the page stays. */
@@ -53,9 +54,12 @@ const headed: Turn = (element, inside) => {
 /** A picture from another address is read once, at its whole size. */
 const large: Turn = (element) => { if (element.tagName === 'img') element.attrs = element.attrs.filter(({ name }) => name !== 'srcset' && name !== 'sizes'); return null; };
 
-export function renderPages({ title, about, lang, cover, html }: Sheet, look: Pick<SettingsFields, 'accent' | 'font'>, origin: string): string {
-  const body = coloured(withFootnotes(turned(html, either(large, still(true), headed))));
+export function renderPages({ title, about, lang, cover, html, setup }: Sheet, look: Pick<SettingsFields, 'accent' | 'font'>, origin: string): string {
+  const set = { ...USUAL, ...setup };
+  const edge = MARGINS[set.margins];
+  const own = setup ? `@page{size:${PAPERS[set.paper].map((side) => `${side}mm`).join(' ')};margin:${edge + 2}mm ${edge}mm}html:root body{font-size:${set.size}pt;line-height:${1.36 * set.spacing}}${set.indent ? '.prose>p{margin-block:0;text-indent:2em}' : ''}${set.columns === 2 ? '.prose{columns:2;column-gap:18pt}' : ''}` : '';
+  const body = coloured(withFootnotes(turned(set.numbered ? counted(html) : html, either(large, still(true), headed))));
   const maths = body.includes('<math') ? '<link rel="stylesheet" href="/faces/face-maths.css">' : '';
   const top = cover ? `<figure class="cover"><img src="${escape(cover.src)}" alt="${escape(cover.alt)}">${cover.caption && `<figcaption>${cover.caption}</figcaption>`}</figure>` : '';
-  return page(lang, look, `<title>${escape(title)}</title><meta name="robots" content="noindex">${maths}`, `<article>${top}<h1>${escape(title)}</h1>${about && `<p class="meta">${escape(about)}</p>`}<div class="prose">${body}</div></article>${scriptsFor(body, origin)}<style>${STYLE}</style><script ${AS_IT_IS}>${PRINT}</script>`);
+  return page(lang, look, `<title>${escape(title)}</title><meta name="robots" content="noindex">${maths}`, `<article>${top}<h1>${escape(title)}</h1>${about && `<p class="meta">${escape(about)}</p>`}<div class="prose">${body}</div></article>${scriptsFor(body, origin)}<style>${STYLE}${own}</style><script ${AS_IT_IS}>${PRINT}</script>`);
 }

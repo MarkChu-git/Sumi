@@ -2,6 +2,7 @@
 // Hexo, Jekyll, Obsidian, Notion), or pages of HTML (Medium).
 
 import { ID, isDeferral, slugify, STAGES } from '#core/shared/model.ts';
+import { isSetup, type PageSetup } from '#core/shared/sheet.ts';
 import { BLANK, dateOf, type Incoming } from './shelf.ts';
 import { CODE, spelled } from './spelled.ts';
 
@@ -82,6 +83,13 @@ function withoutColumns(text: string, about: Record<string, Value>): string {
   return title + text.slice(all.length);
 }
 
+function setupIn(said: string): { sheet?: PageSetup } {
+  try {
+    const sheet: unknown = JSON.parse(said);
+    return sheet && isSetup(sheet) ? { sheet } : {};
+  } catch { return {}; }
+}
+
 export function readMarkdown(path: string, text: string): Incoming {
   const { about, rest: under } = readFront(text);
   const rest = /\s[0-9a-f]{32}\.\w+$/u.test(path) ? withoutColumns(under, about) : under;
@@ -128,6 +136,7 @@ export function readMarkdown(path: string, text: string): Incoming {
     ...(ID.test(say('id')) ? { id: say('id') } : {}),
     authors: several('authors', 'author'),
     archived: /^archived$/iu.test(say('status')),
+    ...setupIn(say('sheet')),
     ...(stage ? { stage } : {}),
     ...(isDeferral(deferred) ? { deferred } : {}),
     ...(lang ? { lang } : {}),

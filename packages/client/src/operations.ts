@@ -291,9 +291,9 @@ export interface Operations {
     title: string;
     /** One or two sentences for lists and search results. */
     excerpt?: string;
-    /** Only when search results should say something else than the title. */
+    /** Only when search results should not say the title. */
     seo_title?: string;
-    /** Only when search results should say something else than the excerpt. */
+    /** Only when search results should not say the excerpt. */
     seo_description?: string;
     /** The last part of the address, one for all languages. Words joined by hyphens. */
     slug?: string;
@@ -309,7 +309,7 @@ export interface Operations {
     deferred?: string;
     /** The cover: address of the picture for lists, link previews and the top of the page. */
     share_image?: string;
-    /** What the cover shows. */
+    /** What it shows. */
     share_image_alt?: string;
     /** The line under it. May hold [links](https://…). */
     share_image_caption?: string;
@@ -320,22 +320,24 @@ export interface Operations {
       /** Where they are found. */
       url?: string;
     } | null;
-    /** Names of authors from get_settings, in the order they are named. */
+    /** Names from get_settings, in their order. */
     authors?: string[];
     /** The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone. */
     published_at?: string;
     /** Where it is kept: id or name. Moved into a site's space a note becomes a draft. What lies under it comes along to a space sorted by hand, and stays behind for one sorted by date. */
     space?: string;
-    /** In a space sorted by hand: the id of the one it lies under. Empty for the top. */
+    /** In a space sorted by hand: the id of its parent. Empty for the top. */
     under?: string;
     /** In a space sorted by hand: among those beside it, the lowest first. */
     order?: number;
-    /** Where this text first appeared, when that is elsewhere. */
+    /** Where this text first appeared, if elsewhere. */
     canonical?: string;
     /** Ask search engines to leave it out. */
     noindex?: boolean;
     /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text but is not published. */
     translations?: string[];
+    /** Its pages as PDF or Word: paper, font, size, columns, cover, contents, header and more. {} tells all it takes. */
+    sheet?: Record<string, unknown> | null;
     /** What the site asks of its posts besides, by name. Those left out stay, an empty one is taken away. */
     fields?: Record<string, unknown>;
     /** Who may comment. */
@@ -659,6 +661,20 @@ export interface Operations {
     share_image?: string;
     share_image_alt?: string;
     share_image_caption?: string;
+    sheet?: {
+      paper?: 'a4' | 'a5' | 'b5' | 'letter';
+      margins?: 'narrow' | 'usual' | 'wide';
+      font?: 'kai' | 'mono' | 'sans' | 'serif';
+      size?: 10 | 10.5 | 11 | 12 | 14 | 9;
+      spacing?: 1 | 1.25 | 1.5 | 2;
+      indent?: boolean;
+      columns?: 1 | 2;
+      numbered?: boolean;
+      cover?: boolean;
+      contents?: boolean;
+      header?: string;
+      footer?: string;
+    } | null;
   }>;
 
   /** How a post is read out: its stretches in order, what is said for each, which are made, and what the rest would cost in dollars. Without a post: the voice, the style and the rest of what holds for all of them. */
@@ -879,9 +895,9 @@ export interface Operations {
     title?: string;
     /** One or two sentences for lists and search results. */
     excerpt?: string;
-    /** Only when search results should say something else than the title. */
+    /** Only when search results should not say the title. */
     seo_title?: string;
-    /** Only when search results should say something else than the excerpt. */
+    /** Only when search results should not say the excerpt. */
     seo_description?: string;
     /** The last part of the address, one for all languages. Words joined by hyphens. */
     slug?: string;
@@ -897,7 +913,7 @@ export interface Operations {
     deferred?: string;
     /** The cover: address of the picture for lists, link previews and the top of the page. */
     share_image?: string;
-    /** What the cover shows. */
+    /** What it shows. */
     share_image_alt?: string;
     /** The line under it. May hold [links](https://…). */
     share_image_caption?: string;
@@ -908,22 +924,24 @@ export interface Operations {
       /** Where they are found. */
       url?: string;
     } | null;
-    /** Names of authors from get_settings, in the order they are named. */
+    /** Names from get_settings, in their order. */
     authors?: string[];
     /** The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone. */
     published_at?: string;
     /** Where it is kept: id or name. Moved into a site's space a note becomes a draft. What lies under it comes along to a space sorted by hand, and stays behind for one sorted by date. */
     space?: string;
-    /** In a space sorted by hand: the id of the one it lies under. Empty for the top. */
+    /** In a space sorted by hand: the id of its parent. Empty for the top. */
     under?: string;
     /** In a space sorted by hand: among those beside it, the lowest first. */
     order?: number;
-    /** Where this text first appeared, when that is elsewhere. */
+    /** Where this text first appeared, if elsewhere. */
     canonical?: string;
     /** Ask search engines to leave it out. */
     noindex?: boolean;
     /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text but is not published. */
     translations?: string[];
+    /** Its pages as PDF or Word: paper, font, size, columns, cover, contents, header and more. {} tells all it takes. */
+    sheet?: Record<string, unknown> | null;
     /** What the site asks of its posts besides, by name. Those left out stay, an empty one is taken away. */
     fields?: Record<string, unknown>;
     /** Who may comment. */

@@ -1851,6 +1851,12 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .preview[data-view='phone'] iframe { width: min(390px, 100%); height: min(844px, 100%); border-radius: 28px; box-shadow: var(--shadow); }
 .paper { place-items: start center; overflow-y: auto; outline: none; scrollbar-gutter: stable; }
 .paper > :is(.spinner, .preview-bad) { place-self: center; }
+.setup { width: 300px; max-height: var(--room, none); padding: 6px 0; overflow-y: auto; }
+.setup > div { padding: 0 2px; }
+.setup > div + div { margin-top: 6px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--line); }
+.setup .set-row { min-height: 38px; padding: 3px 8px 3px 12px; }
+.setup .set-row > div:has(> .switch) { padding-right: 6px; }
+.setup-own { padding: 0 14px 6px 12px; }
 .paper-pages { display: grid; gap: 16px; width: 100%; max-width: 860px; padding: 20px; }
 .paper canvas { display: block; width: 100%; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(38 37 35 / 0.06); }
 .preview-bad { display: grid; justify-items: center; gap: 12px; color: var(--ink-2); }
