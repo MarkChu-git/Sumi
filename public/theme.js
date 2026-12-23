@@ -5,3 +5,5 @@ try {
   const scale = localStorage.getItem('scale');
   if (scale === 'small' || scale === 'large') document.documentElement.dataset.scale = scale;
 } catch { /* the system's will do */ }
+// A keyboard makes the page smaller. Safari on a phone does more than that when it is asked to, see keyboard.ts.
+if (!CSS.supports('-webkit-touch-callout', 'none')) document.querySelector('meta[name=viewport]').content += ', interactive-widget=resizes-content';
