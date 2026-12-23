@@ -33,7 +33,8 @@ function blockAt(editor: Editor, y: number): number | null {
   return found;
 }
 
-export function Insert({ editor, items, host, scroller }: { editor: Editor; items: SlashItem[]; host: React.RefObject<HTMLElement | null>; scroller: HTMLElement | null }) {
+/** `bare`: without the buttons. The menu of a block is still there. */
+export function Insert({ editor, items, host, scroller, bare }: { editor: Editor; bare?: boolean; items: SlashItem[]; host: React.RefObject<HTMLElement | null>; scroller: HTMLElement | null }) {
   const [place, setPlace] = React.useState<Place | null>(null);
   const [open, setOpen] = React.useState(false);
   const [held, setHeld] = React.useState<MenuItem[] | null>(null);
@@ -125,7 +126,7 @@ export function Insert({ editor, items, host, scroller }: { editor: Editor; item
     view.dragging = { slice, move: true };
   };
 
-  if (!place && !open && !held) return null;
+  if (bare || (!place && !open && !held)) return null;
   return (
     <div className="ed-insert" data-fold={(place && editor.state.doc.nodeAt(place.pos)?.type.name === 'toggle') || undefined} style={{ top: place?.top }}>
       <Pop

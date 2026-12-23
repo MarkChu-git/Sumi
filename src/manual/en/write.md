@@ -91,6 +91,7 @@ Under **Settings, Writing** you choose the font, size, line height and width of 
 - **Focus mode**: all but the sentence or the paragraph you are in steps back.
 - **Typewriter scrolling**: the line you write stays at the same height.
 - **Smart punctuation**: straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
+- **Floating tools**: the bar over selected words, and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
 

@@ -187,6 +187,7 @@ export const api = {
     if (!response.ok) throw new Refused(response.status, data);
     return data.url;
   },
+  prefs: () => ask<{ prefs: Prefs }>('GET', 'account/prefs').then(({ prefs }) => prefs),
   savePrefs: (set: Partial<Prefs>) => ask('PATCH', 'account/prefs', set),
   setPassword: (password: string) => post('account/password', { password }),
   dropPassword: () => ask('DELETE', 'account/password'),
