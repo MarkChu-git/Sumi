@@ -885,7 +885,8 @@ form.set-row > input.field + div { flex: none; }
 .set-face { display: grid; flex: none; place-items: center; width: 34px; height: 34px; }
 .set-face > .mark { width: 34px; height: 34px; font-size: 14px; }
 :is(button, a).set-row { transition: background-color var(--quick); }
-:is(button, a).set-row:hover { background: var(--hover); }
+@media (hover: hover) { :is(button, a).set-row:hover { background: var(--hover); } }
+:is(button, a).set-row:active { background: var(--press); }
 .set-box > :is(button, a, li):first-child, .set-box > li:first-child > button:first-child { border-radius: 12px 12px 0 0; }
 .set-box > :is(button, a, li):last-child, .set-box > li:last-child:not([data-open]) > button:first-child { border-radius: 0 0 12px 12px; }
 .set-box > :is(button, a, li):only-child:not([data-open]), .set-box > li:only-child:not([data-open]) > button { border-radius: 12px; }
