@@ -4,6 +4,16 @@
 
 需要一个托管平台访问得到的 Inkstone，所以要[放在服务器上](install.md)，不能只在自己电脑上；还要 Astro 6 或更新的版本。已经有网站的，直接从[装上这个包](#装上这个包)开始。
 
+## 用现成的主题
+
+Inkstone 自带[一个主题](https://github.com/TuuHub/inkstone/tree/main/packages/theme)，已经接好了。还没有网站的话，从它开始最省事：
+
+```sh
+npm create astro@latest blog -- --template TuuHub/inkstone/packages/theme
+```
+
+名字、语言和字体在 `src/blog.ts` 里改。把 `.env.example` 复制成 `.env`，按[开始之前](#开始之前)拿到密钥，填好那两行，就可以直接[放到网上](#放到网上)。其余部分写给用别的主题的人。
+
 ## 开始之前
 
 1. 先在 Inkstone 里发布一篇文章，它会暂时出现在 `/read`。

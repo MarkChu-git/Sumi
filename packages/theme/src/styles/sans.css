@@ -1,0 +1,24 @@
+/* Like a journal: no indents, a little room between paragraphs, softer corners. */
+@import '@fontsource-variable/inter';
+
+:root {
+  --page: light-dark(#fefefd, #191918);
+  --ink: light-dark(#262523, #e4e2dd);
+  --fill: light-dark(#f4f3f1, #262624);
+  --type: 'Inter Variable', var(--sans);
+  --title-open: 32px; --title: 32px; --small: 14px; --radius: 8px;
+}
+body { font-size: 16px; line-height: 30px; }
+:is(.open h2, .head h1, .ask input) { letter-spacing: -.012em; }
+.run > p + p { margin-block-start: .85em; }
+.prose { --gap: 28px; --in: 1.5em; }
+.prose h2 { margin-block: 56px 12px; font-size: 20px; line-height: 30px; letter-spacing: -.006em; }
+.prose h3 { margin-block: 40px 8px; }
+.prose pre { padding: 16px 18px; border-radius: 10px; background: var(--fill); }
+.prose table { font-size: 15px; }
+.beside, .notes { line-height: 22px; }
+.beside { margin-block-start: 4px; }
+@media (max-width: 600px) {
+  :root { --title-open: 27px; --title: 27px; }
+  body { font-size: 16px; line-height: 28px; }
+}

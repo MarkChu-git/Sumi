@@ -1,0 +1,63 @@
+---
+import { all, around, dateOf, hrefOf, htmlOf, listed, othersOf, slugOf, tagHref, type Post } from '../posts.ts';
+import { contentsOf, dressed, minutesOf, sizesOf, withNotes } from '../text.ts';
+import { tongue, wordsIn } from '../words.ts';
+import Page from './Page.astro';
+
+const { post } = Astro.props as { post: Post };
+const { data } = post;
+const lang = around(data.lang);
+const say = wordsIn(lang);
+const raw = htmlOf(post);
+const html = withNotes(dressed(raw), wordsIn(data.lang));
+const contents = contentsOf(raw);
+const others = othersOf(post, await all());
+const row = await listed(lang);
+const place = row.findIndex((one) => slugOf(one) === slugOf(post));
+const near = place < 0 ? [] : [[say.before, row[place + 1]], [say.after, row[place - 1]]] as const;
+const said = data.lang === lang ? undefined : tongue(data.lang);
+const ink = import.meta.env.INKSTONE_URL && new URL(import.meta.env.INKSTONE_URL).origin;
+const credit = data.coverBy;
+---
+<Page
+  lang={lang} title={data.heading || data.title} summary={data.summary} image={data.image || data.cover} canonical={data.canonical}
+  noindex={data.noindex || data.unlisted} others={others.map((other) => ({ lang: other.data.lang, href: hrefOf(other) }))}
+  data={{
+    '@context': 'https://schema.org', '@type': 'BlogPosting', headline: data.title, description: data.summary, inLanguage: tongue(data.lang),
+    datePublished: data.date.toISOString(), dateModified: (data.updated ?? data.date).toISOString(), ...(data.image ? { image: data.image } : {}),
+    author: data.authors.map(({ name, link }) => ({ '@type': 'Person', name, ...(link ? { url: link } : {}) })),
+  }}
+>
+  <main class="w" id="text" lang={said}>
+    <header class="head">
+      <h1>{data.title}</h1>
+      <p class="meta">
+        {data.authors.map(({ name, link }) => <span>{/^https?:/u.test(link) ? <a href={link} rel="author">{name}</a> : name}</span>)}
+        <time datetime={data.date.toISOString()}>{dateOf(data.date, data.lang)}</time>
+        <span>{wordsIn(data.lang).minutes(minutesOf(raw))}</span>
+      </p>
+    </header>
+    <div class="post">
+      {contents.length > 1 && (
+        <nav class="here" aria-label={say.contents}><div>{contents.map(({ id, words }) => <a href={`#${id}`} set:html={words} />)}</div></nav>
+      )}
+      <article class="run prose">
+        {data.cover && (
+          <figure class="cover">
+            <img src={data.cover} srcset={sizesOf(data.cover)} sizes="(max-width: 660px) 100vw, 612px" alt={data.coverAlt} fetchpriority="high" />
+            {(data.coverLine || credit) && <figcaption>{data.coverLine}{data.coverLine && credit && ' · '}{credit && (/^https?:/u.test(credit.url) ? <a href={credit.url}>{credit.name}</a> : credit.name)}</figcaption>}
+          </figure>
+        )}
+        <Fragment set:html={html} />
+      </article>
+    </div>
+    {data.tags.length > 0 && <p class="under">{data.tags.map(({ slug, name, names }) => <a href={tagHref(slug, lang)} rel="tag">{names[lang] || name}</a>)}</p>}
+    {near.some(([, one]) => one) && (
+      <nav class="near" lang={said && tongue(lang)}>
+        {near.map(([label, one]) => (one ? <a href={hrefOf(one)}><span>{label}</span><b lang={tongue(one.data.lang)}>{one.data.title}</b></a> : <i />))}
+      </nav>
+    )}
+  </main>
+  <script>import '../scripts/post.ts';</script>
+  {ink && [['data-widget=', 'widgets'], ['data-speech=', 'speech']].filter(([sign]) => html.includes(sign!)).map(([, name]) => <script is:inline data-cfasync="false" src={`${ink}/${name}.js`} defer />)}
+</Page>

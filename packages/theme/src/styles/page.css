@@ -1,0 +1,182 @@
+/* The page around a text. Measures that differ between the two faces are in serif.css and sans.css. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#fdfdfd, #151515);
+  --ink: light-dark(#1d1d1c, #dcdad7);
+  --soft: light-dark(#6d6c6a, #92908c);
+  --line: light-dark(#cfcecc, #444340);
+  --fill: light-dark(#f1f1f0, #232322);
+  --sans: system-ui, -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --code: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --small: 15px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  background: var(--page);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+}
+:root[data-look=light] { color-scheme: light; }
+:root[data-look=dark] { color-scheme: dark; }
+
+*, ::before, ::after { box-sizing: border-box; }
+body {
+  margin: 0; overflow-x: clip; font: 400 18px/34px var(--type); overflow-wrap: break-word;
+  text-autospace: normal; text-spacing-trim: trim-start; font-synthesis: none; font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+:where(h1, h2, h3, h4, p, ul, ol, figure, blockquote, pre, dl) { margin: 0; padding: 0; }
+:where(h1, h2, h3, h4) { font: inherit; text-wrap: balance; }
+:where(ul, ol) { list-style: none; }
+:where(a) { color: inherit; text-decoration: none; }
+:where(button) { appearance: none; border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+:where(img) { display: block; max-width: 100%; height: auto; background: var(--fill); }
+svg { display: block; flex: none; }
+p { line-break: strict; text-wrap: pretty; }
+time, .meta, .n { text-autospace: no-autospace; }
+time, .n { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
+::selection { background: color-mix(in oklab, var(--ink) 16%, transparent); }
+a, button { -webkit-tap-highlight-color: transparent; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: fixed; z-index: 2; inset: 12px auto auto 12px; padding: 0 14px; border-radius: 6px; background: var(--ink); color: var(--page); font-size: var(--small); translate: 0 -80px; }
+.skip:focus { translate: 0; }
+
+.w { width: min(612px, 100% - 48px); margin-inline: auto; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 44px; margin-block-start: 44px; }
+.top .name { font-weight: 600; white-space: nowrap; }
+.top nav { display: flex; align-items: center; gap: 24px; min-width: 0; }
+.top nav > a { color: var(--soft); white-space: nowrap; transition: color .15s; }
+.top nav > a:is(:hover, [aria-current]) { color: var(--ink); }
+/* The icons are 18 wide in a field of 44, and end where the text does. */
+.icons { display: flex; margin-inline: -8px -13px; }
+.icons > * { display: grid; place-items: center; width: 44px; height: 44px; color: var(--soft); transition: color .15s; }
+.icons > :hover { color: var(--ink); }
+.icons [data-look] svg { transition: rotate .5s var(--ease); }
+:root[data-dark] .icons [data-look] svg { rotate: 180deg; }
+
+/* The latest long post, open at its first page. */
+.open { padding-block-start: 92px; }
+.open h2 { font-size: var(--title-open); line-height: 1.37; font-weight: 600; }
+.meta { margin-block-start: 10px; font-size: var(--small); line-height: 26px; color: var(--soft); }
+.meta > * + *::before { content: ''; display: inline-block; width: 1em; }
+.meta a { transition: color .15s; }
+.meta a:hover { color: var(--ink); }
+.open .meta { margin-block-end: 36px; }
+.fades > :last-child { -webkit-mask: linear-gradient(#000 30%, transparent 98%); mask: linear-gradient(#000 30%, transparent 98%); }
+.go { margin-block-start: 22px; }
+.go a { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+.go svg { transition: translate .25s var(--ease); }
+.go a:hover svg { translate: 4px; }
+
+.toc { padding-block-start: 92px; }
+.tags { display: flex; flex-wrap: wrap; gap: 0 24px; margin-block-end: 28px; color: var(--soft); }
+.tags a { padding-block: 5px; transition: color .15s; }
+.tags a:is(:hover, [aria-current]) { color: var(--ink); }
+
+/* By year. A long post is a line; a short one is read where it stands. */
+.year { position: relative; padding-block-end: 40px; }
+.year > h2 { position: absolute; inset-inline-end: calc(100% + 40px); inset-block-start: 7px; color: var(--soft); }
+.year li > a { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 40px; padding-block: 7px; }
+.year time { color: var(--soft); font-size: var(--small); }
+.year li > a > span { text-decoration: underline 1px transparent; text-underline-offset: .28em; transition: text-decoration-color .15s; }
+.year li > a:hover > span { text-decoration-color: var(--soft); }
+.year .bit { padding-block: 18px; }
+.year .bit + .bit { padding-block-start: 10px; }
+.year .bit:first-child { padding-block-start: 0; }
+.year .bit > a { padding-block: 7px 3px; }
+.year .body { color: color-mix(in oklab, var(--ink) 80%, var(--page)); }
+.year .body > * { margin-block: 0; }
+.year .body > * + * { margin-block-start: .5em; }
+.year .body :is(img, video) { width: 100%; aspect-ratio: 1.9; object-fit: cover; object-position: 50% 30%; }
+.year .body > :is(figure, .shot) { margin-block: 12px 4px; }
+.year .body > :is(figure, .shot) + * { margin-block-start: 12px; }
+.year .body figcaption { position: static; width: auto; }
+/* How many posts each tag has. */
+.every a { display: flex; justify-content: space-between; padding-block: 7px; }
+.every .n { color: var(--soft); font-size: var(--small); }
+.every a:hover span:first-child { text-decoration: underline 1px var(--soft); text-underline-offset: .28em; }
+
+.end { display: flex; justify-content: space-between; gap: 24px; padding-block: 72px 56px; font-size: var(--small); line-height: 26px; color: var(--soft); }
+.end div { display: flex; gap: 24px; white-space: nowrap; }
+.end a { transition: color .15s; }
+.end a:hover { color: var(--ink); }
+
+/* A post. */
+.head { padding-block: 92px 44px; }
+.head h1 { font-size: var(--title); line-height: 1.38; font-weight: 600; }
+.post { position: relative; }
+.here { display: none; }
+.under { display: flex; flex-wrap: wrap; gap: 0 24px; margin-block-start: 68px; color: var(--soft); }
+.under a { padding-block: 5px; transition: color .15s; }
+.under a:hover { color: var(--ink); }
+.near { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; padding-block-start: 96px; }
+.under + .near { padding-block-start: 48px; }
+.near span { display: block; font-size: var(--small); line-height: 26px; color: var(--soft); }
+.near > :last-child { text-align: end; }
+.near b { font-weight: 600; text-decoration: underline 1px transparent; text-underline-offset: .26em; transition: text-decoration-color .15s; }
+.near a:hover b { text-decoration-color: var(--soft); }
+
+/* A page left empty, with its number where books have it. */
+.blank { display: grid; grid-template-rows: 1fr auto auto 1fr auto; min-height: calc(100dvh - 330px); padding-block-start: 44px; text-align: center; }
+.blank h1 { grid-row: 2; }
+.blank p { grid-row: 3; color: var(--soft); }
+.blank p a { padding-block: 6px; transition: color .15s; }
+.blank p a:hover { color: var(--ink); }
+.blank .n { grid-row: 5; font-size: var(--small); font-variant-numeric: oldstyle-nums; }
+
+/* The search is a page of its own, laid over this one. */
+.search { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--page); color: inherit; opacity: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; transition: opacity .16s, display .16s allow-discrete, overlay .16s allow-discrete; }
+.search[open] { opacity: 1; }
+@starting-style { .search[open] { opacity: 0; } }
+.search::backdrop { background: none; }
+:root:has(.search[open]) { overflow: hidden; }
+.ask { display: flex; align-items: center; gap: 16px; margin-block-start: 180px; }
+.ask input { flex: 1; min-width: 0; height: 58px; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: 600 var(--title-open)/1.37 var(--type); caret-color: var(--ink); appearance: none; }
+.ask input::placeholder { color: color-mix(in oklab, var(--soft) 50%, var(--page)); opacity: 1; }
+.ask input::-webkit-search-cancel-button { display: none; }
+.ask button { display: grid; place-items: center; width: 44px; height: 44px; margin-inline-end: -13px; color: var(--soft); transition: color .15s; }
+.ask button:hover { color: var(--ink); }
+#found { margin-block-start: 36px; padding-block-end: 80px; }
+#found a { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 40px; padding-block: 7px; outline: 0; }
+#found time { color: var(--soft); font-size: var(--small); }
+#found small { grid-column: 1; font-size: var(--small); line-height: 26px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#found mark { background: none; color: var(--ink); font-weight: 600; }
+#found [aria-selected=true] a > span { text-decoration: underline 1px var(--soft); text-underline-offset: .28em; }
+.none { margin-block-start: -80px; color: var(--soft); }
+
+@media (max-width: 940px) {
+  .year > h2 { position: static; padding-block-end: 8px; }
+}
+@media (max-width: 600px) {
+  body { font-size: 17px; line-height: 31px; }
+  .top { margin-block-start: 16px; gap: 16px; }
+  .top nav { gap: 16px; }
+  .icons { margin-inline-start: -12px; }
+  .icons .feed { display: none; }
+  .icons:not(:has(.feed)) { margin-inline-end: -13px; }
+  .open, .head { padding-block-start: 56px; }
+  .head { padding-block-end: 32px; }
+  .toc { padding-block-start: 64px; }
+  .tags { column-gap: 20px; margin-block-end: 20px; }
+  .year li > a, #found a { column-gap: 24px; }
+  .near { gap: 24px; padding-block-start: 72px; }
+  .near b { display: block; line-height: 28px; }
+  .ask { margin-block-start: 84px; }
+  #found { margin-block-start: 20px; }
+}
+
+/* From a list into a post, its title goes along. */
+@view-transition { navigation: auto; }
+::view-transition-group(*) { animation-duration: .32s; animation-timing-function: var(--ease); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  *, ::before, ::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+}
+@media print {
+  .top nav, .here, .near, .end, .search, .skip, .go, .ink-speech { display: none !important; }
+  :root { color-scheme: light; }
+  .prose :is(figure, table, pre, blockquote) { break-inside: avoid; }
+}

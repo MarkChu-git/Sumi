@@ -4,6 +4,16 @@ From nothing to a post on your own Astro site. The posts take the place of the M
 
 You need an Inkstone at an address that your host can reach, so [one on a server](install.md) and not on your own computer, and Astro 6 or later. A site you already have can begin at [the package](#put-in-the-package).
 
+## The quick way
+
+Inkstone has [a theme of its own](https://github.com/TuuHub/inkstone/tree/main/packages/theme), which is connected already. It is a good choice if you have no site yet:
+
+```sh
+npm create astro@latest blog -- --template TuuHub/inkstone/packages/theme
+```
+
+Name, languages and face are in `src/blog.ts`. Copy `.env.example` to `.env`, fill in the two lines with the key from [Before you begin](#before-you-begin), and go on with [Put it online](#put-it-online). The rest is for any other theme.
+
 ## Before you begin
 
 1. Publish a first post in Inkstone. It appears at `/read` for now.
