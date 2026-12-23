@@ -4,9 +4,7 @@
 // a film, it is played to a canvas, and no decoder has to come with the app.
 // The boxes are those of ISO 14496-12, what is in them is said in ISO 23008-12.
 
-/** A box: its four letters, and where what it holds begins and ends. */
-interface Box { kind: string; at: number; end: number }
-interface Place { at: number; size: number }
+import { boxesIn, lettersAt, placesOf, reader, wrong, type Box } from '../../shared/photo/boxes.ts';
 
 export interface Still {
   /** Of the whole, before it is turned. */
@@ -27,22 +25,6 @@ export type Turn = { kind: 'cut'; x: number; y: number; w: number; h: number } |
 const MOST_PIXELS = 100_000_000;
 const SECOND = 1000;
 
-const lettersAt = (view: DataView, at: number) => String.fromCharCode(view.getUint8(at), view.getUint8(at + 1), view.getUint8(at + 2), view.getUint8(at + 3));
-const wrong = (): never => { throw new Error('kind'); };
-
-function boxesIn(view: DataView, from: number, to: number): Box[] {
-  const boxes: Box[] = [];
-  for (let at = from; at + 8 <= to;) {
-    const long = view.getUint32(at);
-    const head = long === 1 ? 16 : 8;
-    const size = long === 1 ? Number(view.getBigUint64(at + 8)) : long || to - at;
-    if (size < head || at + size > to) wrong();
-    boxes.push({ kind: lettersAt(view, at + 4), at: at + head, end: at + size });
-    at += size;
-  }
-  return boxes;
-}
-
 /** Whether a file is one, by how it begins. */
 export async function beginsAsHeic(file: Blob): Promise<boolean> {
   const view = new DataView(await file.slice(0, 64).arrayBuffer());
@@ -50,17 +32,6 @@ export async function beginsAsHeic(file: Blob): Promise<boolean> {
   const end = Math.min(view.getUint32(0), view.byteLength);
   for (let at = 8; at + 4 <= end; at += 4) if (/^he[iv][cxms]$/u.test(lettersAt(view, at))) return true;
   return false;
-}
-
-/** Numbers one after the other, as wide as the box says they are. */
-function reader(view: DataView, at: number) {
-  const next = (bytes: number): number => {
-    let sum = 0;
-    for (let index = 0; index < bytes; index += 1) sum = sum * 256 + view.getUint8(at + index);
-    at += bytes;
-    return sum;
-  };
-  return next;
 }
 
 export function readHeic(file: Uint8Array): Still {
@@ -147,27 +118,6 @@ export function readHeic(file: Uint8Array): Still {
     turns: (truths.get(main) ?? []).flatMap((one) => turnOf(view, one) ?? []),
     wide: Boolean(profile && new TextDecoder('latin1').decode(raw(profile)).replaceAll('\0', '').includes('Display P3')),
   };
-}
-
-function placesOf(view: DataView, { at }: Box, idat: Box | undefined): Map<number, Place[]> {
-  const version = view.getUint8(at);
-  const next = reader(view, at + 4);
-  const [sizes, bases] = [next(1), next(1)];
-  const places = new Map<number, Place[]>();
-  for (let left = next(version < 2 ? 2 : 4); left > 0; left -= 1) {
-    const id = next(version < 2 ? 2 : 4);
-    const inside = version ? next(2) & 15 : 0;
-    next(2);
-    const base = next(bases >> 4) + (inside === 1 ? idat?.at ?? wrong() : 0);
-    const parts: Place[] = [];
-    for (let more = next(2); more > 0; more -= 1) {
-      if (version) next(bases & 15);
-      const from = base + next(sizes >> 4);
-      parts.push({ at: from, size: next(sizes & 15) });
-    }
-    if (inside < 2) places.set(id, parts);
-  }
-  return places;
 }
 
 /** The squares a photo is made of, line by line. */

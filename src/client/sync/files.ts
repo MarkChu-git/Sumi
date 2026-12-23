@@ -6,6 +6,7 @@ import * as Y from 'yjs';
 
 import { endingOf, PAPERS } from '../../shared/attachments.ts';
 import type { Part } from '../../shared/crop.ts';
+import { clean } from '../../shared/photo/clean.ts';
 import { cutThere, measuresAt, measuresIn } from '../../shared/pictures.ts';
 import { t } from '../../shared/words.ts';
 import { api, Refused } from '../api.ts';
@@ -61,7 +62,7 @@ async function shrink(file: File, edge = LONG_EDGE): Promise<{ blob: Blob; w: nu
   const [width, height] = bitmap instanceof HTMLImageElement ? [bitmap.naturalWidth, bitmap.naturalHeight] : [bitmap.width, bitmap.height];
   const scale = Math.min(1, edge / Math.max(width, height));
   const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
-  if (file.type === 'image/gif' || file.type === 'image/svg+xml') return { blob: file, w: width, h: height };
+  if (file.type === 'image/gif' || file.type === 'image/svg+xml') return { blob: await plain(file), w: width, h: height };
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -69,8 +70,12 @@ async function shrink(file: File, edge = LONG_EDGE): Promise<{ blob: Blob; w: nu
   const blob = await new Promise<Blob | null>((resolve) => { canvas.toBlob(resolve, 'image/webp', QUALITY); });
   // Safari may answer with a PNG; a small original is often better than either.
   const known = /^image\/(?:webp|png|jpeg|avif)$/u.test(file.type);
-  return blob && (!known || scale < 1 || blob.size < file.size) ? { blob, w, h } : { blob: file, w: width, h: height };
+  if (blob && (!known || scale < 1 || blob.size < file.size)) return { blob, w, h };
+  // Drawn anew it says nothing of where it was taken. The file itself does.
+  return clean(file).then((bare) => ({ blob: bare, w: width, h: height }), () => (blob ? { blob, w, h } : { blob: file, w: width, h: height }));
 }
+/** Without what the camera wrote beside it. One that cannot be read through is taken as it is. */
+export const plain = (file: Blob): Promise<Blob> => clean(file).catch(() => file);
 
 /** What an iPhone takes, see heic.ts. Some browsers do not say what it is. */
 const isHeic = ({ name, type }: Pick<File, 'name' | 'type'>): boolean => /^image\/hei[cf]/iu.test(type) || /\.(?:hei[cf]|hif)$/iu.test(name);
@@ -110,9 +115,9 @@ export async function takePicture(file: File, body: string): Promise<{ src: stri
 export async function takeFilm(file: File, body: string): Promise<{ src: string; poster: string; w: number | null; h: number | null }> {
   const { w, h, still } = await lookAt(file);
   const poster = still ? await keep(still, body) : '';
-  return { src: await keep(file, body), poster, w, h };
+  return { src: await keep(await plain(file), body), poster, w, h };
 }
-export const takeSound = async (file: File, body: string): Promise<{ src: string }> => ({ src: await keep(file, body) });
+export const takeSound = async (file: File, body: string): Promise<{ src: string }> => ({ src: await keep(await plain(file), body) });
 /** A paper, by how its name ends: not every system knows what it is. */
 export async function takePaper(file: File, body: string): Promise<{ src: string; name: string; size: number }> {
   const type = PAPERS[endingOf(file.name)];
