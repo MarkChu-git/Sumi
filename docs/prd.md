@@ -274,7 +274,8 @@ media/{哈希}/{尺寸}                 图片和文件
 | 框架 | TanStack Start、React 19 | 编辑器页面只在浏览器渲染；登录、分享和审批页面在服务器渲染 |
 | 数据和状态 | TanStack Query、Store | |
 | 表格、表单等 | TanStack Table、Virtual、Form、Hotkeys | |
-| 界面 | Astryx + StyleX | 唯一的界面体系，完全替换 UnoCSS 和旧样式 |
+| 界面 | Astryx + StyleX | 后台唯一的界面体系，替换现在手写的 `src/client/styles.css` |
+| 小组件的样式 | UnoCSS | 沿用。只用来编译小组件代码里的 Tailwind 类名，不用于后台界面 |
 | 动画、图标 | Motion、Lucide | |
 | 拖拽 | dnd-kit | 字段排序、内容排序 |
 | 流程图编辑 | React Flow | 只用于审批流程，V1.1 |
@@ -439,7 +440,7 @@ Elysia 替换 Hono，TanStack Start 替换现有页面入口，Drizzle 管理表
 
 自定义类型、样式主题、代码主题、三个官方主题，后台全部换成 Astryx。
 
-**完成标准：** 不写代码就能建“书评”类型并换主题；代码里不再有 UnoCSS 和旧样式。
+**完成标准：** 不写代码就能建“书评”类型并换主题；后台不再使用旧样式表。
 
 ### M4 中文和搬家，发布 V1
 
