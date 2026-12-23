@@ -352,7 +352,7 @@ export class Agents {
 
   /** Fields as an agent would write them: the other way round from `readField`. */
   private spoken(set: object): Record<string, unknown> {
-    const names: Record<string, string> = { title: 'title', excerpt: 'excerpt', seoTitle: 'seo_title', seoDescription: 'seo_description', shareImage: 'share_image', shareImageAlt: 'share_image_alt', shareImageCaption: 'share_image_caption', shareImageBy: 'share_image_by' };
+    const names: Record<string, string> = { title: 'title', excerpt: 'excerpt', seoTitle: 'seo_title', seoDescription: 'seo_description', shareImage: 'share_image', shareImageAlt: 'share_image_alt', shareImageCaption: 'share_image_caption', shareImageBy: 'share_image_by', langs: 'translations', publishedAt: 'published_at' };
     const said: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(set)) {
       const [name, key] = field.split(':') as [string, string | undefined];
@@ -980,7 +980,7 @@ export class Agents {
         required: ['version'],
         run: (input) => {
           this.owns(this.store.get('post', postOfBody(this.versionFor(input, agent).body))!);
-          return { changed: this.restore(Number(input.version), agent.name) };
+          return { changed: this.restore(Number(input.version), agent.name) !== null };
         },
       },
       {
@@ -1074,15 +1074,17 @@ export class Agents {
     return version;
   }
 
-  restore(id: number, by: string): boolean {
+  /** Gives the version that has what stood there until now, or null when nothing changed. */
+  restore(id: number, by: string): number | null {
     const version = this.store.version(id);
     if (!version) throw missing('There is no such version.');
     const { state } = this.store.body(version.body);
     const change = this.texts.difference(this.store.docFrom(state), this.texts.read(this.store.docFrom(version.state)));
-    if (!change) return false;
+    if (!change) return null;
+    const kept = this.store.putBy(version.body, by);
     this.store.write(version.body, change, by);
     if (!isPerson(by)) this.unread.noteBody(postOfBody(version.body), version.body, state, change, by);
-    return true;
+    return kept;
   }
 
   /** Which server this is. */

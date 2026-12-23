@@ -171,12 +171,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
   );
 }
 
-/** What the fields of a post are called, by the name before the language. */
-export const FIELD_NAMES: Record<string, string> = {
-  authors: t('Author'),
-  title: t('Title'), excerpt: t('Excerpt'), seoTitle: t('Search title'), seoDescription: t('Search description'), slug: t('Address'), tags: t('Tags'), featured: t('Pin'), visibility: t('Visibility'),
-  stage: t('Status'), deferred: t('Status'), credits: t('AI credits'), space: t('Space'), under: t('Space'), order: t('Space'), shareImage: t('Cover'), shareImageAlt: t('Cover'), shareImageCaption: t('Cover'), shareImageBy: t('Cover'), canonical: t('Original address'), noindex: t('Indexing'), comments: t('Comments'), langs: t('Language'), publishedAt: t('Date'), archivedAt: t('Archive'), lang: t('Language'), own: t('Fields'),
-};
+export { FIELD_NAMES } from './names.ts';
 
 /** Where a place in a line is after others wrote in it. */
 function follow(was: string, now: string, at: number): number {

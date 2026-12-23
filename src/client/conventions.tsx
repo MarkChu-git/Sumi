@@ -14,6 +14,7 @@ import { Ask } from './Docs.tsx';
 import { go, to } from './route.ts';
 import { SpaceIcon, spaceName, spacesOf, useSpaces } from './spaces.tsx';
 import { Button, Menu, Picker, Pop, say } from './ui/ui.tsx';
+import { undoing } from './undo.ts';
 
 const pageOf = (posts: readonly Post[], { conventions }: Space): Post | undefined => (conventions ? posts.find(({ id }) => id === conventions) : undefined);
 const set = ({ sync }: World, space: Space, conventions: string) => sync.update('space', space.id, { conventions });
@@ -85,7 +86,7 @@ export function Conventions() {
   const without = spaces.filter((space) => !pageOf(posts, space));
   const remove = (space: Space, page: string) => {
     set(world, space, '');
-    say(t('Removed'), { action: { label: t('Undo'), run: () => set(world, space, page) } });
+    say(t('Removed'), { action: undoing(world.sync, () => set(world, space, page)) });
   };
   return (
     <Group

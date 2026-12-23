@@ -116,7 +116,7 @@ export const posts = (house: House) => {
       // As for a text itself: nothing that was deleted before lies in it.
       return new Response(new Uint8Array(c.get('sight').since(postOfBody(body)) ? encodeStateAsUpdate(store.docFrom(state)) : state), { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } });
     })
-    .post(VERSION, writes, ago, (c) => (!people.writes(c.get('me'), store.version(Number(c.req.param('version')))!.body) ? no(403, 'may') : json({ changed: agents.restore(Number(c.req.param('version')), c.get('me').id) })))
+    .post(VERSION, writes, ago, (c) => (!people.writes(c.get('me'), store.version(Number(c.req.param('version')))!.body) ? no(403, 'may') : json({ before: agents.restore(Number(c.req.param('version')), c.get('me').id) })))
     .get('/versions/:body', reads, (c) => {
       const body = c.req.param('body');
       if (!isBody(body)) return no(400);

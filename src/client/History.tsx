@@ -14,11 +14,12 @@ import { answers, ask } from './answers.ts';
 import { api, type VersionInfo } from './api.ts';
 import { countEdits, findEdits } from './editor/changes.ts';
 import { Writing } from './editor/Writing.tsx';
-import { allows, isMe, nameOf, titleOf, useWorld, type World } from './library.tsx';
+import { allows, isMe, languageName, nameOf, titleOf, useWorld, type World } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { FIELD_NAMES } from './parts.tsx';
 import { Img } from './ui/Img.tsx';
-import { ago, Button, day, Dialog, say } from './ui/ui.tsx';
+import { ago, Button, day, Dialog, moment, say } from './ui/ui.tsx';
+import { undoing } from './undo.ts';
 
 /** Stands for the text as it is, at the head of the versions. */
 const NOW = 0;
@@ -124,12 +125,17 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
     const there = sync.posts.find(({ id }) => id === post.id) ?? post;
     const now = Object.fromEntries(Object.keys(was).map((key) => [key, there[key as keyof Post] ?? (key.includes(':') ? '' : null)]));
     sync.update('post', post.id, known(world, was));
-    say(t('Restored'), { action: { label: t('Undo'), run: () => sync.update('post', post.id, now) } });
+    say(t('Restored'), { action: undoing(sync, () => sync.update('post', post.id, now)) });
     onClose();
   };
   const differs = ({ was }: Past) => Object.entries(known(world, was)).some(([key, value]) => JSON.stringify(value) !== JSON.stringify(post[key as keyof Post] ?? (key.includes(':') ? '' : null)));
   const restore = (id: number) => {
-    void api.restore(id).then(() => say(t('Restored')), () => say(t('That did not work, try again'), { bad: true }));
+    const failed = () => say(t('That did not work, try again'), { bad: true });
+    void api.restore(id).then(({ before }) => {
+      const back = () => { if (before === null) return false; void api.restore(before).then(() => undefined, failed); return true; };
+      const step = before === null ? null : sync.steps.add(back);
+      say(t('Restored'), step ? { action: { label: t('Undo'), run: () => { sync.steps.drop(step); back(); } } } : {});
+    }, failed);
     onClose();
   };
   const edits = shown?.edits ?? 0;
@@ -205,14 +211,19 @@ const known = ({ sync }: World, was: Past['was']): Partial<PostFields> => ({
 });
 
 const fieldName = ({ field }: Past) => (field.startsWith('own:') ? field.slice(4) : FIELD_NAMES[field.split(':')[0]!] ?? field);
-const isBlank = (value: unknown) => (Array.isArray(value) ? value.length === 0 : !value);
+const isBlank = (value: unknown) => (Array.isArray(value) ? value.length === 0 : typeof value !== 'boolean' && !value);
 const whatOf = (past: Past) => t(isBlank(past.now[past.field]) ? '{field} removed' : '{field} changed', { field: fieldName(past) });
 
 /** What stood in a field, and what came in its place. */
 function Stood({ past, world, lang }: { past: Past; world: World; lang: string }) {
   const { was, now, field } = past;
   const words = (value: unknown): string => {
+    if (typeof value === 'boolean') return t(value === (field !== 'noindex') ? 'On' : 'Off');
+    if (field === 'visibility') return value === 'unlisted' ? t('Unlisted') : value === 'page' ? t('Page') : t('Everyone');
+    if (field === 'comments') return value === 'closed' ? t('Close') : value === 'verified' ? t('Verified people') : t('Everyone');
+    if (field === 'publishedAt' && value) return moment(String(value));
     if (!Array.isArray(value)) return String(value ?? '');
+    if (field === 'langs') return listed((value as string[]).map(languageName));
     if (field === 'credits') return listed((value as Credit[]).map(({ ai, note }) => [ai.split('/').at(-1), note].filter(Boolean).join(' · ')));
     const all = field === 'tags' ? world.sync.tags : world.sync.settings.authors;
     return listed((value as string[]).map((id) => all.find((one) => one.id === id)?.name ?? t('Deleted')));

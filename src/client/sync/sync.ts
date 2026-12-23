@@ -19,6 +19,7 @@ import { bring, pick, wentOn } from '../../shared/merge.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
 import { renewSoon, staysNew } from './renew.ts';
+import { Steps } from './steps.ts';
 
 type Fields = Record<string, unknown>;
 type AnyRecord = Fields & { id: string };
@@ -105,6 +106,11 @@ export class Sync {
   trash: Thrown[] = [];
   /** Whether the server has said what lies there. It is not kept in this browser. */
   trashKnown = false;
+  /** What was done here beside the texts, to be taken back. */
+  readonly steps = new Steps({
+    read: (model, id) => this.list(model as Writable).find((entry) => entry.id === id) as unknown as Fields | undefined,
+    write: (model, id, set) => this.update(model as Writable, id, set, true),
+  });
   /** Who the person at this screen is, by the server's last word. */
   you: You | null = null;
 
@@ -355,15 +361,18 @@ export class Sync {
     return id;
   }
 
-  set(settings: Partial<SettingsFields>): void {
-    this.update('settings', SETTINGS, settings);
+  set(settings: Partial<SettingsFields>, quiet = false): void {
+    this.update('settings', SETTINGS, settings, quiet);
   }
 
-  update(model: Writable, id: string, set: Partial<PostFields> | Partial<TagFields> | Partial<SettingsFields> | Partial<RemarkFields> | Partial<SpaceFields> | Partial<BlockFields>): void {
+  /** `quiet`: not something somebody did, so nothing to undo. */
+  update(model: Writable, id: string, set: Partial<PostFields> | Partial<TagFields> | Partial<SettingsFields> | Partial<RemarkFields> | Partial<SpaceFields> | Partial<BlockFields>, quiet = false): void {
     const record = this.list(model).find((entry) => entry.id === id) as unknown as Fields | undefined;
     if (!record) return;
     const news = Object.fromEntries(Object.entries(set).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(record[key] ?? (key.includes(':') ? '' : undefined))));
-    if (Object.keys(news).length) this.add(model, id, 'update', news, pick(record, Object.keys(news)));
+    if (!Object.keys(news).length) return;
+    if (!quiet) this.steps.note(model, id, record, news);
+    this.add(model, id, 'update', news, pick(record, Object.keys(news)));
   }
 
   /** What of a post is on this screen, for what goes out to be just that. A text this page has yet to catch up with is not said. */
@@ -1176,7 +1185,7 @@ export class Sync {
     const refused = reason === 'live' ? ['space', 'under'] : [reason];
     const rest = Object.fromEntries(Object.entries(set).filter(([key]) => !refused.includes(key)));
     // Two browsers brought back the same post: whatever differs is a change to it. One that says how it knew it changes nothing.
-    if (op === 'create' && reason === 'exists' && model !== 'remark') { if (!was) this.update(model, record, rest); } else if (refused.some((key) => key in set) && (op === 'create' || Object.keys(rest).length)) {
+    if (op === 'create' && reason === 'exists' && model !== 'remark') { if (!was) this.update(model, record, rest, true); } else if (refused.some((key) => key in set) && (op === 'create' || Object.keys(rest).length)) {
       const entry: PendingTx = { order: this.turn(), tx: { id: crypto.randomUUID(), model, record, op, set: rest, ...(was ? { was } : {}), at } };
       this.pending = [...this.pending, entry];
       this.keepPending(entry);

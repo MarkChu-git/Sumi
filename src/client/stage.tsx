@@ -8,6 +8,7 @@ import { roomOf, useToday, useWorld, type World } from './library.tsx';
 import { Dot, stageName, untilWords, useStanding, useStandingWords } from './parts.tsx';
 import { pickDay } from './ui/Over.tsx';
 import { Button, day, Menu, Pop, say, type MenuItem } from './ui/ui.tsx';
+import { undoing } from './undo.ts';
 
 /** Choosing one is going on with it, so what was put off comes back. */
 export const setStage = ({ sync }: World, post: Post, stage: Stage): void => sync.update('post', post.id, { stage, ...(post.deferred ? { deferred: '' } : {}) });
@@ -15,7 +16,7 @@ export const setStage = ({ sync }: World, post: Post, stage: Stage): void => syn
 function defer({ sync }: World, post: Post, until: string): void {
   const before = post.deferred;
   sync.update('post', post.id, { deferred: until });
-  say(untilWords(until), { action: { label: t('Undo'), run: () => sync.update('post', post.id, { deferred: before }) } });
+  say(untilWords(until), { action: undoing(sync, () => sync.update('post', post.id, { deferred: before })) });
 }
 
 const inDays = (days: number, now = new Date()) => dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
