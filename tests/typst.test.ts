@@ -109,3 +109,10 @@ test('only the letters a text has are asked for', () => {
   expect(files(`<p>${drawMaths('x', false)}</p>`)).toEqual(['inter', 'maths']);
   expect(wanted(letters, asTypst(sheet('<p>비</p>'), 'sans').main).lacks).toBe('비');
 });
+
+test('a line stands where it was put', () => {
+  const { main } = asTypst(sheet('<h2 style="text-align:center">A</h2><p style="text-align:right">b<br>c</p><p style="text-align:center"></p>'), 'sans');
+  expect(main).toContain('#align(center)[\n  = A\n]\n\n#align(right)[\n  b \\\n  c\n]');
+  expect(main.match(/#align/gu)).toHaveLength(2);
+  expect(against(main)).toEqual([]);
+});

@@ -163,6 +163,11 @@ export function asTypst({ title, about, authors, description, lang, cover, html 
 
   const block = (element: Element): string => {
     const { tagName, childNodes } = element;
+    const side = /^(?:p|h[1-6])$/u.test(tagName) ? attr(element, 'style').match(/text-align:\s*(center|right)/u)?.[1] : undefined;
+    if (side) {
+      const text = block({ ...element, attrs: element.attrs.filter(({ name }) => name !== 'style') });
+      return text && `#align(${side})[\n  ${indented(text)}\n]`;
+    }
     if (/^h[1-6]$/u.test(tagName)) return `${'='.repeat(Math.max(1, Number(tagName[1]) - 1))} ${inline(childNodes).trim()}`;
     if (tagName === 'p' && has(element, 'leads')) return leads(element);
     if (tagName === 'p') return inline(childNodes).trim().replace(/^\\\n/u, '');
