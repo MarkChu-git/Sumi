@@ -280,6 +280,22 @@ test('in focus mode the line that is written stays where it is', async ({ inside
   await expect(textOf(page).locator('.now', { hasText: 'second' })).toHaveCount(0);
 });
 
+test('what is read out is ticked in one menu', async ({ inside: page }) => {
+  await page.goto('/settings/speech');
+  const range = page.locator('[data-name="What is read"]').getByRole('button');
+  const tick = (name: string) => page.getByRole('menuitemcheckbox', { name }).click();
+  await expect(range).toHaveText('Text and title');
+  await range.click();
+  // The menu stays for the next one.
+  await tick('Captions');
+  await tick('Tables');
+  await expect(range).toHaveText('Text and 3 more');
+  await tick('Title');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expect(range).toHaveText('Text, captions, and tables');
+});
+
 test('a row is left out of the sidebar and brought back', async ({ inside: page }) => {
   await page.goto('/');
   const side = page.locator('.side');
