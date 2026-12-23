@@ -16,7 +16,7 @@
     "@astrojs/sitemap": "^3.7.8",
     "@astrojs/markdown-satteri": "^0.5.1",
     "astro": "^7.5.3",
-    "inkstone-astro": "file:vendor/inkstone-astro-0.1.0.tgz",
+    "inkstone-astro": "^0.1.0",
     "shiki": "^4.8.2"
   },
   "devDependencies": {

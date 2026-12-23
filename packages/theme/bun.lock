@@ -9,7 +9,7 @@
         "@astrojs/rss": "^4.0.20",
         "@astrojs/sitemap": "^3.7.8",
         "astro": "^7.5.3",
-        "inkstone-astro": "file:vendor/inkstone-astro-0.1.0.tgz",
+        "inkstone-astro": "^0.1.0",
         "shiki": "^4.8.2",
       },
       "devDependencies": {
@@ -417,7 +417,7 @@
 
     "http-cache-semantics": ["http-cache-semantics@4.3.0", "", {}, "sha512-M5t5LlJpS1UHMjvwRQVdFHvPISGeLAxNcrWuJkeGh0KxsqCHZ1O3NXZU/8x7cD0BDcGW8kapxMKTvwlqrNkHkA=="],
 
-    "inkstone-astro": ["inkstone-astro@vendor/inkstone-astro-0.1.0.tgz", { "peerDependencies": { "astro": ">=6" } }, "sha512-NmytlHw5D5CchtmjLTFq+kzOXRdtLYGld2NZftEPeTHiqGUYEgYz7gjNWeUKlyVT3eYCDHo96l7gYwktGPpY1A=="],
+    "inkstone-astro": ["inkstone-astro@0.1.0", "", { "peerDependencies": { "astro": ">=6" } }, "sha512-5lUobkHl/noPCWSOadlPTD+4Yvi916pYiokfoEdjLLw63ZBO8lUN/qColVbFcFrG2zlUQS41q/bupbCSCtVdLA=="],
 
     "iron-webcrypto": ["iron-webcrypto@1.2.1", "", {}, "sha512-feOM6FaSr6rEABp/eDfVseKyTMDt+KGpeB35SkVn9Tyn0CqvVsY3EwI0v5i8nMHyJnzCIQf7nsy3p41TPkJZhg=="],
 
