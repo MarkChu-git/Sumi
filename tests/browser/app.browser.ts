@@ -49,7 +49,10 @@ test('a post is written, kept, put out and read', async ({ inside: page }) => {
   await page.keyboard.press('Enter');
   await page.keyboard.type('And a quotation.');
   await expect(textOf(page).locator('blockquote')).toContainText('And a quotation.');
-  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  const saved = page.getByRole('button', { name: 'Saved' });
+  await expect(saved).toBeVisible();
+  // It stands in the line at the top, not over what is under it.
+  expect((await saved.boundingBox())!.height).toBeLessThan(40);
   await page.reload();
   await expect(textOf(page)).toContainText('Some words.');
 
