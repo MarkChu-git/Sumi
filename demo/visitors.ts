@@ -193,18 +193,22 @@ export class Visitors {
   }
 
   /** What the visitor said at the door: the site goes by it, and they are who wrote the posts. */
-  private introduce(id: string, { site, name, avatar }: { site?: unknown; name?: unknown; avatar?: unknown }): void {
+  private introduce(id: string, { site, name, avatar, lang }: { site?: unknown; name?: unknown; avatar?: unknown; lang?: unknown }): void {
     const visitor = this.visitor(id);
     const { auth, store } = visitor.app;
     const words = (said: unknown) => String(typeof said === 'string' ? said : '').trim().slice(0, 80);
     const before = auth.person(OWNER)!;
-    const [first, ...others] = store.settings.authors;
+    const { authors: [first, ...others], languages } = store.settings;
+    const usual = languages.find((one) => one === lang) ?? languages[0]!;
     auth.setPerson(OWNER, words(name) || before.name, before.email, avatar);
     const called = auth.person(OWNER)!.name;
     store.set('settings', SETTINGS, {
       ...(words(site) ? { name: words(site) } : {}),
       ...(called !== before.name ? { authors: [{ ...first!, name: called, avatar: '', bio: '' }, ...others] } : {}),
+      languages: [usual, ...languages.filter((one) => one !== usual)],
     }, OWNER);
+    // A tag goes by its name in the usual language, and what they write themselves is in that too.
+    if (usual !== languages[0]) for (const tag of store.list('tag')) store.set('tag', tag.id, { name: tag[`name:${usual}`] || tag.name, [`name:${languages[0]!}`]: tag.name, [`name:${usual}`]: '' }, OWNER);
     // What the demo shares already has a link of its own in each copy.
     for (const { id: post, shared } of store.list('post')) if (shared) store.set('post', post, { shared: { ...shared, key: randomBytes(15).toString('base64url') } }, OWNER);
     this.learnLinks(visitor);
@@ -368,7 +372,7 @@ export class Visitors {
       if (request.method !== 'POST') return Response.json({ error: '' }, { status: 405 });
       // Another tab was faster.
       if (id) return this.enter(request, id);
-      const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown };
+      const said = await request.json().catch(() => ({})) as { site?: unknown; name?: unknown; avatar?: unknown; lang?: unknown };
       const token = this.make(from);
       if (!token) return Response.json({ error: 'full' }, { status: 503 });
       this.introduce(hash(token), said);
