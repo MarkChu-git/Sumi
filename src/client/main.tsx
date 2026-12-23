@@ -21,7 +21,7 @@ import { mender } from './sync/mend.ts';
 import { whenLoaded } from './sync/renew.ts';
 import { Sync } from './sync/sync.ts';
 import { Over } from './ui/Over.tsx';
-import { Notes } from './ui/ui.tsx';
+import { focusPressed, Notes } from './ui/ui.tsx';
 
 /** Somebody was given a link to a note, and that is all they get. */
 const lent = /^\/n\/([\w-]+)/u.exec(window.location.pathname)?.[1];
@@ -125,6 +125,7 @@ if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
 document.documentElement.lang = tongue;
 root.update({ component: Root });
 if (!lent) keepPlace();
+focusPressed();
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={answers}>
     {lent ? <GuestDoor of={lent} /> : <RouterProvider router={router} />}

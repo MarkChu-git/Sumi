@@ -83,6 +83,7 @@ const resultOf = (done: Imported, left: Shelf['left']): string => sentence([
   ...(done.pages ? [t('{n} page|{n} pages', { n: done.pages })] : []),
   ...(done.translations ? [t('{n} translation|{n} translations', { n: done.translations })] : []),
   ...(done.skipped.length ? [t('Skipped: {names}', { names: listed(done.skipped) })] : []),
+  ...(done.numbered.length ? [t('New address: {names}', { names: listed(done.numbered) })] : []),
   ...(done.closed ? [t('{n} restricted, now a draft|{n} restricted, now drafts', { n: done.closed })] : []),
   ...(done.away ? [t('{n} file still at the old site|{n} files still at the old site', { n: done.away })] : []),
   ...(left && left.pages + left.comments ? [t('Left out: {names}', { names: listed([

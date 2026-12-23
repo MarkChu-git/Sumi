@@ -34,7 +34,7 @@ Posts for members, private ones and ones with a password always come in as draft
 - Comments, and pages with nothing in them. The result says how many were left out.
 - The colour of letters. The words stay.
 
-A post whose address is taken is skipped, so the same file can be brought in again after an interruption.
+A post whose address is taken is skipped, so the same file can be brought in again after an interruption. When two pages in one file have the same address, as those under different pages can in WordPress, the second gets a number, such as `thanks-2`. The result names them.
 
 ## Take everything with you
 
