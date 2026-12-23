@@ -15,7 +15,7 @@ import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx'
 import { watchKeyboard } from './keyboard.ts';
 import { isNew, Login } from './Login.tsx';
 import { catchStray } from './outside/folder.ts';
-import { forgetPrefs, hearPrefs, prefer, prefs } from './prefs.ts';
+import { forgetPrefs, hearPrefs, prefer, prefs, turn } from './prefs.ts';
 import { KIND, onChosen, remember } from './screen.ts';
 import { root, router, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
@@ -39,6 +39,9 @@ const whoIs = ({ person }: Me) => person?.id ?? 'owner';
 const asksIn = window.location.pathname === '/authorize';
 
 onChosen((name, value) => prefer({ [KIND]: { ...prefs()[KIND], [name]: value } }));
+// Up to version 0.1 this lay in the browser alone.
+const folds = localStorage.getItem('folds');
+if (folds) { turn(JSON.parse(folds) as string[], true); localStorage.removeItem('folds'); }
 
 async function openWorld(library: Library, entered = false): Promise<World> {
   const reader = makeReader(library);

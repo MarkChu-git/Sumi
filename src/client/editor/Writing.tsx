@@ -22,7 +22,7 @@ import { useShell } from '../shell.ts';
 import { useDraws, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
-import { usePrefs } from '../prefs.ts';
+import { used, usePrefs } from '../prefs.ts';
 import { hasArrived, keep, keepNow, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
 import { say, useLatest } from '../ui/ui.tsx';
 import { insertBlock } from './blocks.ts';
@@ -60,7 +60,7 @@ import { References } from './References.tsx';
 import { Remarker } from './Remarker.tsx';
 import { Heard } from './heard.ts';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
-import { Slash, SlashMenu, slashItems, type SlashItem, type SlashOptions } from './Slash.tsx';
+import { Slash, SlashMenu, slashItems, usedFirst, type SlashItem, type SlashOptions } from './Slash.tsx';
 import { Toolbar, type ToolbarHandle } from './Toolbar.tsx';
 
 /** What a text can hold by itself. */
@@ -258,9 +258,14 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   const { shown, active = null } = remarks ?? {};
   React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);
 
-  const items = React.useMemo(
+  const every = React.useMemo(
     () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits))),
     [credit, openHelp, blocks, music, credits, bare],
+  );
+  // The manual is written in by whoever reads it, and nothing of theirs is kept.
+  const items = React.useMemo(
+    () => (bare ? every : usedFirst(every, likes.recent).map((item) => (item.id === 'help' ? item : { ...item, run: (on: Editor) => { used(item.id); item.run(on); } }))),
+    [every, bare, likes.recent],
   );
 
   React.useLayoutEffect(() => { itemsNow.current = items; });

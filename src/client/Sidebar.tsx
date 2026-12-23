@@ -19,11 +19,11 @@ import { byDay, Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx
 import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { forgetPlaces } from './places.ts';
-import { forgetPrefs, usePrefs } from './prefs.ts';
+import { forgetPrefs, turn, usePrefs, useTurned } from './prefs.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor, SECTION_NAMES } from './settings.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
-import { byHeight, drag, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, turn, useDrop, useFolds, useNamed, useSpaces } from './spaces.tsx';
+import { byHeight, drag, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, useDrop, useNamed, useSpaces } from './spaces.tsx';
 import { useTrash } from './Trash.tsx';
 import { Emojis } from './ui/Emojis.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
@@ -64,7 +64,7 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
 function List({ space, shelf, posts, more = 0, current }: { space: Space; shelf: Shelf; posts: Post[]; /** Of what is no post. */ more?: number; current: boolean }) {
   const world = useWorld();
   const key = `${space.id}:${shelf}`;
-  const open = useFolds().has(key) && posts.length > 0;
+  const open = useTurned(key) && posts.length > 0;
   return (
     <li>
       <div className="side-list" {...byRow(world, shelf, SHELF_NAMES[shelf])}>
@@ -102,7 +102,7 @@ function Tree({ space, under = '' }: { space: Space; under?: string }) {
 function Branch({ post, space }: { post: Post; space: Space }) {
   const world = useWorld();
   const posts = usePosts();
-  const open = useFolds().has(post.id);
+  const open = useTurned(post.id);
   const inside = posts.some((other) => other.under === post.id && !other.archivedAt);
   const drop = useDrop((id, where) => { void place(world, id, post, where); if (where === 'in') turn([post.id], true); }, byHeight);
   return (
@@ -147,7 +147,7 @@ function Group({ space }: { space: Space }) {
   const posts = usePosts();
   const needs = useNeeds();
   const wants = useWants(space.id);
-  const folded = useFolds().has(space.id);
+  const folded = useTurned(space.id);
   const naming = useNamed() === space.id;
   const mine = posts.filter((post) => post.space === space.id);
   const today = useToday();
@@ -183,7 +183,7 @@ function Group({ space }: { space: Space }) {
 /** What was shared one by one, by itself: whoever sees it is not told where it is kept. */
 function Shared({ posts }: { posts: Post[] }) {
   const route = useRoute();
-  const folded = useFolds().has(LENT.notes);
+  const folded = useTurned(LENT.notes);
   const at = posts[0]!.space;
   const spaces = useSpaces();
   return (
