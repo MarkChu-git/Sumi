@@ -38,16 +38,19 @@ function nowIn(state: EditorState, mode: 'sentence' | 'paragraph', sentences: In
   return DecorationSet.create(doc, blocks);
 }
 
+/** By what the rest of the text steps back, if it does. */
+const stepsBack = () => { const { focus: by } = prefs(); return by === 'sentence' || by === 'paragraph' ? by : null; };
+
 const focus = (lang: string): Plugin => {
   const sentences = new Intl.Segmenter(lang, { granularity: 'sentence' });
   let last: { doc: ProseMirrorNode; from: number; to: number; mode: string; set: DecorationSet } | null = null;
   return new Plugin({
     key: new PluginKey('focus'),
     props: {
-      attributes: (): Record<string, string> => (prefs().focus === 'off' ? {} : { 'data-now': '' }),
+      attributes: (): Record<string, string> => (stepsBack() ? { 'data-now': '' } : {}),
       decorations(state) {
-        const mode = prefs().focus;
-        if (mode === 'off') return null;
+        const mode = stepsBack();
+        if (!mode) return null;
         const { doc, selection: { from, to } } = state;
         if (last?.doc !== doc || last.from !== from || last.to !== to || last.mode !== mode) last = { doc, from, to, mode, set: nowIn(state, mode, sentences) };
         return last.set;
@@ -65,7 +68,7 @@ const BY_KEY_MS = 600;
 
 const typewriter = (): Plugin => {
   let pressed = -Infinity;
-  const by = () => prefs().typewriter && performance.now() - pressed < BY_KEY_MS;
+  const by = () => prefs().focus !== 'off' && performance.now() - pressed < BY_KEY_MS;
   const press = () => { pressed = performance.now(); return false; };
   const settle = (view: EditorView) => {
     const { top, bottom } = view.coordsAtPos(view.state.selection.head);
@@ -79,9 +82,18 @@ const typewriter = (): Plugin => {
       handleScrollToSelection: by,
       handleDOMEvents: { keydown: press, beforeinput: press, compositionupdate: press, pointerdown: () => { pressed = -Infinity; return false; } },
     },
-    view: () => ({
-      update: (view, { doc, selection }) => { if ((!doc.eq(view.state.doc) || !selection.eq(view.state.selection)) && by()) settle(view); },
-    }),
+    view: () => {
+      let frame = 0;
+      return {
+        update(view, { doc, selection }) {
+          if ((doc.eq(view.state.doc) && selection.eq(view.state.selection)) || !by()) return;
+          // In the next frame: after a letter Chromium looks whether the caret is in sight, and that ends a scroll that has begun.
+          cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(() => settle(view));
+        },
+        destroy: () => cancelAnimationFrame(frame),
+      };
+    },
   });
 };
 

@@ -145,8 +145,7 @@ test('they are few, short, and speak of nothing an agent cannot see', async () =
   const tools = await wren.verbs();
   expect(tools.map(({ name }) => name)).toEqual(['find', 'read', 'write', 'comment', 'publish', 'undo', 'delete', 'attach', 'set_up', 'speak', 'wait']);
   expect(JSON.stringify(tools).length).toBeLessThan(20_000);
-  // One of these is in a list of what can be set, where it says how a list looks.
-  expect(JSON.stringify(tools).replaceAll('list_covers, list_excerpts, list_tags', '').match(named)).toBeNull();
+  expect(JSON.stringify(tools).match(named)).toBeNull();
   const { result: { instructions } } = await wren.mcp('initialize', { protocolVersion: '2025-11-25' });
   expect((instructions as string).match(named)).toBeNull();
   // A small model does not find them by itself, and asks no one.

@@ -15,7 +15,8 @@ export class Preferences {
   set(person: string, set: Record<string, unknown>): string | null {
     const trouble = prefsTrouble(set);
     if (trouble) return trouble;
-    this.db.query('INSERT INTO prefs (person, kept) VALUES (?1, ?2) ON CONFLICT (person) DO UPDATE SET kept = json_patch(kept, ?2)').run(person, JSON.stringify(set));
+    // Chosen anew, it is no longer what was once chosen by another name.
+    this.db.query('INSERT INTO prefs (person, kept) VALUES (?1, ?2) ON CONFLICT (person) DO UPDATE SET kept = json_patch(kept, ?2)').run(person, JSON.stringify('focus' in set ? { ...set, typewriter: null } : set));
     return null;
   }
 }
