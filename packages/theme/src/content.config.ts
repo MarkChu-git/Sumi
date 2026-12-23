@@ -3,6 +3,8 @@ import { glob, type Loader } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { inkstone, type Post, type Text } from 'inkstone-astro';
 
+import { blog } from './blog.ts';
+
 const { INKSTONE_URL: url, INKSTONE_KEY: key } = import.meta.env;
 
 /** What the theme wants to know of a post. */
@@ -31,7 +33,7 @@ const data = (post: Post, text: Text, lang: string) => ({
 
 const ink = url ? inkstone({ url, key: key ?? '', data, translations: true, unlisted: true }) : null;
 /** Until there is an Inkstone, there is something to look at. */
-const examples = (pattern: string[]): Loader => glob({ base: './src/examples', pattern, generateId: ({ entry }) => entry.replace(/\.md$/u, '') });
+const examples = (pattern: string[]): Loader => glob({ base: `./src/examples/${blog.kind}`, pattern, generateId: ({ entry }) => entry.replace(/\.md$/u, '') });
 
 const schema = z.object({
   title: z.string(),

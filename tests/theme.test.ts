@@ -1,6 +1,6 @@
 // The theme in packages/theme: what it does to a post before it is shown.
 import { expect, test } from 'bun:test';
-import { contentsOf, dressed, isShort, minutesOf, plainOf, withNotes } from '../packages/theme/src/text.ts';
+import { contentsOf, dressed, isShort, minutesOf, opened, paired, picturesIn, plainOf, rowsOf, withNotes } from '../packages/theme/src/text.ts';
 
 const words = { notes: 'Notes', note: 'Note', back: 'Back to the text' };
 const mark = (label: string, number: number) => `<sup><a href="#user-content-fn-${label}" id="user-content-fnref-${label}" data-footnote-ref="" aria-describedby="footnote-label">${number}</a></sup>`;
@@ -46,4 +46,24 @@ test('tables get a frame, and pictures narrower than the text are told apart', (
   expect(picture(1200, 1800)).toContain('narrow');
   expect(picture(1200, 800)).not.toContain('narrow');
   expect(picture(400, 300, ' kg-width-wide')).not.toContain('narrow');
+});
+
+const picture = (width: number, height: number, name = 'a') => `<figure class="kg-card kg-image-card"><img src="/${name}.webp" alt="" width="${width}" height="${height}"></figure>`;
+
+test('two upright pictures stand side by side, and only those that follow each other', () => {
+  expect(paired(`${picture(3, 2)}\n${picture(2, 3)}\n${picture(2, 3)}\n${picture(2, 3)}`)).toBe(`${picture(3, 2)}\n<div class="two">${picture(2, 3)}${picture(2, 3)}</div>\n${picture(2, 3)}`);
+  expect(paired(`${picture(2, 3)}<p>Between</p>${picture(2, 3)}`)).not.toContain('two');
+});
+
+test('what a set of pictures says first is told from the pictures', () => {
+  expect(opened(`<p>Rain</p>\n${picture(3, 2)}<p>More</p>`)).toEqual({ words: '<p>Rain</p>', rest: `${picture(3, 2)}<p>More</p>` });
+  expect(opened('<p>Rain</p>')).toEqual({ words: '<p>Rain</p>', rest: '' });
+  expect(picturesIn(`<p class="conversation-name"><img src="/face.webp"></p>${picture(3, 2, 'b')}`)).toEqual([{ src: '/b.webp', alt: '', width: 3, height: 2 }]);
+});
+
+test('pictures fill rows, and the last row says what it lacks', () => {
+  const rows = rowsOf([1.5, .7, 1.5].map((ratio) => ({ ratio })));
+  expect(rows.map(({ list }) => list.length)).toEqual([2, 1]);
+  expect(rows[0]!.left).toBe(0);
+  expect(rows[1]!.left).toBeCloseTo(.6);
 });
