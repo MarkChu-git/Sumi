@@ -751,6 +751,7 @@ export const zh = {
   'Unchanged': '不改',
   'Public address': '公开访问地址',
   'Folder': '文件夹',
+  'Choose folder': '选择文件夹',
   'Region': '区域',
   'Optional': '可不填',
   'Found by itself': '自动识别',

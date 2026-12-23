@@ -8,6 +8,7 @@ import { listed, sentence, t } from '../../shared/words.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '../icons.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
+import { dropped } from '../outside/folder.ts';
 import type { Imported, Shelf } from '../outside/import.ts';
 import { Group, SetRow as Row } from '../parts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
@@ -98,11 +99,12 @@ function Import() {
   const [reading, setReading] = React.useState(false);
   const [over, setOver] = React.useState<string | null>(null);
   const [said, setSaid] = React.useState('');
-  const look = async (picked: File[]) => {
-    if (!picked.length) return;
+  const look = async (given: File[] | Promise<File[]>) => {
     setSaid('');
     setReading(true);
     try {
+      const picked = await given;
+      if (!picked.length) return;
       const { readShelf } = await late(() => import('../outside/import.ts'));
       setShelf(await readShelf(picked));
     } catch {
@@ -111,7 +113,7 @@ function Import() {
       setReading(false);
     }
   };
-  const pick = (accept: string) => { const input = files.current!; input.accept = accept; input.click(); };
+  const pick = (accept: string, folder = false) => { const input = files.current!; input.accept = accept; input.webkitdirectory = folder; input.click(); };
   return (
     <Group name={t('Import')} bare tail={<Ask of="transfer" />}>
       <input ref={files} type="file" multiple hidden onChange={(event) => { const picked = [...event.target.files ?? []]; event.target.value = ''; void look(picked); }} />
@@ -126,11 +128,12 @@ function Import() {
               data-over={over === name || undefined}
               onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setOver(name); } }}
               onDragLeave={() => setOver(null)}
-              onDrop={(event) => { event.preventDefault(); setOver(null); void look([...event.dataTransfer.files]); }}
+              onDrop={(event) => { event.preventDefault(); setOver(null); void look(dropped(event.dataTransfer)); }}
             ><svg viewBox="0 0 24 24" width={26} height={26}><path fill="currentColor" d={path} /></svg></Pic>
           ))}
         </Pics>
       )}
+      {!shelf && <div className="set-folder"><Button icon="folder" disabled={reading} onClick={() => pick('', true)}>{t('Choose folder')}</Button></div>}
       {(reading || said) && <p className="set-said" role="status">{reading ? t('Reading') : said}</p>}
     </Group>
   );
