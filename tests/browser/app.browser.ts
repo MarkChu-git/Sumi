@@ -11,6 +11,28 @@ test('somebody comes in by the door', async ({ page }) => {
   await expect(textOf(page)).toContainText('Inkstone is a writing app');
 });
 
+test('a finger comes in by the door at the first tap', async ({ browser, baseURL }) => {
+  // Once a field is chosen the page makes room for a keyboard, and takes that back if none comes: not under the finger.
+  const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 393, height: 659 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.clock.install();
+  await page.goto('/');
+  const on = page.getByRole('button', { name: 'Continue' });
+  await on.tap();
+  const name = page.getByLabel('Your name');
+  await name.waitFor();
+  // The keyboard is waited for only so long. Here time stands still, however slow the machine is.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
+  await name.tap();
+  await name.fill('Ada');
+  await expect(page.locator('html')).toHaveAttribute('data-keys', '');
+  const { x, y, width, height } = (await on.boundingBox())!;
+  await page.touchscreen.tap(x + width / 2, y + height / 2);
+  await page.clock.resume();
+  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await context.close();
+});
+
 test('a post is written, kept, put out and read', async ({ inside: page }) => {
   await page.goto('/');
   await page.getByRole('main').waitFor();
