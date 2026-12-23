@@ -138,7 +138,7 @@ function OfflineMode() {
         <div className="set-row" role="status">
           <Icon name={state === 'ready' ? 'check' : state === 'full' ? 'warn' : 'cloud'} />
           <span>{words}</span>
-          <div><span className="set-aside">{state === 'ready' ? sentence([...(lost ? [t('{n} picture unavailable|{n} pictures unavailable', { n: lost })] : []), inMegabytes(bytes)]) : of ? `${done}/${of}` : ''}</span></div>
+          <div><span className="set-aside">{state === 'ready' ? sentence([...(lost ? [t('{n} picture unavailable|{n} pictures unavailable', { n: lost })] : []), ...(bytes ? [inMegabytes(bytes)] : [])]) : of ? `${done}/${of}` : ''}</span></div>
         </div>
       )}
       {on && clearsSoon() && <Row name={t('Add to the home screen, or Safari may clear it')} icon="phone" />}

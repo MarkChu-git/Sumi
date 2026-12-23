@@ -43,6 +43,12 @@ function show(news: Partial<Offline>): void {
   if (now.on) localStorage.setItem(KEPT, JSON.stringify(now)); else localStorage.removeItem(KEPT);
   for (const listener of listeners) listener();
 }
+// Turned on or off in another tab.
+if (typeof window !== 'undefined') window.addEventListener?.('storage', ({ key }) => {
+  if (key !== KEPT) return;
+  now = recall();
+  for (const listener of listeners) listener();
+});
 export const offline = (): Offline => now;
 export const useOfflineMode = (): Offline => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, offline);
 
@@ -147,8 +153,10 @@ async function fetchOne(shelf: Cache, name: string, address: string): Promise<vo
   await shelf.put(name, answer).catch((error: unknown) => { throw error instanceof DOMException && error.name === 'QuotaExceededError' ? new Full() : error; });
 }
 
+/** Not every browser says. */
+const measured = async (): Promise<StorageEstimate> => await (navigator.storage as StorageManager | undefined)?.estimate?.() ?? {};
 const room = async (): Promise<boolean> => {
-  const { usage = 0, quota = Infinity } = await navigator.storage.estimate();
+  const { usage = 0, quota = Infinity } = await measured();
   return quota - usage > Math.min(SPARE_BYTES, quota / 5);
 };
 
@@ -194,7 +202,7 @@ async function keepAll(of: Sync): Promise<void> {
   }
   if (!now.on) return;
   for (const name of kept) if (!wanted.has(name)) await shelf.delete(name);
-  show({ state: full ? 'full' : 'ready', lost: [...wanted.keys()].filter((name) => gone.has(name)).length, bytes: (await navigator.storage.estimate()).usage ?? 0 });
+  show({ state: full ? 'full' : 'ready', lost: [...wanted.keys()].filter((name) => gone.has(name)).length, bytes: (await measured()).usage ?? 0 });
 }
 
 function soon(wait = RESTS_MS): void {
