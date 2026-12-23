@@ -1098,6 +1098,7 @@ button.agent-top:hover { background: var(--hover); }
 .block-page > header .wish > .code-bad { grid-column: 1 / -1; padding-bottom: 8px; }
 @media (max-width: 640px) { .block-page > header .wish { display: block; } .block-page > header .wish > .area { min-height: 40px; padding-bottom: 0; } }
 .block-page > header .line { margin-left: -10px; }
+@media (max-width: 640px) { .block-page > header .line { flex: 1 0 100%; } }
 .block-page > header .line input { height: 44px; padding: 0 10px; border-radius: 9px; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
 .block-page > header .line input:is(:hover, :focus) { background: var(--hover); }
 .block-in { display: grid; grid-area: 2 / 1; grid-template-columns: minmax(0, 1fr); gap: 32px; }
