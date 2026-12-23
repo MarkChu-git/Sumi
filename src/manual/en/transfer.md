@@ -2,16 +2,18 @@
 
 ## Bring your posts
 
-Under **Settings, Data**, press where your posts come from and choose the file, or drop it on the page. Nothing is brought in before you confirm.
+Under **Settings, Data**, press where your posts come from and choose the file, or drop it on the page. A whole folder can be dropped too, or taken with **Choose folder**. Nothing is brought in before you confirm.
 
 | From | What to take |
 | --- | --- |
 | WordPress | The `.xml` from Tools, Export |
 | Ghost | The `.json` from Settings, Import/Export |
-| Markdown | Files, or a zip of a folder with its pictures: Hugo, Hexo, Jekyll, Docusaurus, VuePress, MkDocs, Obsidian, Notion |
+| Markdown | Files, or a folder with its pictures, also as a zip: Hugo, Hexo, Jekyll, Docusaurus, VuePress, MkDocs, Obsidian, Notion |
 | HTML | Pages, or a zip of them, such as Medium's |
 
 Galleries, videos, captions and the like become blocks you can edit. Dates, tags and covers come along, and pages come in as [pages](publish.md#pages). In a space that is not published, folders become pages inside pages.
+
+Of the folder of a whole site, only what you wrote comes in: not its themes and templates, what it built, or hidden files.
 
 What a generator reads beside Markdown comes along too: the shortcodes for pictures, videos, code, quotes and notes in Hugo, Hexo and Jekyll, and the `:::tip` and `!!! note` boxes of the others. A shortcode of your own stays in the text as it is written.
 
