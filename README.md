@@ -7,7 +7,7 @@
 
 <p align="center"><b>Keep your site. Change where you write.</b></p>
 
-<p align="center">TuuHub Inkstone is an open source writing app on your own server. Write with people and agents, and publish to the site you already have.</p>
+<p align="center">TuuHub Inkstone is an open source app for writing posts, papers and notes, together with people and agents. Publish to the site you already have, and run it serverless on Cloudflare or on a server of your own.</p>
 
 <p align="center">
   <a href="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -39,11 +39,12 @@
 - **Writes anywhere.** Your library is in the browser and on your server at once. Go offline, keep typing, and it catches up later.
 - **Works with others.** Write in the same text with people, or let Claude and ChatGPT in over MCP. What an agent changes is marked, and can be taken back.
 - **Keeps your notes.** Notes live beside your posts and never go out by accident.
-- **Stays yours.** One container or your own Cloudflare account. Bring posts from WordPress, Ghost or Markdown, and take everything with you as files.
+- **Needs no server.** It runs serverless on Cloudflare Workers, in your own account. Or take one Docker container on a machine of yours.
+- **Stays yours.** Bring posts from WordPress, Ghost or Markdown, and take everything with you as files.
 
 ## Run it
 
-You need Docker.
+You need Docker. To go without a server, [put it on Cloudflare](https://inkstone.tuuhub.com/docs/install#on-cloudflare).
 
 ```sh
 mkdir inkstone && cd inkstone
@@ -52,7 +53,7 @@ docker compose up -d
 docker compose exec inkstone bun build/server/link.js
 ```
 
-The last line prints a link that signs you in. [Installing Inkstone](https://inkstone.tuuhub.com/docs/install) covers a real server with HTTPS, and Cloudflare.
+The last line prints a link that signs you in. [Installing Inkstone](https://inkstone.tuuhub.com/docs/install) covers a real server with HTTPS.
 
 ## Connect it
 
