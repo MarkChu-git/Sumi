@@ -12,7 +12,7 @@ const BY_HAND = {
   room: [835, '--space-…'],
   shadows: [81, '--shadow, --shadow-edge, --shadow-lift'],
   layers: [22, '--z-…'],
-  time: [120, '--quick, --base, --slow'],
+  time: [119, '--quick, --base, --slow'],
 } as const satisfies Record<string, readonly [number, string]>;
 type Kind = keyof typeof BY_HAND;
 
@@ -72,4 +72,11 @@ test('the pages a server makes have the same colours', async () => {
   const reader = await Bun.file('packages/core/src/server/reader.ts').text();
   const colour = (css: string, name: string) => css.match(new RegExp(`--${name}:\\s*light-dark\\((#\\w+),\\s*(#\\w+)\\)`, 'u'))!.slice(1);
   for (const name of ['page', 'ink', 'ink-2', 'ink-3']) expect([name, ...colour(reader, name)]).toEqual([name, ...colour(tokens, name)]);
+});
+
+test('the parts know nothing of the app', async () => {
+  for (const file of new Bun.Glob('packages/ui/src/**/*.{ts,tsx}').scanSync()) {
+    const asked = [...(await Bun.file(file).text()).matchAll(/from '([^']+)'/gu)].map(([, from]) => from!);
+    expect([file, asked.filter((from) => !/^(?:\.\/[\w.]+|react|react-dom|@floating-ui\/dom)$/u.test(from))]).toEqual([file, []]);
+  }
 });
