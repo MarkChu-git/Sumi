@@ -2,7 +2,7 @@
   "name": "inkstone",
   "version": "0.0.0",
   "private": true,
-  "description": "An open source app for writing with people and agents, serverless or on your own server, that publishes to the site you already have",
+  "description": "An open source app for writing with people and agents, also offline, serverless or on your own server, that publishes to the site you already have",
   "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://inkstone.tuuhub.com",
   "repository": "github:TuuHub/inkstone",

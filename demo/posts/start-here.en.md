@@ -3,7 +3,7 @@ title: Write here, publish to your own site
 excerpt: What Inkstone does, as a draft that you can edit.
 ---
 
-Inkstone is a writing app for posts, papers and notes. It [runs serverless on Cloudflare, or on your own server](../docs/install.md). This introduction is open in its editor. **Click anywhere and change it**. Only you will see it.
+Inkstone is a writing app for posts, papers and notes, and it works offline. It [runs serverless on Cloudflare, or on your own server](../docs/install.md). This introduction is open in its editor. **Click anywhere and change it**. Only you will see it.
 
 ## Write with a colleague and an agent
 

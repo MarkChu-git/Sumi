@@ -7,7 +7,7 @@
 
 <p align="center"><b>Keep your site. Change where you write.</b></p>
 
-<p align="center">TuuHub Inkstone is an open source app for writing posts, papers and notes, together with people and agents. Publish to the site you already have, and run it serverless on Cloudflare or on a server of your own.</p>
+<p align="center">TuuHub Inkstone is an open source app for writing posts, papers and notes, together with people and agents, online or offline. Publish to the site you already have, and run it serverless on Cloudflare or on a server of your own.</p>
 
 <p align="center">
   <a href="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -36,7 +36,7 @@
 
 - **Publishes to the site you have.** Next.js, Astro, Hugo, Hexo, or anything that can read JSON. It watches the page until the post is really live. No site yet? Use the pages that come with it.
 - **Shows what readers get.** Pictures, galleries, tables, footnotes and blocks of your own look on the page as they will on your site.
-- **Writes anywhere.** Your library is in the browser and on your server at once. Go offline, keep typing, and it catches up later.
+- **Works offline.** Your whole library is in the browser too. Without a network you can open any post and keep writing, and it syncs once you are back.
 - **Works with others.** Write in the same text with people, or let Claude and ChatGPT in over MCP. What an agent changes is marked, and can be taken back.
 - **Keeps your notes.** Notes live beside your posts and never go out by accident.
 - **Needs no server.** It runs serverless on Cloudflare Workers, in your own account. Or take one Docker container on a machine of yours.
