@@ -1,0 +1,111 @@
+// How this Inkstone meets the site it writes for: read once, from `config.json`
+// and the environment. Secrets come from the environment only. What the
+// owner likes is a record like the others, changed under settings.
+
+import { grammarFor, type CodeRule, type DirectiveGrammar } from '../shared/text/grammar.ts';
+import type { Photo } from '../shared/outside.ts';
+import type { SongSource } from '../shared/text/music-input.ts';
+import { bucketFrom, type Bucket } from './s3.ts';
+import { REACH, type Reach } from './speech/makers.ts';
+
+export interface ConfigFile {
+  /** Marks of the site's own that a text may hold. */
+  directives?: DirectiveGrammar;
+  /** Code languages that the site draws as something of its own. */
+  code?: Record<string, CodeRule>;
+  /** Shows a piece of a text the way the site will. */
+  preview?: string;
+  /** The site's page for a post that is not out yet: `https://example.com/draft/{key}/{lang}`. */
+  draft?: string;
+  songSources?: { key: string; label: string; address: string; lookup: string }[];
+  site?: {
+    /** Where a post ends up: `https://example.com/blog/{slug}`. */
+    post: string;
+    /** The same for a translation: `https://example.com/{lang}/blog/{slug}`. */
+    translation?: string;
+  };
+}
+
+export interface Config {
+  directives: DirectiveGrammar;
+  grammar: DirectiveGrammar;
+  code: Record<string, CodeRule>;
+  preview: string | null;
+  draft: string | null;
+  songSources: (SongSource & { lookup: string })[];
+  site: { post: string; translation: string } | null;
+  /** Where the picture search asks, and as whom. */
+  unsplash: { key: string; address: string } | null;
+  /** Who answers questions about how to write something. */
+  ask: { address: string; key: string; model: string } | null;
+  /** Called when something goes out or comes back in. A deploy hook will do. */
+  hook: string | null;
+  /** Signs calls to the hook, and lets the site read what is published. */
+  siteToken: string | null;
+  /** Where files go, unless another is chosen in the app. */
+  bucket: Bucket | null;
+  /** Whether it may be asked if there is a newer version. */
+  updates: boolean;
+  /** Who reads texts out, and what in this network may be asked to. */
+  speech: Reach;
+  /** Where browsers reach this server. */
+  origin: string;
+  port: number;
+  /** Where everybody who comes by has a library of their own: for how many hours it waits for them, the post they are shown first, and which site they can take in. */
+  demo?: { hours: number; first?: string; site: string };
+  /** What lies ready in place of services that are not asked here. */
+  ready?: Ready;
+}
+
+export interface Ready {
+  /** A reading of these words by this voice. Any other is not to be had. */
+  read(said: string, voice: string): { mp3: Uint8Array; seconds: number } | null;
+  /** The only pictures a search finds, with the words that find them. */
+  photos: (Photo & { words: string })[];
+}
+
+export function configFrom(file: ConfigFile, env: Record<string, string | undefined>): Config {
+  const songSources = (file.songSources ?? []).map((source) => ({ ...source, address: new RegExp(source.address, 'iu') }));
+  const port = Number(env.PORT ?? 4680);
+  return {
+    directives: file.directives ?? {},
+    grammar: grammarFor(file.directives, songSources),
+    code: file.code ?? {},
+    preview: file.preview ?? null,
+    draft: file.draft ?? null,
+    songSources,
+    site: file.site ? { post: file.site.post, translation: file.site.translation ?? file.site.post } : null,
+    unsplash: env.UNSPLASH_ACCESS_KEY ? { key: env.UNSPLASH_ACCESS_KEY, address: env.UNSPLASH_ADDRESS || 'https://api.unsplash.com' } : null,
+    ask: env.ASK_URL && env.ASK_MODEL ? { address: env.ASK_URL, key: env.ASK_KEY ?? '', model: env.ASK_MODEL } : null,
+    hook: env.SITE_HOOK || null,
+    siteToken: env.SITE_TOKEN || null,
+    bucket: env.S3_ENDPOINT ? fromEnvironment(env) : null,
+    updates: !/^(?:off|no|false|0)$/iu.test(env.UPDATES?.trim() ?? ''),
+    speech: {
+      gemini: bare(env.SPEECH_GEMINI_URL) || REACH.gemini, openai: bare(env.SPEECH_OPENAI_URL) || REACH.openai,
+      inside: (env.SPEECH_INSIDE ?? '').split(',').map(bare).filter(Boolean),
+    },
+    origin: originFrom(env.ORIGIN, port),
+    port,
+  };
+}
+
+/** Links, sign-ins and passkeys all hang on it, so with a wrong one it is better not to start. */
+function originFrom(said: string | undefined, port: number): string {
+  const address = said?.trim();
+  if (!address) return `http://localhost:${port}`;
+  const wrong = (what: string) => new Error(`ORIGIN ${what}, such as https://write.example.com. It is ${address}`);
+  if (!/^https?:\/\//iu.test(address) || !URL.canParse(address)) throw wrong('has to be the whole address that is opened in the browser');
+  const { origin, pathname, search, hash, username } = new URL(address);
+  if (/[^/]/u.test(pathname) || search || hash || username) throw wrong('has to be a host of its own, without a path');
+  return origin;
+}
+
+const bare = (address = '') => address.trim().replace(/\/+$/u, '');
+
+function fromEnvironment(env: Record<string, string | undefined>): Bucket {
+  const bucket = bucketFrom({ endpoint: env.S3_ENDPOINT, bucket: env.S3_BUCKET, region: env.S3_REGION, prefix: env.S3_PREFIX, key: env.S3_ACCESS_KEY_ID, secret: env.S3_SECRET_ACCESS_KEY, public: env.S3_PUBLIC_URL });
+  // Better not to start than to put files where nobody looks for them.
+  if (typeof bucket === 'string') throw new Error(`The bucket in the environment lacks something, or has it wrong: ${bucket}`);
+  return bucket;
+}

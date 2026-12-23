@@ -1,0 +1,327 @@
+// The text itself: one language of one post, on its shared document.
+
+import type { Editor } from '@tiptap/core';
+import { TextSelection } from '@tiptap/pm/state';
+import { Collaboration } from '@tiptap/extension-collaboration';
+import { Placeholder } from '@tiptap/extensions';
+import { EditorContent, useEditor } from '@tiptap/react';
+import * as React from 'react';
+import type * as Y from 'yjs';
+
+import { dirOf } from '#core/shared/model.ts';
+import { photoBlock } from '#core/shared/pictures.ts';
+import { LINED, type Picture } from '#core/shared/text/cards.ts';
+import { Code, CodeColours } from './Code.tsx';
+import { CjkTyping } from '#core/shared/text/cjk.ts';
+import { CODE, textNodes } from '#core/shared/text/nodes.ts';
+import { CiteNode } from '#core/shared/text/paper.ts';
+import { t } from '#core/shared/words.ts';
+import { isNarrow } from '../ui/sheet.ts';
+import { api } from '../api.ts';
+import { useShell } from '../shell.ts';
+import { useDraws, useSettings, useWorld } from '../library.tsx';
+import type { Draft } from '../Margin.tsx';
+import { Pictures } from '../Pictures.tsx';
+import { usePrefs } from '../prefs.ts';
+import { hasArrived, keep, keepNow, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
+import { say, useLatest } from '../ui/ui.tsx';
+import { insertBlock } from './blocks.ts';
+import { Callout, Press, Toggle } from './cards/Boxes.tsx';
+import { Files, insertFiles } from './cards/files.ts';
+import { Gallery, type GalleryOptions } from './cards/Gallery.tsx';
+import { CardKeys } from './cards/keys.ts';
+import { Audio, Paper, Video } from './cards/Media.tsx';
+import { Bookmark, Embed } from './cards/Pages.tsx';
+import { Tables } from './cards/Tables.tsx';
+import { hand, Widget } from './cards/Widget.tsx';
+import { Carets, type CaretHost } from './carets.ts';
+import { Composing } from './composing.ts';
+import { Changes, showChanges } from './changes.ts';
+import { CITES, citeItems, Cites, LOOKUP } from './cite.ts';
+import { Figure } from './Figure.tsx';
+import { Fill } from './Fill.tsx';
+import { Find } from './find.ts';
+import { Formula } from './Formula.tsx';
+import { Hand } from './hand.ts';
+import { HtmlBlock } from './HtmlBlock.tsx';
+import { useHost } from './host.ts';
+import { holdHere } from './here.ts';
+import { Insert } from './Insert.tsx';
+import { Keys, Leave } from './keys.ts';
+import { Lint } from './Lint.ts';
+import { Equation, Maths, Numbers } from './maths.ts';
+import { Music } from './Music.tsx';
+import { Outline } from './Outline.tsx';
+import { Paste } from './paste.ts';
+import { drawAgain, Pieces, type PieceHost } from './Pieces.ts';
+import { followPlace, returnTo } from './place.ts';
+import { NO_TARGETS, targetItems, targetsIn } from './posts.ts';
+import { References } from './References.tsx';
+import { Remarker } from './Remarker.tsx';
+import { Heard } from './heard.ts';
+import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
+import { Slash, SlashMenu, slashItems, type SlashItem, type SlashOptions } from './Slash.tsx';
+import { Toolbar, type ToolbarHandle } from './Toolbar.tsx';
+
+/** What a text can hold by itself. */
+const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule', 'math', 'inline-math', 'references']);
+const refuse = () => Promise.reject(new Error('Nowhere to keep it'));
+
+export interface WritingProps {
+  body: string;
+  doc: Y.Doc;
+  lang: string;
+  editable?: boolean;
+  scroller: HTMLElement | null;
+  /** Without a library behind it: nothing that has to be sent, kept or looked up for it is offered. */
+  bare?: boolean;
+  /** Where the post is, which says what its site draws itself. */
+  space?: string;
+  /** How the text would stand without an agent's changes, while they are being looked at. */
+  before?: object | null;
+  /** Shows every edit since `before`, word by word, with this one picked. */
+  edit?: number;
+  /** What to write in it, where that is not anybody's own idea. */
+  hint?: string;
+  /** Whether the caret goes back to where this text was last written in. */
+  goesOn?: () => boolean;
+  onTop?: () => void;
+  onSave?: () => void;
+  onCredit?: () => void;
+  onEditor?: (editor: Editor | null) => void;
+  /** Where the others are in it, and where this page tells them that it is. */
+  carets?: CaretHost;
+  /** What is said beside the text. Left out where nothing is. */
+  remarks?: {
+    shown: Shown[];
+    active: string | null;
+    onPick: (id: string | null) => void;
+    /** Left out for whoever may only read it. */
+    onRemark?: (place: Draft) => void;
+    onTaken: (ids: string[], taken: boolean) => void;
+  };
+}
+
+/** What a file becomes, and everything else with a view of its own. */
+const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, 'keep'>) => {
+  const { picture: take, keep: put, onTrouble } = files;
+  return [
+    Figure.configure({ take, keep: put, onTrouble }), Gallery.configure({ take, keep: put, onTrouble }),
+    Video.configure({ take, onTrouble, takeOwn: files.film }), Audio.configure({ take, onTrouble, takeOwn: files.sound }), Paper.configure({ takePaper: files.paper, onTrouble }),
+    Bookmark, Embed, Widget, Callout, Toggle, Press, Files.configure(files), CardKeys,
+  ];
+};
+
+export function Writing({ body, doc, lang, editable = true, scroller, bare = false, space, before = null, edit, hint, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+  const around = useHost();
+  const { grammar, songSources, blocks } = around;
+  const draws = useDraws(space);
+  const pieces = React.useMemo<PieceHost>(() => ({ ...around, draws }), [around, draws]);
+  const piecesNow = useLatest(() => pieces);
+  const grammarNow = useLatest(() => grammar);
+  const host = React.useRef<HTMLDivElement>(null);
+  const [picking, setPicking] = React.useState<'image' | 'gallery' | null>(null);
+  const toolbar = React.useRef<ToolbarHandle>(null);
+  const itemsNow = React.useRef<SlashItem[]>([]);
+  const slashKey = React.useRef<SlashOptions['onKey'] | null>(null);
+  const citeKey = React.useRef<SlashOptions['onKey'] | null>(null);
+  // The panels read the text's own element, which exists once it is mounted.
+  const [ready, setReady] = React.useState(false);
+  const top = useLatest(() => onTop?.());
+  const save = useLatest(() => onSave?.());
+  const blank = useLatest(() => hint ?? t('Write, or press / to insert'));
+  const { openHelp } = useShell();
+  const credit = useLatest(() => onCredit?.());
+  const pick = useLatest((id: string | null) => remarks?.onPick(id));
+  const taken = useLatest((ids: string[], made: boolean) => remarks?.onTaken(ids, made));
+  const remark = useLatest(() => {
+    const place = editor && remarks ? placeHere(editor.view, doc.getXmlFragment('default')) : null;
+    if (place) remarks!.onRemark?.(place);
+  });
+  const { sync, library } = useWorld();
+  const targets = React.useMemo(() => (bare ? NO_TARGETS : targetsIn({ sync, library }, body.split(':')[0]!, lang)), [sync, library, body, lang, bare]);
+  const named = React.useCallback((ed: Editor) => citeItems(ed, targetItems(targets)), [targets]);
+  const leadsTo = useLatest((address: string) => targets.at(address));
+  const { music, credits } = useSettings();
+  const likes = usePrefs();
+  const { spell } = likes;
+  const takesSongs = useLatest(() => music);
+  const files = React.useMemo(() => ({
+    picture: bare ? refuse : (file: File) => takePicture(file, body),
+    keep: bare ? refuse : (picture: Blob) => keep(picture, body),
+    film: bare ? refuse : (file: File) => takeFilm(file, body),
+    sound: bare ? refuse : (file: File) => takeSound(file, body),
+    paper: bare ? refuse : (file: File) => takePaper(file, body),
+    hand,
+    onTrouble: (message: string) => say(message, { bad: true }),
+  }), [body, bare]);
+
+  const editor = useEditor({
+    editable,
+    extensions: React.useMemo(() => [
+      ...textNodes(false),
+      Code.configure({ ...CODE, isOwn: (language) => Object.hasOwn(piecesNow().code, String(language ?? '').toLowerCase()) }),
+      CodeColours,
+      Collaboration.configure({ document: doc }),
+      Placeholder.configure({
+        includeChildren: false,
+        placeholder: ({ editor: ed, node }) => {
+          if (node.type.name === 'heading') return t('Title');
+          return ed.state.doc.childCount === 1 ? blank() : '';
+        },
+        showOnlyCurrent: true,
+      }),
+      Music.configure({ sources: songSources }),
+      ...cards(files),
+      CjkTyping,
+      ...(editable ? [Hand.configure({ lang })] : []),
+      HtmlBlock,
+      Maths, Equation, CiteNode, References, Numbers.configure({ lang }),
+      Lint.configure({ grammar: grammarNow }),
+      Changes,
+      Find,
+      Composing.configure({ hold: () => sync.compose(body) }),
+      Carets.configure({ host: carets ?? null }),
+      Heard,
+      Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
+      Pieces.configure({ lang, host: piecesNow }),
+      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand, leadsTo, takePicture: (picture) => (bare ? '' : keepNow(picture, body)) }),
+      Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
+      Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
+      Leave,
+      Keys.configure({ onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
+    ], [doc, lang, editable, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body, bare]),
+    // Tiptap compares options by identity on every render, and a new object makes
+    // it write its whole state to the view again.
+    editorProps: React.useMemo(() => ({
+      // On a phone the page's own line and the browser's bars lie over what scrolls.
+      ...(isNarrow() && { scrollThreshold: { top: 64, bottom: 32, left: 0, right: 0 }, scrollMargin: { top: 72, bottom: 48, left: 0, right: 0 } }),
+      attributes: { class: bare ? 'prose doc' : 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: String(spell && !lang.startsWith('zh')) },
+    }), [lang, spell, bare]),
+  }, [doc]);
+
+  const told = useLatest((next: Editor | null) => onEditor?.(next));
+  React.useEffect(() => {
+    if (!editor) return;
+    const begin = () => { setReady(true); told(editor); };
+    if (editor.isInitialized) begin();
+    editor.on('create', begin);
+    return () => {
+      editor.off('create', begin);
+      told(null);
+    };
+  }, [editor, told]);
+
+  // An editor that is there does not hear of this by itself. What somebody may do can change while they look at it.
+  React.useEffect(() => { if (editor && ready && editor.isEditable !== editable) editor.setEditable(editable, false); }, [editor, ready, editable]);
+
+  // Somebody defined a block, or the site took one on.
+  const drawnWith = React.useRef(pieces);
+  React.useEffect(() => {
+    if (!editor || !ready || drawnWith.current === pieces) return;
+    drawnWith.current = pieces;
+    drawAgain(editor);
+  }, [editor, ready, pieces]);
+
+  // Whatever wants to put something into the text finds it here.
+  React.useEffect(() => (editor && editable && ready ? holdHere({ editor, lang, items: () => itemsNow.current }) : undefined), [editor, editable, ready, lang]);
+
+  React.useEffect(() => (editor && editable && ready && !bare ? followPlace(editor, body) : undefined), [editor, editable, ready, bare, body]);
+  const returned = React.useRef(false);
+  React.useEffect(() => {
+    if (returned.current || !ready || !editable || !scroller || !goesOn) return;
+    returned.current = true;
+    return goesOn() ? returnTo(editor, body, scroller) : undefined;
+  }, [editor, ready, editable, scroller, goesOn, body]);
+
+  // A file may have arrived before the text spoke of it, or an undo may bring its first name back.
+  React.useEffect(() => {
+    if (!editor || !editable) return;
+    let timer = 0;
+    const look = () => {
+      if (!hasArrived(body)) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void settleFiles(body), 300);
+    };
+    look();
+    editor.on('update', look);
+    return () => { window.clearTimeout(timer); editor.off('update', look); };
+  }, [editor, editable, body]);
+
+  React.useEffect(() => {
+    if (!editor || !ready) return;
+    const { key, meta } = showChanges(before ? editor.schema.nodeFromJSON(before) : null, edit);
+    editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta('addToHistory', false));
+    if (before) requestAnimationFrame(() => editor.view.dom.querySelector(edit === undefined ? '.ed-changed, .ed-gone' : '.ed-here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  }, [editor, ready, before, edit]);
+
+  const { shown, active = null } = remarks ?? {};
+  React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);
+
+  const items = React.useMemo(
+    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits))),
+    [credit, openHelp, blocks, music, credits, bare],
+  );
+
+  React.useLayoutEffect(() => { itemsNow.current = items; });
+
+  /** A picture that needs nothing more: writing goes on under it. */
+  const insertPicture = (node: object) => {
+    editor.chain().command(insertBlock(editor.schema.nodeFromJSON(node))).command(({ tr }) => {
+      const { $from } = tr.selection;
+      if (!LINED.has($from.parent.type.name)) return true;
+      const after = $from.after();
+      if (tr.doc.nodeAt(after)?.type.name !== 'paragraph') tr.insert(after, editor.schema.nodes.paragraph!.create());
+      tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView();
+      return true;
+    }).run();
+    editor.view.focus();
+  };
+
+  const insertGallery = (picture: Picture) => {
+    editor.chain().command(insertBlock(editor.schema.nodes.gallery!.create({ pictures: [picture] }))).run();
+    editor.view.focus();
+  };
+
+  /** The empty page under the last line is still the page: a click there writes. */
+  const goOn = (event: React.MouseEvent) => {
+    event.preventDefault();
+    const { doc: text } = editor.state;
+    const last = text.lastChild;
+    if (last && !(last.type.name === 'paragraph' && last.content.size === 0)) editor.chain().insertContentAt(text.content.size, { type: 'paragraph' }).focus('end').run();
+    else editor.commands.focus('end');
+  };
+
+  return (
+    <div ref={host} className="ed">
+      <EditorContent editor={editor} className="ed-host" />
+      {editable && <div className="ed-rest" aria-hidden="true" onMouseDown={goOn} />}
+      {ready && <Outline editor={editor} scroller={scroller} />}
+      {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
+      {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} />}
+      {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
+      {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
+      {ready && editable && <Formula editor={editor} />}
+      {ready && editable && <Insert editor={editor} bare={!likes.tools} items={items} host={host} scroller={scroller} />}
+      {ready && editable && <Tables editor={editor} host={host} />}
+      {ready && editable && <Fill editor={editor} blocks={blocks} />}
+      {picking && (
+        <Pictures
+          label={picking === 'gallery' ? t('Insert gallery') : t('Insert picture')}
+          many
+          onClose={() => setPicking(null)}
+          onFiles={(picked) => {
+            if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble(t('The picture will not open')));
+            else void insertFiles(editor.view, picked, files).then(() => editor.view.focus());
+          }}
+          onAddress={(one) => (picking === 'gallery' ? insertGallery({ alt: '', ...one }) : insertPicture({ type: 'figure', attrs: { alt: '', ...one, width: 'regular' } }))}
+          onPhoto={(photo) => {
+            if (picking === 'gallery') insertGallery({ src: photo.src, alt: photo.alt, w: photo.w, h: photo.h });
+            else insertPicture(photoBlock(photo, lang));
+            void api.usePhoto(photo.src).catch(() => undefined);
+          }}
+        />
+      )}
+    </div>
+  );
+}

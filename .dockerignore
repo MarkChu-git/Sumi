@@ -1,0 +1,10 @@
+**/node_modules
+dist
+build
+data
+.git
+**/.env*
+*.log
+tests
+demo/serve.js
+.wrangler

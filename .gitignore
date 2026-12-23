@@ -1,0 +1,9 @@
+node_modules
+dist
+build
+data
+.env*
+*.log
+.wrangler
+packages/*/*.tgz
+demo/serve.js

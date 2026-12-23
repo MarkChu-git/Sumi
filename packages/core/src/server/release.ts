@@ -1,0 +1,513 @@
+// From "publish" to a page a reader can open. Sending is not enough: a post is
+// live when the public address answers with this very release, and the writer is
+// told when it does, or why it did not.
+
+import { createHmac } from 'node:crypto';
+
+import { htmlOf, piecesOf, plainOf } from '../shared/caption.ts';
+import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
+import { fieldsFor, fieldsOf, type FieldValue } from '../shared/fields.ts';
+import { authorLook } from '../shared/face/address.ts';
+import { addressOf, authorsOf, bodyId, byPlace, hasNews, inLang, isByHand, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { former, lead } from './addresses.ts';
+import type { Audio } from '../shared/speech.ts';
+import type { Placed, Shelf } from './blocks.ts';
+import type { Config } from './config.ts';
+import type { Heading } from './headings.ts';
+import type { Links } from './links.ts';
+import type { Outlets } from './outlets.ts';
+import { looksIn } from './people.ts';
+import type { Sites } from './sites.ts';
+import type { Speech } from './speech/index.ts';
+import { withAudio } from './speech/player.ts';
+import type { Store } from './store.ts';
+import type { Texts } from './text.ts';
+
+export interface PublishedText {
+  title: string;
+  excerpt: string;
+  /** What to put in <title> and the description, stand-ins filled in. */
+  seo: { title: string; description: string; /** For shared links, put in as it is read out: see cards.ts. */ image?: string };
+  html: string;
+  /** Where the blocks are in it. Not for the site: see `Shelf.give`. */
+  blocks?: Placed[];
+  /** Put in as it is read out: see headings.ts. */
+  headings?: Heading[];
+  markdown: string;
+  words: number;
+  url: string | null;
+  /** The text read out, when there is a reading of it as it stands. */
+  audio?: Audio;
+}
+
+export interface Published {
+  release: string;
+  id: string;
+  slug: string;
+  /** The addresses it had before, which are to lead to this one. */
+  former?: string[];
+  visibility: Post['visibility'];
+  featured: boolean;
+  authors: Omit<Author, 'id'>[];
+  tags: { slug: string; name: string; names: Record<string, string> }[];
+  credits: Post['credits'];
+  shareImage: string;
+  shareImageAlt: string;
+  shareImageCaption: string;
+  /** The same with its links. What went out before there were any has none. */
+  shareImageCaptionHtml?: string;
+  shareImageBy: PictureBy | null;
+  canonical: string;
+  noindex: boolean;
+  comments: Post['comments'];
+  publishedAt: string;
+  updatedAt: string;
+  lang: string;
+  /** Every language it can be read in. A title alone is not one of them. */
+  texts: Record<string, PublishedText>;
+  /** Titles, also in languages with no text yet. */
+  titles: Record<string, string>;
+  /** In a list that somebody put in order: the id of the one it lies under, or nothing at the top. */
+  under?: string;
+  /** What the site asks of its posts, by the names it gave. */
+  fields?: Record<string, FieldValue>;
+}
+
+/** What whoever publishes has before them. What is not said goes out as it stands. */
+export interface Sighting {
+  /** How long the log was. */
+  sync?: number;
+  /** Or the fields themselves. */
+  fields?: Record<string, unknown>;
+  /** The revision of each text. */
+  revisions?: Record<string, number>;
+  /** The texts themselves, by language. */
+  texts?: Record<string, CheckedText['node']>;
+}
+/** `gone`: asked for as it stood so long ago that nobody can tell any more. */
+type Read = CheckedText & { rev: number; gone: boolean };
+
+const isListed = (post: Post | null) => Boolean(post?.live && (post.live.fields.visibility ?? 'public') === 'public');
+const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
+const isBlank = (text: CheckedText) => text.node.textContent === '' && text.node.childCount <= 1 && !text.node.firstChild?.isAtom;
+
+export class Releases {
+  private watching = new Map<string, AbortController>();
+  private over = false;
+  /** Hears of each release that has reached readers. */
+  onLive: (release: Release) => void = () => undefined;
+  /** Hears of each that did, or did not, or not yet though it should have. */
+  onSettled: (release: Release) => void = () => undefined;
+  get busy(): boolean { return this.watching.size > 0; }
+
+  constructor(
+    private store: Store,
+    private texts: Texts,
+    private shelf: Shelf,
+    private config: Config,
+    private sites: Sites,
+    private outlets: Outlets,
+    private speech: Speech,
+    private links: Links,
+    private times = { every: 4_000, late: 12 * 60_000 },
+  ) {}
+
+  /** Picks up what a restart interrupted. */
+  resume(): void {
+    for (const release of this.store.list('release')) {
+      if (release.state === 'sent') this.alone(this.watch(release));
+    }
+    void this.catchUp().catch((error: unknown) => console.error('blocks', error));
+  }
+
+  /** Before its database is closed. What was under way goes on once it is opened again. */
+  stop(): void {
+    this.over = true;
+    for (const one of this.watching.values()) one.abort();
+  }
+
+  /** Nobody waits for it. What goes wrong is said, and takes nothing else with it. */
+  private alone(work: Promise<unknown>): void {
+    void work.catch((error: unknown) => { if (!this.over) console.error('release', error); });
+  }
+
+  /** What went out before blocks were finished here, as far as nobody has written on since. */
+  private async catchUp(): Promise<void> {
+    const revisions = this.store.revisions();
+    for (const { post: id, content: was } of this.store.db.query<{ post: string; content: string }, []>('SELECT post, content FROM published').all()) {
+      const content = JSON.parse(was) as Published;
+      const post = this.store.get('post', id);
+      if (!post?.live || Object.values(content.texts).every(({ blocks }) => blocks) || hasNews(post, revisions)) continue;
+      await this.ready(post);
+      this.store.db.query('UPDATE published SET content = ? WHERE post = ? AND content = ?').run(JSON.stringify(this.compose(post, content.release, content.updatedAt)), id, was);
+    }
+  }
+
+  private read(post: Post, { revisions = {}, texts = {} }: Sighting = {}): Read[] {
+    return langsOf(post).map((lang) => {
+      const body = bodyId(post, lang);
+      const now = this.store.body(body);
+      const wanted = Number(revisions[body]);
+      const then = wanted < now.rev ? this.store.bodyAt(body, wanted) : null;
+      const read = this.texts.read(this.store.docFrom(then ?? now.state));
+      const node = texts[lang] ?? read;
+      return { lang, node, opening: this.texts.opening(node), rev: !node.eq(read) ? 0 : then ? wanted : now.rev, gone: wanted < now.rev && !then };
+    });
+  }
+
+  check(post: Post): Issue[] {
+    return checkPost(post, this.read(post), this.shelf.now.grammar, this.fields(post), { origin: this.config.origin, languages: this.store.settings.languages, posts: (one) => this.store.get('post', one) ?? null });
+  }
+
+  private fields = (post: Post) => fieldsOf(this.store.get('space', post.space));
+
+  url(post: Post, lang: string): string {
+    return addressOf(post, lang, this.store.get('space', post.space), this.config.site, this.config.origin);
+  }
+
+  /** Asks elsewhere for what the post needs to be composed whole. */
+  ready = (post: Post, texts: CheckedText[] = this.read(post)): Promise<void> =>
+    Promise.all([this.shelf.ready(texts.map(({ node }) => node)), ...texts.map(({ lang, node }) => this.speech.gather(post, lang, node).catch((error: unknown) => console.error('speech', error)))]).then(() => undefined);
+
+  private outgoing(id: string): Post | null {
+    const post = this.store.get('post', id);
+    return post && this.store.kindOf(post) === 'site' ? post : null;
+  }
+
+  /**
+   * What goes out is what whoever asked for it had before them, and not the
+   * half of a sentence somebody else is at. Null for a note: those stay in.
+   * `behind`: what they had is too old to be told, so they have to look again.
+   */
+  async publish(id: string, by: string, seen: Sighting = {}): Promise<{ release: string } | { issues: Issue[] } | { behind: true } | null> {
+    const now = this.outgoing(id);
+    const post = now && seen.fields ? { ...now, ...Object.fromEntries(Object.entries(seen.fields).filter(([key]) => isField('post', key))) }
+      : now && seen.sync !== undefined ? this.store.then('post', id, seen.sync) : now;
+    if (!post) return null;
+    const texts = this.read(post, seen);
+    if (texts.some(({ gone }) => gone)) return { behind: true };
+    await this.ready(post, texts);
+    // While others were asked it may have been moved to where nothing goes out from.
+    if (!this.outgoing(id)) return null;
+    const issues = checkPost(post, texts, this.shelf.now.grammar, this.fields(post)).filter((issue) => issue.level === 'stop');
+    if (issues.length) return { issues };
+    const before = isListed(now);
+    const stood = this.addresses(id);
+    const asker = this.store.get('post', id)!.asked?.by;
+    const { release, url } = this.record(post, texts, by);
+    this.begin(release, { post: id, space: post.space, kind: 'publish', by, url, before, ...(asker && asker !== by ? { asker } : {}) });
+    if (this.addresses(id) !== stood) this.tell(this.links.to(id));
+    this.speech.followUp(post, by, () => { void this.sound(id); });
+    return { release };
+  }
+
+  /** A post brought in from elsewhere that readers already have: nothing to send. */
+  async adopt(id: string, by: string): Promise<boolean> {
+    const before = this.store.get('post', id);
+    if (before) await this.ready(before);
+    const post = this.store.get('post', id);
+    if (!post || post.live || !post.slug || !post.publishedAt || this.store.kindOf(post) !== 'site') return false;
+    const { release, url } = this.record(post, this.read(post), by);
+    this.store.add('release', release, { post: id, space: post.space, kind: 'publish', by, url, state: 'live', error: null, liveAt: post.publishedAt });
+    this.store.backdate(id, post.publishedAt);
+    return true;
+  }
+
+  /** A post as the site gets it. */
+  compose(post: Post, release: string, now = new Date().toISOString(), texts: CheckedText[] = this.read(post)): Published {
+    const written = texts.filter((text) => text.lang === post.lang || !isBlank(text));
+    const tags = this.store.list('tag');
+    const looks = looksIn(this.store.db);
+    const absolute = (address: string) => (address.startsWith('/') ? new URL(address, this.config.origin).href : address);
+    return {
+      release,
+      id: post.id,
+      slug: post.slug,
+      visibility: post.visibility,
+      featured: post.featured,
+      tags: post.tags.flatMap((tag) => tags.filter((known) => known.id === tag)).map((tag) => ({ slug: tag.slug, name: tag.name, names: perLanguage(tag, 'name') })),
+      authors: authorsOf(post, this.store.settings).map((author) => ({ name: author.name, url: author.url, avatar: absolute(authorLook(author, looks)), bio: author.bio })),
+      credits: post.credits,
+      shareImage: post.shareImage,
+      shareImageAlt: post.shareImageAlt,
+      shareImageCaption: plainOf(piecesOf(post.shareImageCaption)),
+      shareImageCaptionHtml: htmlOf(piecesOf(post.shareImageCaption)),
+      shareImageBy: post.shareImageBy,
+      canonical: post.canonical,
+      noindex: post.noindex,
+      comments: post.comments,
+      fields: fieldsFor(post, this.fields(post)),
+      publishedAt: post.publishedAt ?? now,
+      updatedAt: now,
+      lang: post.lang,
+      titles: Object.fromEntries(langsOf(post).map((lang) => [lang, inLang(post, 'title', lang)]).filter(([lang, title]) => title || lang === post.lang)),
+      texts: Object.fromEntries(written.map(({ lang, node, opening }) => {
+        const main = lang === post.lang;
+        return [lang, withAudio({
+          title: (main ? post.title : post[`title:${lang}`]) ?? '',
+          excerpt: (main ? post.excerpt : post[`excerpt:${lang}`]) ?? '',
+          seo: said(post, lang, opening),
+          ...this.shelf.finish(node, lang),
+          markdown: this.texts.toMarkdown(node),
+          words: this.texts.words(node),
+          url: this.url(post, lang),
+        } satisfies PublishedText as PublishedText, this.speech.audio(post, lang, node), lang, this.speech.choice.player === 'start')];
+      })),
+    };
+  }
+
+  /** Puts by what readers get from now on. */
+  private record(post: Post, texts: Read[], by: string): { release: string; url: string | null } {
+    const { id } = post;
+    const now = new Date().toISOString();
+    const release = newId();
+    const content = this.compose(post, release, now, texts);
+    const { publishedAt } = content;
+    const out = { ...post, publishedAt };
+    const url = content.texts[post.lang]!.url;
+    this.store.db.query('INSERT INTO published (post, space, release, slug, content, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (post) DO UPDATE SET space = excluded.space, release = excluded.release, slug = excluded.slug, content = excluded.content, at = excluded.at')
+      .run(id, post.space, release, post.slug, JSON.stringify(content), now);
+    lead(this.store.db, post.space, post.slug, id);
+    const revisions = this.store.revisions();
+    const bodies = Object.fromEntries(Object.entries(revisions).filter(([body]) => body === id || body.startsWith(`${id}:`)));
+    for (const { lang, rev } of texts) if (bodies[bodyId(post, lang)]) bodies[bodyId(post, lang)] = rev;
+    this.store.set('post', id, {
+      // Should it ever be a draft again, it is one like any other.
+      status: 'published', stage: 'writing', deferred: '', ...(this.store.get('post', id)!.publishedAt ? {} : { publishedAt }), asked: null, due: null, live: { release, at: now, url, fields: outward(out), bodies },
+    }, by);
+    return { release, url };
+  }
+
+  /** Posts that are out and would look different by the blocks, or the one, as defined now. */
+  private outdated(only?: string): { row: { post: string; space: string }; content: Published }[] {
+    return this.store.db.query<{ post: string; space: string; content: string }, []>('SELECT post, space, content FROM published').all().flatMap(({ content: was, ...row }) => {
+      const content = JSON.parse(was) as Published;
+      const next = { ...content, texts: Object.fromEntries(Object.entries(content.texts).map(([lang, text]) => [lang, this.shelf.redone(text, only)])) };
+      return JSON.stringify(next) === was ? [] : [{ row, content: next }];
+    });
+  }
+  /** Their ids. */
+  waiting = (only?: string): string[] => this.outdated(only).map(({ row }) => row.post);
+
+  /** Gives readers of what is out the blocks as they are defined now. */
+  redraw(only?: string): string[] {
+    const all = this.outdated(only);
+    this.store.db.transaction(() => {
+      for (const { row, content } of all) this.store.db.query('UPDATE published SET content = ? WHERE post = ?').run(JSON.stringify(content), row.post);
+    })();
+    this.tell(all.map(({ row, content }) => ({ ...row, slug: content.slug })));
+    return all.map(({ row }) => row.post);
+  }
+
+  /** Where readers find a post, in all its languages. */
+  private addresses(id: string): string {
+    const row = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(id);
+    return row ? Object.entries((JSON.parse(row.content) as Published).texts).map(([lang, { url }]) => `${lang} ${url}`).sort().join('\n') : '';
+  }
+
+  /** Their sites hear that these look different, though nobody published them again. */
+  private tell(all: { post: string; space: string; slug: string }[]): void {
+    for (const space of new Set(all.map((one) => one.space))) {
+      const posts = all.filter((one) => one.space === space).map(({ post, slug }) => ({ id: post, slug }));
+      this.alone(this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event: 'blocks', posts }); }));
+    }
+  }
+
+  /** A post as readers have it, whatever was written since. */
+  private asOut(post: Post): { post: Post; texts: Read[] } | null {
+    if (!post.live) return null;
+    const out = { ...post, ...post.live.fields } as Post;
+    const texts = this.read(out, { revisions: post.live.bodies });
+    return texts.some(({ gone }) => gone) ? null : { post: out, texts };
+  }
+
+  /** What readers have to hear, beside what there is: `same`, `other` or `none`. Null while the text here is not theirs. */
+  heard(post: Post, lang: string): 'none' | 'same' | 'other' | null {
+    const row = post.live && this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(post.id);
+    const text = row ? (JSON.parse(row.content) as Published).texts[lang] : null;
+    const body = bodyId(post, lang);
+    if (!text || (this.store.revisions()[body] ?? 0) !== (post.live!.bodies[body] ?? 0) || inLang(post, 'title', lang) !== text.title) return null;
+    const now = this.speech.audio(post, lang, this.texts.read(this.store.doc(body)));
+    return !now ? 'none' : now.url === text.audio?.url ? 'same' : 'other';
+  }
+
+  /** Gives readers of what is out the reading there is by now. The words stay as they went out. */
+  async sound(id: string): Promise<boolean> {
+    const before = this.outgoing(id);
+    const out = before && this.asOut(before);
+    if (!out) return false;
+    await this.ready(out.post, out.texts);
+    const row = this.store.db.query<{ space: string; content: string }, [string]>('SELECT space, content FROM published WHERE post = ?').get(id);
+    if (!row) return false;
+    const content = JSON.parse(row.content) as Published;
+    // Something else went out while this was put together, and it takes its own.
+    if (content.release !== before!.live!.release) return false;
+    const shown = this.speech.choice.player === 'start';
+    const next = { ...content, texts: Object.fromEntries(Object.entries(content.texts).map(([lang, text]) => {
+      const node = out.texts.find((one) => one.lang === lang)?.node;
+      return [lang, node ? withAudio(text, this.speech.audio(out.post, lang, node), lang, shown) : text];
+    })) };
+    if (JSON.stringify(next) === row.content) return false;
+    this.store.db.query('UPDATE published SET content = ? WHERE post = ?').run(JSON.stringify(next), id);
+    const trouble = await this.outlets.send(row.space, [id], `Read out: ${out.post.title || out.post.slug}`) ?? await this.call(row.space, { event: 'speech', posts: [{ id, slug: content.slug }] });
+    if (trouble) console.error('speech', trouble);
+    return true;
+  }
+
+  unpublish(id: string, by: string): { release: string } | null {
+    const post = this.store.get('post', id);
+    if (!post?.live) return null;
+    const release = newId();
+    this.store.db.query('DELETE FROM published WHERE post = ?').run(id);
+    this.store.set('post', id, { status: 'draft', live: null, asked: null, due: null }, by);
+    this.begin(release, { post: id, space: post.space, kind: 'unpublish', by, url: post.live.url, before: isListed(post) });
+    this.tell(this.links.to(id));
+    return { release };
+  }
+
+  /** The same release once more, after a failure on the other side. */
+  retry(id: string): boolean {
+    const release = this.store.get('release', id);
+    if (!release || release.state === 'live' || release.state === 'replaced') return false;
+    this.store.set('release', id, { state: 'sent', error: null, sentAt: new Date().toISOString() });
+    this.alone(this.send(this.store.get('release', id)!));
+    return true;
+  }
+
+  /** The site's own word on how it went. */
+  report(id: string, space: string, state: 'live' | 'failed', error: string | null): boolean {
+    const release = this.store.get('release', id);
+    if (!release || release.state === 'replaced' || this.siteOf(release) !== space) return false;
+    // Its word that it worked still has to be true at the public address.
+    if (state === 'failed') this.settle(id, 'failed', error?.slice(0, 500) || 'The site reported a failure');
+    return true;
+  }
+
+  private begin(id: string, fields: Pick<Release, 'post' | 'space' | 'kind' | 'by' | 'url' | 'before' | 'asker'>): void {
+    let { before } = fields;
+    for (const earlier of this.store.list('release')) {
+      if (earlier.post !== fields.post || earlier.state === 'live' || earlier.state === 'replaced') continue;
+      // That one never got there, so readers have what they had before it.
+      if (earlier.before !== undefined) before = earlier.before;
+      this.settle(earlier.id, 'replaced', null);
+    }
+    this.store.add('release', id, { ...fields, before, state: 'sent', error: null, liveAt: null, sentAt: new Date().toISOString() });
+    this.alone(this.send(this.store.get('release', id)!));
+  }
+
+  private settle(id: string, state: ReleaseState, error: string | null): void {
+    this.watching.get(id)?.abort();
+    this.watching.delete(id);
+    this.store.set('release', id, { state, error, ...(state === 'live' ? { liveAt: new Date().toISOString() } : {}) });
+    const release = this.store.get('release', id)!;
+    if (state === 'live') this.onLive(release);
+    if (state !== 'replaced') this.onSettled(release);
+  }
+
+  /** The one it went to, wherever the post is by now. Releases of before there were several do not say. */
+  private siteOf({ space, post }: Release): string {
+    return space ?? this.store.get('post', post)?.space ?? MAIN;
+  }
+
+  /** Tells the site something. Says what went wrong, or nothing. */
+  private async call(site: string, message: object): Promise<string | null> {
+    const hook = this.sites.hook(site);
+    if (!hook) return null;
+    const body = JSON.stringify(message);
+    const send = (key: string | null) => fetch(hook, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(key ? { 'X-Inkstone-Signature': `sha256=${createHmac('sha256', key).update(body).digest('hex')}` } : {}),
+      },
+      body,
+      signal: AbortSignal.timeout(20_000),
+    });
+    try {
+      const [key = null, ...others] = this.sites.keys(site);
+      let response = await send(key);
+      // It may have another key already, and not have used it yet.
+      for (const other of others) if (response.status === 401 || response.status === 403) response = await send(other);
+      return response.ok ? null : `The site answered ${response.status}`;
+    } catch {
+      return 'The site did not answer';
+    }
+  }
+
+  private async send(release: Release): Promise<void> {
+    const post = this.store.get('post', release.post);
+    const site = this.siteOf(release);
+    const name = post?.title || post?.slug || release.post;
+    const trouble = await this.outlets.send(site, [release.post], `${release.kind === 'publish' ? 'Publish' : 'Unpublish'}: ${name}`) ?? await this.call(site, { event: release.kind, release: release.id, post: { id: release.post, slug: post?.slug ?? '', url: release.url } });
+    if (trouble) this.settle(release.id, 'failed', trouble);
+    else await this.watch(release);
+  }
+
+  private async isThere(release: Release, signal: AbortSignal): Promise<boolean> {
+    if (!release.url) return false;
+    const url = new URL(release.url);
+    // Past any cache between here and the page.
+    url.searchParams.set('inkstone', release.id);
+    try {
+      const response = await fetch(url, { headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'inkstone' }, signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) });
+      if (release.kind === 'unpublish') return response.status === 404 || response.status === 410;
+      return response.ok && (await response.text()).includes(release.id);
+    } catch {
+      return false;
+    }
+  }
+
+  private async watch(release: Release): Promise<void> {
+    if (this.over) return;
+    const stop = new AbortController();
+    this.watching.get(release.id)?.abort();
+    this.watching.set(release.id, stop);
+    const until = Date.parse((release as Release & { sentAt?: string }).sentAt ?? release.createdAt) + this.times.late;
+    let wait = this.times.every / 8;
+    while (!stop.signal.aborted) {
+      if (await this.isThere(release, stop.signal)) {
+        if (!stop.signal.aborted) this.settle(release.id, 'live', null);
+        return;
+      }
+      if (Date.now() > until) {
+        if (!stop.signal.aborted) this.settle(release.id, 'late', 'The page has not changed yet');
+        return;
+      }
+      await new Promise((resolve) => { setTimeout(resolve, wait); });
+      wait = Math.min(this.times.every, wait * 2);
+    }
+  }
+
+  /** The latest first, or in the order they were put in, each right before what lies under it. */
+  published(space = MAIN): Published[] {
+    const all = this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE space = ?').all(space)
+      .map((row) => this.withFormer(space, JSON.parse(row.content) as Published))
+      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+    const kept = this.store.get('space', space);
+    if (!kept || !isByHand(kept)) return all;
+    const out = new Map(all.map((post) => [post.id, post]));
+    const beside = Map.groupBy(this.store.list('post').filter((post) => post.space === space).sort(byPlace), ({ under }) => under);
+    // What is not out is passed over, and what lies under it moves up to what is.
+    const lay = (under: string, shown: string): Published[] => (beside.get(under) ?? []).flatMap(({ id }) => {
+      const post = out.get(id);
+      return [...(post ? [{ ...post, under: shown }] : []), ...lay(id, post ? id : shown)];
+    });
+    return lay('', '');
+  }
+
+  private withFormer(space: string, post: Published): Published {
+    return { ...post, former: former(this.store.db, space, post) };
+  }
+
+  /** By its id or its address, or one that it had: whoever asks sees by its `slug` that it has moved. */
+  publishedAs(name: string, space = MAIN): Published | null {
+    const row = this.store.db.query<{ content: string }, [string, string]>('SELECT content FROM published WHERE space = ?1 AND (post = ?2 OR slug = ?2) ORDER BY post = ?2 DESC').get(space, name)
+      ?? this.store.db.query<{ content: string }, [string, string]>('SELECT content FROM published JOIN addresses USING (space, post) WHERE space = ?1 AND addresses.slug = ?2').get(space, name);
+    return row ? this.withFormer(space, JSON.parse(row.content) as Published) : null;
+  }
+}
+
+function perLanguage(record: Post | Tag, field: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(record).flatMap(([key, value]) =>
+    (key.startsWith(`${field}:`) && typeof value === 'string' && value ? [[key.slice(field.length + 1), value]] : [])));
+}

@@ -1,0 +1,150 @@
+// Taking something back: what was deleted, with a moment to think again, and
+// what was changed beside the text. ⌘Z goes back one thing after another in the
+// order they were done, whether it was in the text or beside it.
+
+import type { Editor } from '@tiptap/core';
+import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
+import * as React from 'react';
+
+import { t } from '#core/shared/words.ts';
+import { api } from './api.ts';
+import { titleOf, useWorld } from './library.tsx';
+import { FIELD_NAMES } from './names.ts';
+import { pressed } from './shortcuts.ts';
+import type { Step } from './sync/steps.ts';
+import type { Sync } from './sync/sync.ts';
+import { hushSteps, say } from './ui/ui.tsx';
+
+type Model = 'post' | 'tag' | 'remark' | 'space' | 'block';
+
+/** The button that takes back what was just done. */
+export const undoing = (sync: Sync, run: () => void) => ({ label: t('Undo'), run: () => sync.steps.takingBack(run), steps: true });
+
+/** What was in a record, to make another like it. */
+export const bare = <R extends { id: string; createdAt: string; updatedAt: string }>({ id: _, createdAt: __, updatedAt: ___, ...fields }: R) => fields;
+
+/**
+ * It is off every list at once; the server hears of it when the notice is gone,
+ * and not before. After that ⌘Z still brings it back: a post out of the trash,
+ * anything else made anew.
+ * `along`: what goes with it. `last`: what else is to change once it is certain. `back`: after it was brought back.
+ * `again`: asked just before it goes, says how to make it anew.
+ */
+export function remove(sync: Sync, model: Model, id: string, { along = [], last, back, again, said = t('Deleted') }: { along?: string[]; last?: () => void; back?: () => void; again?: () => () => void; said?: string } = {}): void {
+  let shut = () => {};
+  const record = model === 'space' ? sync.spaces.find((space) => space.id === id) : model === 'block' ? sync.blocks.find((block) => block.id === id) : undefined;
+  let anew: (() => void) | null = null;
+  const held = sync.hold(model, [id, ...along], () => {
+    anew = again?.() ?? (record ? () => { if (model === 'space') { const { says: _, shared: __, ...rest } = bare(record) as Record<string, unknown>; sync.createSpace(rest); } else sync.createBlock(bare(record) as object); } : null);
+    last?.();
+    sync.remove(model, id);
+    shut();
+  });
+  const step = sync.steps.add(() => {
+    if (held.back()) { shut(); back?.(); return true; }
+    if (model === 'post') {
+      if (sync.status === 'offline') return false;
+      void api.bringBack(id).then(() => back?.(), () => say(t('That did not work, try again'), { bad: true }));
+      return true;
+    }
+    if (!anew) return false;
+    anew();
+    return true;
+  });
+  shut = say(said, { icon: 'trash', action: { label: t('Undo'), run: () => { if (held.back()) { sync.steps.drop(step); back?.(); } } }, onGone: held.done });
+}
+
+// --- In the order it was done -----------------------------------------------------------
+
+interface Item { meta: Map<unknown, unknown> }
+interface History {
+  undoStack: Item[];
+  redoStack: Item[];
+  on: (event: 'stack-item-added' | 'stack-item-updated', listen: (event: { stackItem: Item; type: 'undo' | 'redo'; origin: unknown }) => void) => void;
+  off: History['on'];
+}
+type Way = 'undo' | 'redo';
+const AT = 'inkstone:at';
+const historyOf = (editor: Editor | null) => (editor && !editor.isDestroyed ? (yUndoPluginKey.getState(editor.state) as { undoManager?: History } | undefined)?.undoManager : undefined);
+const topOf = (editor: Editor | null, way: Way) => historyOf(editor)?.[way === 'undo' ? 'undoStack' : 'redoStack'].at(-1);
+
+/** The text that is open, for ⌘Z to know what was written in it, and when. */
+let open: { editor: Editor; post: string } | null = null;
+
+/** Whether the latest is in the text or beside it. `near`: only what has to do with the open post. */
+function latest(sync: Sync, way: Way, near = false): 'text' | 'beside' | null {
+  const step = sync.steps.last(way, near ? open?.post : undefined);
+  const top = topOf(open?.editor ?? null, way);
+  if (!step) return top ? 'text' : null;
+  return top && Number(top.meta.get(AT) ?? 0) > step.at ? 'text' : 'beside';
+}
+
+/** What a step was about, in a few words. */
+function nameOf(sync: Sync, { changes }: Step): string {
+  const [first] = changes;
+  if (first?.model !== 'post') return '';
+  const field = FIELD_NAMES[Object.keys(first.was)[0]!.split(':')[0]!] ?? '';
+  const post = first.id === open?.post ? undefined : sync.posts.find(({ id }) => id === first.id);
+  return post ? `${titleOf(post)} · ${field}` : field;
+}
+
+function goBack(sync: Sync, way: Way, near = false): void {
+  const where = latest(sync, way, near);
+  if (where === 'text') open!.editor.commands[way]();
+  if (where !== 'beside') return;
+  const step = sync.steps[way]();
+  if (!step) return;
+  hushSteps();
+  const what = nameOf(sync, step);
+  say(what ? t(way === 'undo' ? 'Undone: {what}' : 'Redone: {what}', { what }) : t(way === 'undo' ? 'Undone' : 'Redone'));
+}
+
+/** For the menu of a page, where there may be no ⌘ to press. */
+export const canGoBack = (sync: Sync, way: Way): boolean => latest(sync, way, true) !== null;
+export const goBackHere = (sync: Sync, way: Way): void => goBack(sync, way, true);
+
+const isWritten = (at: Element) => at.closest('input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable="true"]') !== null;
+
+/** Listens for ⌘Z everywhere. A field somebody types in has its own, and so does whatever is open over the page. */
+export function useUndoKeys(): void {
+  const { sync } = useWorld();
+  React.useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      const way = pressed('⌘Z', event) ? 'undo' : pressed('⌘⇧Z', event) ? 'redo' : null;
+      const at = event.target;
+      if (!way || event.isComposing || !(at instanceof Element) || document.querySelector('dialog[open], .hang')) return;
+      const inText = Boolean(open && at === open.editor.view.dom);
+      if (!inText && isWritten(at)) return;
+      const where = latest(sync, way, inText);
+      // The text knows best how to go back in itself.
+      if (!where || (inText && where === 'text')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      goBack(sync, way, inText);
+    };
+    document.addEventListener('keydown', press, true);
+    return () => document.removeEventListener('keydown', press, true);
+  }, [sync]);
+}
+
+/** Notes when each step in the history of a text was made. */
+export function useTextHistory(editor: Editor | null, post: string): void {
+  const { sync } = useWorld();
+  React.useEffect(() => {
+    if (!editor) return undefined;
+    const mine = { editor, post };
+    open = mine;
+    const history = historyOf(editor);
+    const note = ({ stackItem, type, origin }: { stackItem: Item; type: Way; origin: unknown }) => {
+      stackItem.meta.set(AT, Date.now());
+      if (type === 'undo' && origin === ySyncPluginKey) sync.steps.wrote();
+    };
+    history?.on('stack-item-added', note);
+    history?.on('stack-item-updated', note);
+    return () => {
+      history?.off('stack-item-added', note);
+      history?.off('stack-item-updated', note);
+      if (open === mine) open = null;
+    };
+  }, [editor, post, sync]);
+}

@@ -1,0 +1,126 @@
+# Writing
+
+The page shows what you write: the text, its title, its cover and its authors. Tags, date, address and the rest are in the **Properties** on the right, folded away until you press `⌘.`, or open them from the `⋯` menu on a phone.
+
+## Put something in
+
+Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. Type after the slash to narrow it down.
+
+Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
+
+Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures.
+
+A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
+
+What a camera writes beside a picture, a video or a recording, such as where and when it was taken, is taken out before it is sent. What you see and hear stays the same. For video and sound this covers MP4, MOV and M4A, not other kinds or MP3.
+
+Photos from an iPhone (HEIC) are turned into WebP as you add them, by the browser itself. Where the computer has no decoder for them, as on some with Linux, you are asked for a JPEG.
+
+The panel for pictures begins with those your posts already show, the last used first. Type to find one by what it shows or by the title of its post.
+
+Pictures in a gallery can each have a caption: point at one and press the **T**. The caption under the gallery is for all of them.
+
+The line under a cover is one text, the photographer included: change it, or paste an address over some words to link them. A picture from Unsplash brings its credit along.
+
+To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are.
+
+## Markdown works too
+
+| Type | To get |
+| --- | --- |
+| `##` and a space | A heading |
+| `-` and a space | A list |
+| `1.` and a space | A numbered list |
+| `[ ]` and a space | Something to do |
+| `>` and a space | A quote |
+| three backticks | A code block |
+| `---` | A divider |
+| `==word==` | A highlight |
+| `$x^2$` | A formula |
+| `$$` and a space | A formula on its own line |
+
+A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
+
+Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
+
+## Lead to another post
+
+Press `@`, or type `[[`, and a part of its title. For words that are there already, select them, press `⌘K` and type the title in place of an address. A post's own address in Inkstone, pasted into the text, becomes its title too.
+
+- Readers get the address the post has by then, in the language they are reading. When you change it, the links go along.
+- A post that is not published has no address yet: readers see the words and no link. It is listed before you publish.
+- `⌘` and a click on a link opens it.
+- **Linked from** in the properties lists the posts and notes that lead to this one, drafts among them.
+
+## Write a paper
+
+Formulas are written in LaTeX and drawn as you type. Click one to change it. An `equation` or `align` copied from a paper can be pasted as it is.
+
+- **References**: press `@` and paste a DOI, an arXiv number or a link. The work is looked up, joins the list at the end and is cited where you are. Look it over: a page may not say who wrote it. BibTeX can be pasted into the text as it is. After that, press `@` and find it by author, year or title. Works you do not cite are not published.
+- **Numbers**: pictures, galleries, videos, widgets and formulas have a `#` that numbers them. For a table it is in the menu at the left of its first row, where its caption is too. Refer to one with `@`, and it gets its number by itself.
+- Numbers and the order of the list follow the text, also after something is moved or deleted.
+- Cite by number or by author and year: the switch is at the top right of the list.
+
+Browsers draw the formulas themselves, so a page needs no script for them.
+
+## Move things around
+
+Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on the handle turns it into something else, copies it or deletes it.
+
+## Find and replace
+
+`⌘F` looks for words in the text: `Enter` goes to the next place, `⇧Enter` back. The arrow at the left opens the line to replace them, one at a time or all at once, and `⌘Z` brings all of them back. Bold, links and the rest stay as they are. Press `⌘F` again for the browser's own search.
+
+## Something to play with
+
+A chart to hover over or a small simulation, made by Claude or another assistant, can go into the text as a widget.
+
+- Paste its code, or drop the `.jsx` or `.html` file into the text.
+- Or press `/`, choose **Widget** and say what you want. Give that to an agent and paste its answer in the same place.
+
+A widget runs in a frame of its own: it can neither see nor change the page around it, and it cannot fetch data. Pictures from https addresses work.
+
+## Another language
+
+Add a language to a post with `⌘K`, and write the two side by side. Which languages there are, and whether new posts start with them, is under **Settings, Writing**.
+
+## The way you like it
+
+Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. There is also:
+
+- **Focus mode**: all but the sentence or the paragraph you are in steps back.
+- **Typewriter scrolling**: the line you write stays at the same height.
+- **Smart punctuation**: straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
+- **Floating tools**: the bar over selected words, and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
+
+**New post** sets what later posts begin with: their language, whether they have translations, and the author.
+
+## Pick up where you left off
+
+Open a post again and the caret is where you last edited it, with the page scrolled to that line. This browser remembers the place, so another device keeps its own.
+
+## Go back to an earlier version
+
+`⌘Z` takes a step back, `⌘⇧Z` takes it again: in the text, and also for the cover, tags, properties, spaces, settings and what was deleted, in the order you did it. On a phone, **Undo** is in the menu at the top. To go further back, open **Version history** by clicking the time of the last edit under the title: Inkstone keeps a version every two minutes while you write, and one before anybody else changes the text or much of it is deleted. What you wrote in one go is one entry; the arrow beside it opens the versions in it. After a day, those made every two minutes are thinned out to one in ten. To keep one for good, pick it and press the pencil to name it; that works for the text as it is now too. It also lists covers, titles, tags and other properties that were removed or changed. Compare any version with the current one, and restore it if you like.
+
+## Bring back what you deleted
+
+Deleted posts and notes stay in the **Trash** for 30 days, with the pages under them, their comments and their earlier versions. The sidebar has it while there is something in it. Press **Restore**, and a post is back where it was. One that was published comes back as a draft.
+
+Did somebody go on writing in it without knowing? Then it comes back by itself, with what they wrote.
+
+**Empty** deletes all of it for good.
+
+## Comment in the margin
+
+Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. You can also put it to somebody who writes with you, and it stands under **For you** for them. Readers see none of this.
+
+## Look over what agents changed
+
+A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did.
+
+Keep or revert them one agent at a time, or all together. What you wrote in between stays either way.
+
+## Several at once
+
+Another device, another person or an agent can work on the same post at the same time, also while offline. Words, tags and authors that each of you added all stay. Where two gave one title or one sentence different words, the later ones stand and the others wait in the margin, a click away. An agent never writes over what you have just written.

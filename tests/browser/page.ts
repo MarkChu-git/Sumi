@@ -1,0 +1,30 @@
+// A page that must not break: whatever goes wrong in it while a test runs fails that test.
+
+import { expect, test as base, type Page } from '@playwright/test';
+
+export { expect };
+export const test = base.extend<{ inside: Page }>({
+  page: async ({ page, baseURL }, use) => {
+    // Whether others answer today says nothing about this.
+    await page.route((url) => url.origin !== baseURL, (route) => route.abort());
+    const wrong: string[] = [];
+    page.on('pageerror', (error) => wrong.push(error.message));
+    // React says here what broke a part of the page. An address that is not there is for the test to notice.
+    page.on('console', (said) => { if (said.type() === 'error' && !said.text().startsWith('Failed to load resource')) wrong.push(said.text()); });
+    await use(page);
+    expect(wrong).toEqual([]);
+  },
+  /** In the app, with a copy of the demo of one's own. */
+  inside: async ({ page, baseURL }, use) => {
+    // Not through the door: its water is drawn with WebGL, which takes a machine without a graphics card half a minute for four at once.
+    const { origin } = new URL(baseURL!);
+    const made = await page.request.post('/api/demo', { headers: { origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+    expect(made.status(), await made.text()).toBe(200);
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).toContainText('Inkstone is a writing app');
+    await use(page);
+  },
+});
+
+/** The text that can be written in. */
+export const textOf = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });

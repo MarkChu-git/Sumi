@@ -1,0 +1,182 @@
+import { Extension, InputRule, type JSONContent } from '@tiptap/core';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import type { EditorView } from '@tiptap/pm/view';
+import { yUndoPluginKey } from '@tiptap/y-tiptap';
+
+import type { DirectiveGrammar } from '#core/shared/text/grammar.ts';
+import { isTex } from '#core/shared/text/maths.ts';
+import { settle, teachMarkdown } from '#core/shared/text/markdown.ts';
+import { parseMusicDirective, type SongSource } from '#core/shared/text/music-input.ts';
+import { kindOf, runs } from '#core/shared/text/widget-code.ts';
+import { bring, settleHeadings } from '../outside/bring.ts';
+import { settleOffice, takePasted } from '../outside/office.ts';
+import { pairedNotes, settleMarkdown, shownAs } from '../outside/text.ts';
+import { insertBlock } from './blocks.ts';
+import { takeBibtex } from './cite.ts';
+import { putLink, type Target } from './posts.ts';
+
+const MARKDOWN_SIGNS = [
+  /^#{1,6}\s\S/mu,
+  /^\s{0,3}(?:[-*+]|\d{1,3}[.)])\s+\S/mu,
+  /^\s{0,3}>\s/mu,
+  /^\s{0,3}(?:```|~~~)/mu,
+  /^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/mu,
+  /\*\*[^*\s][^*]*\*\*/u,
+  /(?<!`)`[^`\n]+`(?!`)/u,
+  /\[[^\]\n]+\]\((?:https?:|\/|mailto:)[^)\s]+\)/u,
+  /^\s*\[(?:!|\^)[^\]]+\]/mu,
+  // Formulas, and what a paper written in LaTeX has.
+  /^\s*(?:\$\$|\\\[|\\begin\{(?:equation|align|gather|multline))/mu,
+  /(?<![\\$\w])\$[^\s$\d][^$\n]*\$(?![\w$])/u,
+  /\\\([^\n]+\\\)/u,
+];
+export const looksLikeMarkdown = (text: string) => MARKDOWN_SIGNS.some((sign) => sign.test(text));
+
+/** HTML with structure of its own beats guessing; a code editor's coloured spans do not count. */
+const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|blockquote|img|figure|pre|iframe)\b/iu.test(html);
+
+/** Ends a step in the history here, so that one undo gives back what came before. */
+export const endStep = (view: EditorView) =>
+  (yUndoPluginKey.getState(view.state) as { undoManager?: { stopCapturing: () => void } } | undefined)?.undoManager?.stopCapturing();
+
+export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
+  name: 'markdownPaste',
+  // Before the link extension, which would take a bare address first.
+  priority: 1100,
+
+  addOptions() {
+    return { sources: [], takesSongs: () => true, grammar: () => ({}), hand: () => undefined, leadsTo: () => null, takePicture: () => '' };
+  },
+
+  onCreate() {
+    if (this.editor.markdown) teachMarkdown(this.editor.markdown.instance);
+  },
+
+  addInputRules() {
+    const { sources } = this.options;
+    return [
+      // A whole `[!music …]` becomes the song at its closing bracket.
+      new InputRule({
+        find: /^\[!music\s[^\]]*\]$/iu,
+        handler: ({ state, range, match }) => {
+          const ref = parseMusicDirective(match[0], sources);
+          if (!ref) return null;
+          const { tr } = state;
+          tr.delete(range.from, range.to);
+          insertBlock(state.schema.nodes.music!.create(ref))({ tr, dispatch: () => undefined } as never);
+        },
+      }),
+      // `$…$` at its second sign.
+      new InputRule({
+        find: /(?<![\\$\p{L}\p{N}])\$([^\s$](?:[^$]*[^\s$\\])?)\$$/u,
+        handler: ({ state, range, match }) => {
+          if (!isTex(match[1]!, true)) return null;
+          state.tr.replaceWith(range.from, range.to, state.schema.nodes.math!.create({ tex: match[1] }));
+        },
+      }),
+      // `$$` alone on its line.
+      new InputRule({
+        find: /^\$\$\s$/u,
+        handler: ({ state, range }) => {
+          const { tr } = state;
+          tr.delete(range.from, range.to);
+          insertBlock(state.schema.nodes.equation!.create())({ tr, dispatch: () => undefined } as never);
+        },
+      }),
+    ];
+  },
+
+  addProseMirrorPlugins() {
+    const { editor, options: { sources, takesSongs, grammar, hand, leadsTo, takePicture } } = this;
+    /** What came along with the words, for the pictures in it. */
+    let rtf = '';
+    return [
+      new Plugin({
+        key: new PluginKey('markdownPaste'),
+        props: {
+          handleDOMEvents: { paste: (_view, event) => { rtf = event.clipboardData?.getData('text/rtf') ?? ''; return false; } },
+          // A title there is a heading here: the post's own title stands above it.
+          transformPastedHTML: (html, view) => {
+            // From this editor: it is what it is.
+            if (/data-pm-slice/u.test(html)) return html;
+            const page = new DOMParser().parseFromString(html, 'text/html');
+            takePasted(page.body, rtf, takePicture);
+            rtf = '';
+            settleOffice(page.body);
+            // A note that comes along does not take the name of one that is here.
+            pairedNotes(page.body, page, view.state.doc.textContent.matchAll(/\[\^([^\]]+)\]/gu).map(([, name]) => name!));
+            bring(page.body, { grammar: grammar() });
+            settleHeadings(page.body, page);
+            return page.body.innerHTML;
+          },
+          handlePaste(view, event) {
+            const data = event.clipboardData;
+            const text = data?.getData('text/plain') ?? '';
+            const { selection } = view.state;
+            // ⇧⌘V asks for the text as it is.
+            const asIs = Boolean((view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey);
+            if (!text.trim() || asIs || selection.$from.parent.type.spec.code) return false;
+
+            const code = runs(text);
+            if (code) {
+              // Two steps here too: one undo leaves it as code to be read.
+              const { codeBlock, widget } = view.state.schema.nodes;
+              const put = (node: ProseMirrorNode, over: boolean) => {
+                const { tr } = view.state;
+                if (over) tr.setSelection(TextSelection.create(tr.doc, tr.selection.$from.start(), tr.selection.$from.end())).deleteSelection().setBlockType(tr.selection.from, tr.selection.from, view.state.schema.nodes.paragraph!);
+                insertBlock(node)({ tr, dispatch: () => undefined } as never);
+                view.dispatch(tr.setMeta('paste', true).scrollIntoView());
+                endStep(view);
+              };
+              endStep(view);
+              put(codeBlock!.create({ language: kindOf(code) === 'jsx' ? 'jsx' : 'html' }, view.state.schema.text(code)), false);
+              hand(code);
+              put(widget!.create(), true);
+              return true;
+            }
+
+            if (takeBibtex(editor, text)) return true;
+
+            const post = selection.empty && selection.$from.parent.type.spec.marks !== '' ? leadsTo(text.trim()) : null;
+            if (post) { putLink(editor, post); return true; }
+
+            const shown = shownAs(text, grammar(), takesSongs());
+            if (shown && selection.empty && selection.$from.parent.isTextblock && !selection.$from.parent.content.size) {
+              // Two steps in the history: one undo gives the address back as text.
+              endStep(view);
+              view.dispatch(view.state.tr.insertText(text.trim()).setMeta('paste', true));
+              endStep(view);
+              const { tr } = view.state;
+              const { $from } = tr.selection;
+              tr.delete($from.start(), $from.end());
+              const at = tr.selection.$from.before();
+              insertBlock(view.state.schema.nodeFromJSON(shown))({ tr, dispatch: () => undefined } as never);
+              const after = at + tr.doc.nodeAt(at)!.nodeSize;
+              if (!tr.doc.nodeAt(after)) tr.insert(after, view.state.schema.nodes.paragraph!.create());
+              tr.setSelection(TextSelection.near(tr.doc.resolve(after), 1));
+              view.dispatch(tr.scrollIntoView());
+              endStep(view);
+              return true;
+            }
+
+            if (isRichHtml(data?.getData('text/html') ?? '') || !looksLikeMarkdown(text) || !editor.markdown) return false;
+            let content: JSONContent[];
+            try {
+              content = settleMarkdown(settle(editor.markdown.parse(text).content ?? [], sources), view.state.schema, grammar(), takesSongs());
+            } catch {
+              return false;
+            }
+            if (!content.length) return true;
+            const inline = content.length === 1 && content[0]!.type === 'paragraph';
+            return editor.chain()
+              .insertContent(inline ? content[0]!.content ?? [] : content)
+              .setMeta('paste', true)
+              .scrollIntoView()
+              .run();
+          },
+        },
+      }),
+    ];
+  },
+});

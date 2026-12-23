@@ -1,0 +1,159 @@
+// How it is to write here, with a text above that shows it at once, and what a
+// new post begins with.
+
+import * as React from 'react';
+
+import type { Font } from '#core/shared/model.ts';
+import { LEADINGS, SIZES, type Prefs } from '#core/shared/prefs.ts';
+import { t } from '#core/shared/words.ts';
+import { Icon } from '../icons.tsx';
+import { allows, languageName, ownName, useSettings, useWorld } from '../library.tsx';
+import { FONT_NAMES, loadFace } from '../look.ts';
+import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
+import { prefer, usePrefs } from '../prefs.ts';
+import { Button, Picker, Pop } from '../ui/ui.tsx';
+import { Pic, Pics, Slide, SwitchRow } from './parts.tsx';
+
+// --- The text above --------------------------------------------------------------------
+
+/** Something to look at in the language it is written in here, each paragraph by its sentences. */
+const SAMPLES: Record<'zh' | 'en', { title: string; text: string[][] }> = {
+  zh: {
+    title: '下雨之前',
+    text: [
+      ['整条街会安静大约 10 分钟。', '卖伞的人最先知道，他把招牌收进来，再把写着 Umbrellas 的架子往外推一点。'],
+      ['我在屋檐下数过三次：第一次停下来的是猫，第二次是送外卖的，第三次才是风。'],
+      ['然后第一滴落在铁皮上，声音像有人在楼上放下一枚硬币。', '所有人都抬头看了一眼，又装作没有看。', '等到第二枚、第三枚跟着落下来，街上的伞才一把一把撑开。'],
+    ],
+  },
+  en: {
+    title: 'Before the rain',
+    text: [
+      ['The street goes quiet for about ten minutes.', 'The man who sells umbrellas knows first: he takes his sign in, and pushes the rack a little further out.'],
+      ['I have counted from under the eaves three times. The cat stops first, then the couriers, and the wind comes last.'],
+      ['Then a drop lands on the tin roof, like somebody upstairs putting down a coin.', 'Everybody looks up, and pretends they did not.', 'By the second and the third the umbrellas are opening, one after another.'],
+    ],
+  },
+};
+
+function Sample({ focus }: { focus: Prefs['focus'] }) {
+  const [main = ''] = useSettings().languages;
+  const { title, text } = SAMPLES[main.startsWith('zh') ? 'zh' : 'en'];
+  const on = focus === 'off' ? undefined : '';
+  return (
+    <div className="show-text" lang={main.startsWith('zh') ? main : 'en'} aria-hidden="true">
+      <div className="column">
+        <p className="title">{title}</p>
+        <div className="prose" data-now={on}>
+          {text.map((sentences, index) => (
+            <p key={index} className={focus === 'paragraph' && index === 0 ? 'now' : undefined}>
+              {sentences.map((sentence, at) => <span key={at} className={focus === 'sentence' && index + at === 0 ? 'now' : undefined}>{sentence}{main.startsWith('zh') ? '' : ' '}</span>)}
+            </p>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// --- What a new post begins with ----------------------------------------------------------
+
+const LANGUAGES = [
+  'zh', 'zh-Hant', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'ru', 'uk', 'pl', 'cs', 'sv', 'da', 'nb', 'fi', 'hu', 'ro', 'el', 'tr',
+  'ar', 'he', 'fa', 'hi', 'bn', 'ta', 'th', 'vi', 'id', 'ms', 'tl',
+];
+
+function PickLanguage({ without, onPick }: { without: string[]; onPick: (lang: string) => void }) {
+  const [query, setQuery] = React.useState('');
+  const words = query.trim().toLowerCase();
+  const found = LANGUAGES.filter((code) => !without.includes(code) && `${code} ${ownName(code)} ${languageName(code)}`.toLowerCase().includes(words));
+  return (
+    <Picker
+      placeholder={t('Search languages')}
+      query={query}
+      onQuery={setQuery}
+      note={found.length ? null : t('No results')}
+      choices={found.map((code) => ({ id: code, label: ownName(code), hint: ownName(code) === languageName(code) ? undefined : languageName(code) }))}
+      onPick={onPick}
+    />
+  );
+}
+
+/** These are the library's, and the same for everybody who writes in it. */
+function Languages() {
+  const { sync } = useWorld();
+  const { languages, translate } = useSettings();
+  const [main, ...others] = languages as [string, ...string[]];
+  return (
+    <>
+      <Row name={t('Language')} icon="tongue">
+        <Pop label={t('Language')} className="hang-picker" placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{ownName(main)}<Icon name="down" size={12} /></Button>}>
+          {(close) => <PickLanguage without={[main]} onPick={(code) => { sync.set({ languages: [code, ...others.filter((other) => other !== code)] }); close(); }} />}
+        </Pop>
+      </Row>
+      <Row name={t('Translations')} icon="swap">
+        <span className="chips">
+          {others.map((code) => (
+            <button key={code} type="button" className="chip" title={t('Remove {name}', { name: languageName(code) })} onClick={() => sync.set({ languages: languages.filter((other) => other !== code) })}>{ownName(code)}<Icon name="close" size={10} /></button>
+          ))}
+          <Pop label={t('Add translation')} className="hang-picker" placement="bottom-end" button={(props) => <Button icon="plus" label={t('Add translation')} {...props} />}>
+            {(close) => <PickLanguage without={languages} onPick={(code) => { sync.set({ languages: [...languages, code] }); close(); }} />}
+          </Pop>
+        </span>
+      </Row>
+      {others.length > 0 && <SwitchRow name={t('Translate new posts')} icon="copy" on={translate} onChange={(on) => sync.set({ translate: on })} />}
+    </>
+  );
+}
+
+function NewPosts() {
+  const world = useWorld();
+  const { authors } = useSettings();
+  const { author } = usePrefs();
+  const manages = allows(world, 'manage', 'all');
+  if (!manages && !authors.length) return null;
+  const mine = authors.find(({ id }) => id === author) ?? authors[0];
+  return (
+    <Group name={t('New post')}>
+      {manages && <Languages />}
+      {mine && <Row name={t('Author')} icon="user"><Choose label={t('Author')} value={mine.id} options={authors.map(({ id, name }) => [id, name || t('Untitled')])} onChange={(id) => prefer({ author: id })} /></Row>}
+    </Group>
+  );
+}
+
+// --- The page ------------------------------------------------------------------------------
+
+const WIDTHS: [Prefs['width'], string][] = [['narrow', t('Narrow')], ['regular', t('Regular')], ['wide', t('Wide@width')]];
+const FOCUS: [Prefs['focus'], string][] = [['off', t('Off')], ['sentence', t('Sentence')], ['paragraph', t('Paragraph')]];
+
+export function Write() {
+  const prefs = usePrefs();
+  const settings = useSettings();
+  const font: Font = prefs.font ?? settings.font;
+  // Each face says its own name.
+  React.useEffect(() => { for (const [id] of FONT_NAMES) void loadFace(id).catch(() => undefined); }, []);
+  return (
+    <>
+      <Sample focus={prefs.focus} />
+      <Pics label={t('Writing font')} inRow={4} tall={70}>
+        {FONT_NAMES.map(([id, name]) => <Pic key={id} name={name} on={font === id} onPick={() => prefer({ font: id })}><b className="pic-face" data-id={id}>{t('Aa')}</b></Pic>)}
+      </Pics>
+      <Group name={t('Typesetting')}>
+        <Row name={t('Font size')} icon="text"><Slide label={t('Font size')} value={prefs.size} {...SIZES} onChange={(size) => prefer({ size })} /></Row>
+        <Row name={t('Line height')} icon="leading"><Slide label={t('Line height')} value={prefs.leading} {...LEADINGS} onChange={(leading) => prefer({ leading })} /></Row>
+        <Row name={t('Line width')} icon="measure"><Tabs label={t('Line width')} value={prefs.width} options={WIDTHS} onChange={(width) => prefer({ width })} /></Row>
+        <SwitchRow name={t('First-line indent')} icon="indent" on={prefs.indent} onChange={(indent) => prefer({ indent })} />
+        <SwitchRow name={t('Space between Chinese and Latin')} icon="between" on={prefs.spaced} onChange={(spaced) => prefer({ spaced })} />
+      </Group>
+      <Group name={t('Editing')}>
+        <Row name={t('Focus mode')} icon="focus"><Tabs label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
+        <SwitchRow name={t('Typewriter scrolling')} icon="keyboard" on={prefs.typewriter} onChange={(typewriter) => prefer({ typewriter })} />
+        <SwitchRow name={t('Floating tools')} icon="letter" on={prefs.tools} onChange={(tools) => prefer({ tools })} />
+        <SwitchRow name={t('Word count')} icon="hash" on={prefs.count} onChange={(count) => prefer({ count })} />
+        <SwitchRow name={t('Spell check')} icon="spell" on={prefs.spell} onChange={(spell) => prefer({ spell })} />
+        <SwitchRow name={t('Smart punctuation')} icon="marks" on={prefs.quotes} onChange={(quotes) => prefer({ quotes })} />
+      </Group>
+      <NewPosts />
+    </>
+  );
+}

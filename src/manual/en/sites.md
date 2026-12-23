@@ -1,0 +1,98 @@
+# Sites
+
+Until a site is connected, posts appear at `/read`, on Inkstone itself. How to connect yours, step by step:
+
+- [Next.js](nextjs.md)
+- [Astro](astro.md)
+- [Hugo](hugo.md)
+- [Hexo](hexo.md)
+
+Anything else made of Markdown files is connected as Hugo and Hexo are. A site of your own making reads the posts [from the API](api.md).
+
+## A site you have already
+
+Under **Settings, Sites**, press the + and give its address. Inkstone reads its name, its icon and its feed, and can bring the posts in from there. They keep their addresses, and count as published.
+
+A feed in several pages is read to the last one, which brings all the posts of a WordPress site. Many others only give the latest. To bring all of theirs, [import an export](transfer.md) of the old site. For a site made of files, give the address of its repository instead.
+
+## A site that says it itself
+
+When your site hands out a file at `/.well-known/inkstone.json`, its address is all you give Inkstone. Everything in the file can be left out:
+
+```json
+{
+  "name": "Rain Check",
+  "posts": "/blog/{slug}/",
+  "translations": "/{lang}/blog/{slug}/",
+  "pages": "/{slug}/",
+  "drafts": "/draft/{key}/{lang}",
+  "time_zone": "Asia/Shanghai",
+  "draws": ["cards"],
+  "fields": [{ "key": "rating", "label": "Rating", "type": "number" }]
+}
+```
+
+- Put it where the site keeps what it hands out as it is: `public` in Astro and Next.js, `static` in Hugo. If it has to be elsewhere, say so in the head of the front page: `<link rel="inkstone" href="/inkstone.json">`.
+- For a site that is here already, type its address into **Post address**, such as `example.com`.
+- Empty rows then show in grey what the file says. What you put into a row goes before it.
+- Everybody can read the file, so keep keys and deploy hooks out of it. Its addresses have to be at the same site.
+- Inkstone reads it again when a post goes live and when you open the settings. While the file is missing or has a mistake, the last good one counts.
+
+## What the rows are for
+
+| Row | What it does |
+| --- | --- |
+| Post address | Where your site shows a post, with `{slug}` in the place of its name. Inkstone looks there to see whether a post is live. With the date in it: `{year}`, `{month}` and `{day}`. |
+| Time zone | Only with the date in the address: where a day begins and ends. The same as on your site. |
+| Translation address | The same for a translation, with `{lang}` as well. |
+| Page address | Where your site has its [pages](publish.md#pages), such as `https://example.com/{slug}`. Empty when they are among the posts. |
+| Draft preview | A page of your site that shows drafts. Without one, the preview puts the draft into [a page you have published](#the-preview-in-your-own-design). |
+| Share images | Draws the [picture for shared links](publish.md#the-picture-where-it-is-shared). |
+| Repository | Where Inkstone writes the posts, for Hugo, Hexo and the like. |
+| Deploy after publishing | Calls an address, the deploy hook, when a post goes out or comes back. It builds the site anew. |
+| Access key | Lets your site read the posts. Not needed with a repository. |
+| Drawn by the site | Blocks that your site has a look of its own for. |
+| Fields | What your site asks of each post [besides](#fields-of-your-own). |
+| Notifications | Who else is told [when a post is out](#tell-others). |
+
+## The preview in your own design
+
+Once your site has a published post, the preview borrows its page and puts the draft in its place. There is nothing to install.
+
+Parts of the page may still speak of the other post, such as its tags and its number of words. The colours in code may differ a little, and scripts of your theme do not run. A site with a **Draft preview** of its own shows drafts exactly.
+
+## Fields of your own
+
+A site of book reviews wants a rating, one about travel a place. **Add field** under **Fields** makes one: what it is called, and what it takes, such as words, a number, a choice or a picture. Every post of that site then asks for it, under **Fields** in the panel beside the text.
+
+- **Name for the site** is what your site knows it by. Use a name such as `rating`, and leave it once your theme goes by it.
+- **Required** keeps a post from going out while the field is empty.
+- An answer holds for every language of the post.
+- Readers get a new answer when the post is next published.
+- A deleted field leaves its answers in the posts. Make it again under the same name, and they are back.
+
+Your site shows them in its own way:
+
+| Site | Where they are |
+| --- | --- |
+| Hugo, Hexo | Among the lines on top of each page, such as `rating: 4`. In Hugo that is `.Params.rating`. |
+| Astro | In `post.data`, once `schema` names them: `rating: z.number().optional()`. |
+| Next.js | `post.fields.rating`. |
+| Your own | `fields` in [the API](api.md). |
+
+The pages of Inkstone itself at `/read` do not show them.
+
+## Tell others
+
+Under **Notifications**, **Add address** takes the webhook of whoever is to hear of a post once readers have it:
+
+- **Slack, Discord, Feishu, Lark:** the channel gets the title and the link of each new post. Changes to it are not announced. If the Feishu or Lark bot asks for a keyword, it has to be in every title, so choose another of its safety settings. Its signature is not supported.
+- **Anything else**, such as Zapier, n8n or a program of your own: a [signed event](api.md#events) for each new, changed and unpublished post.
+
+**Send a test** in the menu of an address shows whether it works. Unlisted posts are never announced.
+
+The **Deploy hook** is something else: it is called right away, so that the site is built.
+
+## More than one site
+
+The + opens another, with drafts, addresses and a key of its own. A key reads the posts of its own site only.
