@@ -1,7 +1,8 @@
 # 技术栈逐项对照
 
 `personal-dev-stack` 里的每一项，在 Sumi 里用在哪、什么时候用；不用的写明原因。
-目标编号见[产品与技术规划](prd.md#11-目标和顺序)。
+“用”表示已经选定，做到用它的那一块时才安装；“现有”表示代码里已经在用。
+先做什么，见[产品与技术规划](prd.md#11-现在做什么)。
 
 判断标准只有一条：**它能不能让 Sumi 更适合长期、大规模地真实使用。** 同一件事只选一个主要工具，两个工具做同一件事，出问题时反而说不清谁对。
 
@@ -9,21 +10,21 @@
 
 | 技术 | 结论 | 用在哪，或者为什么不用 |
 |---|---|---|
-| TypeScript、React | 用，M1 | |
-| TanStack Start、Router | 用，M1 | 后台 |
-| TanStack Query、Table、Virtual、Form、Charts | 用，M1 起 | 后台的数据、表格、长列表、表单、图表 |
-| Astro、MDX、Starlight | 用，M2、M4 | 阅读端和文档站 |
-| Pagefind | 用，M4 | 文档站搜索 |
-| Paraglide | 用，M1 | 中英文界面 |
-| Astryx、StyleX | 用，M3 | 后台唯一的界面体系 |
-| Vercel UI SDK | 用，M3 | Astryx 没有的交互，替代 dnd-kit |
-| Lucide、Motion | 用，M3 | 图标和后台动画 |
-| React Flow | 用，M5 | 审批流程图 |
-| Storybook | 用，M3 | 组件开发和检查 |
-| CSS、View Transitions、Web Animations | 用，M2 | 阅读端的简单动画，先于任何动画库 |
+| TypeScript、React | 用 | |
+| TanStack Start、Router | 用 | 后台 |
+| TanStack Query、Table、Virtual、Form、Charts | 用 | 后台的数据、表格、长列表、表单、图表 |
+| Astro、MDX、Starlight | 用 | 阅读端和文档站 |
+| Pagefind | 用 | 文档站搜索 |
+| Paraglide | 用 | 中英文界面 |
+| Astryx、StyleX | 用 | 后台唯一的界面体系 |
+| Vercel UI SDK | 用 | Astryx 没有的交互，替代 dnd-kit |
+| Lucide、Motion | 用 | 图标和后台动画 |
+| React Flow | 用 | 审批流程图 |
+| Storybook | 用 | 组件开发和检查 |
+| CSS、View Transitions、Web Animations | 用 | 阅读端的简单动画，先于任何动画库 |
 | UnoCSS | 用，现有 | 只编译小组件里的样式 |
 | Floating UI | 用，现有 | 编辑器浮层。换成 Astryx 和 UI SDK 后删除 |
-| GSAP、Rive、Three.js、React Bits、Glisse | 主题可选，M3 起 | 只在用到它的那个主题里加载，默认主题不带 |
+| GSAP、Rive、Three.js、React Bits、Glisse | 主题可选 | 只在用到它的那个主题里加载，默认主题不带 |
 | R3F、Drei、p5.js、PixiJS、ShaderGradient、Rough.js、WebGL、WebGPU | 主题可选，V1 之后 | 同上，有主题需要时再加 |
 | Excalidraw | V1 之后 | 手绘白板内容块 |
 | Dexie | 不用 | 现有的离线存储只有约 660 行，和同步逻辑绑在一起，已有专门测试。换掉的风险大于好处 |
@@ -44,21 +45,21 @@
 
 | 技术 | 结论 | 用在哪，或者为什么不用 |
 |---|---|---|
-| Bun、Elysia、Eden、OpenAPI | 用，M1 | 接口 |
-| Effect、Effect Schema、Standard Schema | 用，M1 | 发布、审批、导入等流程；全部数据定义 |
-| Better Auth、OAuth | 用，M1 | 登录，以及 Agent 的授权 |
+| Bun、Elysia、Eden、OpenAPI | 用 | 接口 |
+| Effect、Effect Schema、Standard Schema | 用 | 发布、审批、导入等流程；全部数据定义 |
+| Better Auth、OAuth | 用 | 登录，以及 Agent 的授权 |
 | WebSocket、Webhooks、MCP | 用，现有 | 协作、通知外部系统、Agent |
 | SSE | V1 之后 | 写作助手的逐字输出。协作已用 WebSocket |
 | Durable Objects | 用，现有 | 正文和协作 |
-| Cloudflare D1 | 用，M1 | 正文以外的数据 |
-| SQLite、Drizzle | 用，M1 | 两个平台共用表结构 |
-| R2、S3、MinIO | 用，现有；M2 | 文件和快照。MinIO 用来测试 S3 兼容存储 |
-| openapi-typescript | 用，M1 | 公开客户端的类型，替代现有生成脚本 |
+| Cloudflare D1 | 用 | 正文以外的数据 |
+| SQLite、Drizzle | 用 | 两个平台共用表结构 |
+| R2、S3、MinIO | 用，现有 | 文件和快照。MinIO 用来测试 S3 兼容存储 |
+| openapi-typescript | 用 | 公开客户端的类型，替代现有生成脚本 |
 | Cloudflare Queues | V1 之后 | 群发邮件 |
 | Vercel AI SDK | V1 之后 | 写作助手 |
 | PostgreSQL、Supabase、Hyperdrive | 有真实需求时 | 只有“自托管又要多台服务器同时运行”才需要。协作要求同一工作区只有一个写入者，换 Postgres 也不会改变这一点，却要多维护一套 SQL |
 | TypeSpec、Zod | 不用 | Effect Schema 已经生成校验、OpenAPI 和 MCP 参数。再加就有两份定义 |
-| Hono | 替换，M1 | 由 Elysia 替代 |
+| Hono | 替换 | 由 Elysia 替代 |
 | Cloudflare KV | 不用 | 更新后各地不能马上读到新值 |
 | Cloudflare Workflows | 不用 | Docker 上没有，任务表两个平台都能用 |
 | OpenFGA、Casbin | 不用 | 权限只有四级，用 LemmaScript 直接证明自己的代码，比多运行一个服务可靠 |
@@ -70,14 +71,14 @@
 
 | 技术 | 结论 | 用在哪，或者为什么不用 |
 |---|---|---|
-| Vite+、Oxc、Rolldown、Bun workspaces、TypeScript 7 | 用，M0 | 统一工具链 |
-| GitHub Actions、Docker Buildx、Changesets、Renovate | 用，M0 | |
+| Vite+、Oxc、Rolldown、Bun workspaces、TypeScript 7 | 用 | 统一工具链 |
+| GitHub Actions、Docker Buildx、Changesets、Renovate | 用 | |
 | Cloudflare Workers、Docker Compose | 用，现有 | 一级平台 |
-| Vercel | 用，M6 | 阅读端，二级平台 |
-| Dokploy、Coolify、Traefik、Cloudflare Tunnel | 用，M4 | 自托管模板和说明，不进代码 |
+| Vercel | 用 | 阅读端，二级平台 |
+| Dokploy、Coolify、Traefik、Cloudflare Tunnel | 用 | 自托管模板和说明，不进代码 |
 | Cloudflare 邮件服务 | V1 之后 | 发邮件的选项之一 |
-| OpenTelemetry、结构化日志、Sentry | 用，M2 | Sentry 默认关闭 |
-| AGENTS.md、Skills、hooks、Git worktree、stacked PR | 用，M0 | 多个 Agent 同时开发 |
+| OpenTelemetry、结构化日志、Sentry | 用 | Sentry 默认关闭 |
+| AGENTS.md、Skills、hooks、Git worktree、stacked PR | 用 | 多个 Agent 同时开发 |
 | Kubernetes、Envoy、Chaos Mesh | 有真实需求时 | 目前一个容器就能运行 |
 | Cloudflare Pages、GitLab CI、RunPod | 不用 | 已有 Workers、GitHub Actions；不需要 GPU |
 | Cloudflare Artifacts | 不用 | 版本历史在自己的数据库里 |
@@ -87,21 +88,21 @@
 
 | 技术 | 结论 | 用在哪，或者为什么不用 |
 |---|---|---|
-| Vitest、覆盖率、Vitest Browser Mode、Testing Library、MSW、Faker | 用，M0 起 | 单元和组件测试。Bun Test 逐步迁过来 |
-| Cloudflare Workers 的 Vitest 插件 | 用，M0 | 在真实 Workers 环境里测 Durable Object |
-| Testcontainers | 用，M2 | 用真实的 MinIO 测试存储 |
-| Playwright、axe、截图对比 | 用，M0 起 | 完整流程、无障碍、外观 |
-| Tear | 用，M0 | 随机输入、并发、断线和重启。替代 fast-check |
-| StrykerJS | 用，M1 | 检查测试本身有没有用，只跑 `domain`、`sync`、`auth` |
-| Knip、dependency-cruiser、jscpd、ts-morph、CSSTree | 用，M0 | 没用的代码、依赖方向、重复代码、批量改名、主题样式检查 |
-| oasdiff、Schemathesis | 用，M1 | 接口是否兼容，随机请求测试 |
-| 迁移检查 | 用，M1 | 全新安装、逐版升级、危险改表 |
-| k6、Lighthouse CI、size-limit、Vitest Bench | 用，M2 | 压力、网页速度、体积、关键函数速度 |
-| Toxiproxy | 用，M2 | Docker 版的网络故障测试 |
-| OSV-Scanner、Gitleaks、Trivy、Semgrep、CodeQL、zizmor | 用，M0 | 依赖、密钥、镜像、代码、CI 配置的安全 |
-| OWASP ZAP | 用，M4 | 发版前扫描自己的测试站 |
-| Syft（SPDX、CycloneDX）、Cosign、构建来源证明 | 用，M4 | 用户能核对安装包来自这个仓库 |
-| Promptfoo | 用，M5 | 检查 Agent 用 MCP 时会不会选错工具或越权 |
+| Vitest、覆盖率、Vitest Browser Mode、Testing Library、MSW、Faker | 用 | 单元和组件测试。Bun Test 逐步迁过来 |
+| Cloudflare Workers 的 Vitest 插件 | 用 | 在真实 Workers 环境里测 Durable Object |
+| Testcontainers | 用 | 用真实的 MinIO 测试存储 |
+| Playwright、axe、截图对比 | 用 | 完整流程、无障碍、外观 |
+| Tear | 用 | 随机输入、并发、断线和重启。替代 fast-check |
+| StrykerJS | 用 | 检查测试本身有没有用，只跑 `domain`、`sync`、`auth` |
+| Knip、dependency-cruiser、jscpd、ts-morph、CSSTree | 用 | 没用的代码、依赖方向、重复代码、批量改名、主题样式检查 |
+| oasdiff、Schemathesis | 用 | 接口是否兼容，随机请求测试 |
+| 迁移检查 | 用 | 全新安装、逐版升级、危险改表 |
+| k6、Lighthouse CI、size-limit、Vitest Bench | 用 | 压力、网页速度、体积、关键函数速度 |
+| Toxiproxy | 用 | Docker 版的网络故障测试 |
+| OSV-Scanner、Gitleaks、Trivy、Semgrep、CodeQL、zizmor | 用 | 依赖、密钥、镜像、代码、CI 配置的安全 |
+| OWASP ZAP | 用 | 发版前扫描自己的测试站 |
+| Syft（SPDX、CycloneDX）、Cosign、构建来源证明 | 用 | 用户能核对安装包来自这个仓库 |
+| Promptfoo | 用 | 检查 Agent 用 MCP 时会不会选错工具或越权 |
 | Langfuse | V1 之后 | 写作助手的调用记录，默认关闭 |
 | CodSpeed | 有真实需求时 | 先用 Vitest Bench |
 | fast-check | 不用 | 由 Tear 替代 |
@@ -116,10 +117,10 @@
 
 | 技术 | 结论 | 用在哪，或者为什么不用 |
 |---|---|---|
-| **LemmaScript + Dafny** | 用，M0 | 直接证明 `domain` 里的 TypeScript 纯函数：权限、合并、审批规则、路径检查 |
-| **tla-ts、TLA+** | 用，M0 | 先后顺序和并发的规则 |
-| **Tear** | 用，M0 | 真实代码是否照规则运行 |
-| F\* | 用，M3 | LemmaScript 不擅长的解析和转义。做法沿用 `davloom` |
+| **LemmaScript + Dafny** | 用 | 直接证明 `domain` 里的 TypeScript 纯函数：权限、合并、审批规则、路径检查 |
+| **tla-ts、TLA+** | 用 | 先后顺序和并发的规则 |
+| **Tear** | 用 | 真实代码是否照规则运行 |
+| F\* | 用 | LemmaScript 不擅长的解析和转义。做法沿用 `davloom` |
 | Z3 | 间接使用 | Dafny 和 F\* 靠它求解 |
 | Bend 2、Lean 4 | 备用 | LemmaScript 用 Dafny 证不出来时。LemmaScript 自己就支持 Lean 4 |
 | Apalache | 备用 | 状态太多，tla-ts 走不完时 |
