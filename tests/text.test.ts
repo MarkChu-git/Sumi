@@ -304,3 +304,25 @@ test('a picture in a gallery has a caption of its own', () => {
   // The one for all of them is the only figcaption, which is where a number goes.
   expect(html.match(/<figcaption>/gu)).toHaveLength(1);
 });
+
+test('waves that say from and to strike nothing out', () => {
+  const html = (markdown: string) => texts.html(through(markdown).node);
+  for (const words of ['大概 3~5 天，7~9 元', '周一~周五，9:00~18:00', '好呀~今天~见', 'H~2~O']) expect(html(words)).toBe(`<p>${words}</p>`);
+  expect(html('~gone~ and ~~gone~~, （~没了~）')).toBe('<p><s>gone</s> and <s>gone</s>, （<s>没了</s>）</p>');
+  expect(html('3~~5~~7')).toBe('<p>3<s>5</s>7</p>');
+});
+
+test('letters written by their name in HTML are those letters', () => {
+  const said = (markdown: string) => through(markdown).node.textContent;
+  expect(said('&emsp;&emsp;缩进 &copy; 2026&nbsp;&mdash; &rarr; &#8364;')).toBe('\u2003\u2003缩进 © 2026\u00a0— → €');
+  // Not in code, not when it is spelled out, and not what nobody knows.
+  expect(said('`&nbsp;` &amp;nbsp; &nothing; &constructor;')).toBe('&nbsp; &nbsp; &nothing; &constructor;');
+  expect(texts.toMarkdown(through('&amp;nbsp;').node)).toBe('&amp;nbsp;');
+});
+
+test('a paragraph set in with wide spaces stays set in', () => {
+  const written = '一\n\n　　第二段\n\n\u00a0\u00a0第三段';
+  const { node } = through(written);
+  expect(texts.toMarkdown(node)).toBe(written);
+  expect(texts.inBlocks(node)).toEqual(['一', '　　第二段', '\u00a0\u00a0第三段']);
+});
