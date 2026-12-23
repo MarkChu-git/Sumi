@@ -122,7 +122,7 @@ export const posts = (house: House) => {
       if (!isBody(body)) return no(400);
       if (!c.get('sight').post(postOfBody(body))) return no(404);
       const since = c.get('sight').since(postOfBody(body)) ?? '';
-      return json({ versions: store.versions(body).filter(({ at }) => at >= since) });
+      return json({ versions: store.versions(body).filter(({ at }) => at >= since), past: store.past(body).filter(({ at }) => at >= since) });
     })
     .post('/restate/:body', writes, async (c) => {
       const body = c.req.param('body');

@@ -5,6 +5,7 @@ import * as Y from 'yjs';
 import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TRASH_DAYS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { bring, holds, pick, wentOn } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
+import { pastOf, type Past } from '../shared/past.ts';
 import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
 import { lostIn, overruledBy, takesAway } from '../shared/text/lost.ts';
 import type { Database } from './db.ts';
@@ -839,6 +840,16 @@ export class Store {
 
   versions(body: string): VersionInfo[] {
     return this.db.query<VersionInfo, [string]>('SELECT id, title, before, at FROM versions WHERE body = ? ORDER BY id DESC LIMIT 200').all(body);
+  }
+
+  /** What stood in the fields beside a text before each change to them. */
+  past(body: string): Past[] {
+    const post = this.get('post', postOfBody(body));
+    if (!post) return [];
+    const steps = this.db.query<{ sync: number; by: string; at: string | null; was: string }, [string]>(
+      "SELECT sync, by, fields ->> 'updatedAt' AS at, was FROM log WHERE model = 'post' AND record = ? AND was IS NOT NULL ORDER BY sync DESC",
+    ).all(post.id);
+    return pastOf(post, body, steps.map(({ at, was, ...step }) => ({ ...step, at: at ?? post.createdAt, was: fieldsIn(was) })));
   }
 
   version(id: number): { body: string; at: string; state: Uint8Array } | null {

@@ -5,7 +5,7 @@ import { inLang, langField, said, type Post, type PostFields } from '../shared/m
 import { atWidth } from '../shared/pictures.ts';
 import { t } from '../shared/words.ts';
 import { Card, cardOf } from './Card.tsx';
-import { CoverPicker, NO_COVER } from './Cover.tsx';
+import { CoverPicker, removeCover } from './Cover.tsx';
 import { Icon } from './icons.tsx';
 import { publicUrl, siteName, useSettings, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
@@ -67,7 +67,7 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
         </div>
         <figcaption>
           {t('Share card')}
-          {post.shareImage && <Button onClick={() => set(NO_COVER)}>{t('Remove')}</Button>}
+          {post.shareImage && <Button onClick={() => removeCover(sync, post)}>{t('Remove')}</Button>}
         </figcaption>
       </figure>
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
