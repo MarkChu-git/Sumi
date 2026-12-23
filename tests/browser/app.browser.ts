@@ -208,6 +208,22 @@ test.describe('on a phone', () => {
     await page.keyboard.type('Hello. ');
     await expect(textOf(page)).toContainText('Hello.');
   });
+  test('the settings are a list, and back leads the way one came', async ({ inside: page }) => {
+    await page.goto('/drafts');
+    await page.goto('/settings');
+    const main = page.getByRole('main');
+    const back = page.locator('.head').getByRole('button').first();
+    await main.getByRole('link', { name: 'Blocks' }).click();
+    await expect(page).toHaveURL(/\/settings\/blocks$/u);
+    await back.click();
+    await expect(page).toHaveURL(/\/settings$/u);
+    // Straight to a page inside, as from a link in the manual: back still goes to the list.
+    await page.goto('/settings/blocks/book');
+    await back.click();
+    await expect(page).toHaveURL(/\/settings\/blocks$/u);
+    await back.click();
+    await expect(page).toHaveURL(/\/settings$/u);
+  });
 });
 
 test('the line under a cover is one text, whose picture it is included', async ({ inside: page }) => {

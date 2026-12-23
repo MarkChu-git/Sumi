@@ -45,8 +45,8 @@ export const pages = {
   settings: createRoute({
     getParentRoute, path: '/settings/{-$section}/{-$item}',
     params: {
-      parse: ({ section, item }) => ({ section: SECTIONS.find((known) => known === section) ?? MOVED[section ?? ''] ?? 'look' as const, item }),
-      stringify: ({ section, item }) => ({ section, item }),
+      parse: ({ section, item }): { section: Section | null; item?: string } => ({ section: section === undefined ? null : SECTIONS.find((known) => known === section) ?? MOVED[section] ?? 'look', item }),
+      stringify: ({ section, item }) => ({ section: section ?? undefined, item }),
     },
   }),
   /** Where a link to sign in leads, with the code behind the `#`. */
@@ -91,8 +91,8 @@ export const to = {
   doc: (doc = 'start', part = ''): Place => (spoken
     ? linkOptions({ to: '/docs/$tongue/$doc', params: { tongue: spoken, doc }, hash: part })
     : linkOptions({ to: '/docs/{-$doc}', params: { doc }, hash: part })),
-  /** `item`: one of what is listed there. */
-  settings: (section: Section = 'look', item?: string): Place => linkOptions({ to: '/settings/{-$section}/{-$item}', params: { section, item } }),
+  /** Without a section all of them, which on a phone is a page of its own. `item`: one of what is listed there. */
+  settings: (section: Section | null = null, item?: string): Place => linkOptions({ to: '/settings/{-$section}/{-$item}', params: { section, item } }),
 };
 
 /** What to put where only a whole address will do, as in a new tab. */
@@ -113,7 +113,7 @@ export type Route =
   | { page: 'templates' }
   | { page: 'trash' }
   | { page: 'docs'; doc: string }
-  | { page: 'settings'; section: Section; item?: string };
+  | { page: 'settings'; section: Section | null; item?: string };
 
 type Match = ReturnType<typeof router.matchRoutes>[number];
 /** Somewhere is always open: the list, where nothing else is. */
@@ -147,23 +147,31 @@ export const useHash = (): string => useLocation({ select: ({ hash }) => hash })
 
 /** Where the settings and the manual were opened from. */
 const before = { settings: '/', docs: '/' };
-/** The post that is open was opened from a list, which is one step back, as far down as it was. */
-const LISTED = 'listed';
-/** Kept for the tab, so that a reload in between changes nothing. */
-let listed = Number(globalThis.sessionStorage?.getItem(LISTED) ?? -1);
+/** The address that was at each step into the app, so that a way back is a step back where it can be, as far down as it was. Kept for the tab, over a reload. */
+const TRAIL = 'trail';
+const trail: Record<number, string> = readTrail();
+function readTrail(): Record<number, string> {
+  try { return JSON.parse(globalThis.sessionStorage?.getItem(TRAIL) ?? '{}') as Record<number, string>; } catch { return {}; }
+}
 /** How many steps into the app this is. A place that took the place of another is no step. */
 const stepsIn = () => router.history.location.state.__TSR_index;
-router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
+const behind = (): string | undefined => trail[stepsIn() - 1];
+const isList = (path: string) => !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(path);
+router.subscribe('onBeforeNavigate', ({ fromLocation }) => {
   // The first one is told too, with nothing before it.
   if (!fromLocation) return;
   const from = fromLocation.pathname;
-  const isList = toLocation.pathname.startsWith('/p/') && !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(from);
-  listed = isList ? fromLocation.state.__TSR_index : -1;
-  sessionStorage.setItem(LISTED, String(listed));
+  trail[fromLocation.state.__TSR_index] = from;
+  sessionStorage.setItem(TRAIL, JSON.stringify(trail));
   if (from.startsWith('/docs')) return;
   before.docs = from;
   if (!from.startsWith('/settings')) before.settings = from;
 });
-export const leaveSettings = () => void router.navigate({ href: before.settings });
-export const leavePost = (list: Place) => { if (listed >= 0 && stepsIn() === listed + 1) router.history.back(); else go(list); };
+/** Back to where this was opened from. For a post that is any list, not only the one it is in. */
+export const leaveTo = (place: Place): void => {
+  const last = behind();
+  const path = router.buildLocation(place).pathname;
+  if (last !== undefined && (last === path || (isList(path) && isList(last)))) router.history.back(); else go(place);
+};
+export const leaveSettings = (): void => { if (behind()?.match(/^\/(?!settings|docs)/u)) router.history.back(); else void router.navigate({ href: before.settings }); };
 export const leaveDocs = () => void router.navigate({ href: before.docs });

@@ -36,7 +36,7 @@ test('a place has one address, and the address leads there', () => {
 });
 
 test('an address from before, or half of one, leads to what comes nearest', () => {
-  expect(at('/settings')).toMatchObject({ page: 'settings', section: 'look' });
+  expect(at('/settings')).toMatchObject({ page: 'settings', section: null });
   for (const [old, now] of [['languages', 'write'], ['features', 'site'], ['authors', 'site'], ['sites', 'site'], ['people', 'team'], ['agents', 'team'], ['storage', 'data'], ['transfer', 'data'], ['import', 'data'], ['nothing', 'look']]) {
     expect([old, at(`/settings/${old}`)]).toMatchObject([old, { page: 'settings', section: now }]);
   }

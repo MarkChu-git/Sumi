@@ -195,6 +195,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-row[aria-current] { background: var(--press); color: var(--ink); font-weight: 550; }
 .side-count { flex: none; color: var(--ink-3); font-weight: 450; font-variant-numeric: tabular-nums; }
 .side-none { padding: 6px 8px; color: var(--ink-3); }
+.side-row > small { flex: none; font-size: 12px; color: var(--ink-3); }
 .side-group { margin-bottom: 4px; }
 .side-more { margin-top: 14px; }
 .side-new, .side-others { color: var(--ink-3); }
@@ -887,11 +888,12 @@ form.set-row > input.field + div { flex: none; }
 .set-who small { overflow: hidden; font-size: 13px; line-height: 19px; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .set-face { display: grid; flex: none; place-items: center; width: 34px; height: 34px; }
 .set-face > .mark { width: 34px; height: 34px; font-size: 14px; }
-button.set-row { transition: background-color var(--quick); }
-button.set-row:hover { background: var(--hover); }
-.set-box > :is(button, li):first-child, .set-box > li:first-child > button:first-child { border-radius: 12px 12px 0 0; }
-.set-box > :is(button, li):last-child, .set-box > li:last-child:not([data-open]) > button:first-child { border-radius: 0 0 12px 12px; }
-.set-box > :is(button, li):only-child:not([data-open]), .set-box > li:only-child:not([data-open]) > button { border-radius: 12px; }
+:is(button, a).set-row { transition: background-color var(--quick); }
+@media (hover: hover) { :is(button, a).set-row:hover { background: var(--hover); } }
+:is(button, a).set-row:active { background: var(--press); }
+.set-box > :is(button, a, li):first-child, .set-box > li:first-child > button:first-child { border-radius: 12px 12px 0 0; }
+.set-box > :is(button, a, li):last-child, .set-box > li:last-child:not([data-open]) > button:first-child { border-radius: 0 0 12px 12px; }
+.set-box > :is(button, a, li):only-child:not([data-open]), .set-box > li:only-child:not([data-open]) > button { border-radius: 12px; }
 :is(.set-row, .agent-top) > .icon:last-child { transition: rotate 180ms var(--ease); }
 :is(.set-row, .agent-top)[aria-expanded='true'] > .icon:last-child { rotate: 180deg; }
 .set-note { padding: 14px 16px; color: var(--ink-3); }
@@ -1119,6 +1121,7 @@ button.agent-top:hover { background: var(--hover); }
 .block-page > header .wish > .code-bad { grid-column: 1 / -1; padding-bottom: 8px; }
 @media (max-width: 640px) { .block-page > header .wish { display: block; } .block-page > header .wish > .area { min-height: 40px; padding-bottom: 0; } }
 .block-page > header .line { margin-left: -10px; }
+@media (max-width: 640px) { .block-page > header .line { flex: 1 0 100%; } }
 .block-page > header .line input { height: 44px; padding: 0 10px; border-radius: 9px; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
 .block-page > header .line input:is(:hover, :focus) { background: var(--hover); }
 .block-in { display: grid; grid-area: 2 / 1; grid-template-columns: minmax(0, 1fr); gap: 32px; }
@@ -2251,6 +2254,14 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* Safari gives its bars the colour of what is fixed over the page, also of what is not seen. So there is none until it opens. */
   .veil { position: fixed; z-index: 55; inset: 0; background: transparent; pointer-events: none; transition: background-color 220ms; }
   .app[data-side] .veil { background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); pointer-events: auto; }
+  @media (max-width: 560px) {
+    /* Where there is no room beside it, it is a page. So nothing darker stands above and below it, where the browser's bars are. */
+    .side { right: 0; width: auto; }
+    .app[data-side] .side { box-shadow: none; }
+    .app[data-side] .veil { background: var(--ground); }
+    .veil .tint { background-color: var(--ground); }
+  }
+  .app:not([data-side]) .veil .tint { background-color: var(--page); }
   /* One sheet of paper from edge to edge, behind the browser's bars too. It scrolls as a whole, so that they draw back. */
   html { background: var(--page); scroll-padding-top: calc(var(--head) + 12px); }
   body { background: var(--page); }
@@ -2434,6 +2445,16 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* There is room for one step up. */
   .path > :not(:last-child) { display: none; }
   .sets { gap: 28px; padding: 6px 20px calc(72px + var(--foot)); }
+  /* All of them, on a page of their own. */
+  .sets-all .side-search { height: 42px; margin: -8px 0 -4px; padding: 0 12px; border-radius: 11px; }
+  .sets-all .set-face { width: 44px; height: 44px; }
+  .sets-all .set-tall { min-height: 72px; }
+  .sets-all .set-row { font-size: 15px; }
+  .sets-all > ul { border-radius: 12px; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+  .sets-all > ul > li + li { box-shadow: inset 0 1px 0 var(--line); }
+  .sets-all .side-row { width: 100%; height: 52px; padding: 0 16px; gap: 12px; font-size: 15px; color: var(--ink); }
+  .sets-all .side-row:not(:active) { background: none; }
+  .sets-all .side-none { padding: 15px 16px; }
   .sets h1 { min-height: 44px; margin-bottom: -4px; padding-left: 0; font-size: 28px; font-weight: 650; line-height: 36px; letter-spacing: -.015em; }
   .trash-what { display: grid; }
   .tag-list { padding: 6px 20px calc(72px + var(--foot)); }
