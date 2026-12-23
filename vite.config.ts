@@ -32,7 +32,7 @@ const files: Plugin = {
   // After what is empty has been left out.
   generateBundle: { order: 'post', handler(_, bundle) {
     const names = Object.keys(bundle).filter((name) => name.startsWith('assets/')).map((name) => `/${name}`);
-    this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify([...names, '/theme.js', '/icon.svg', '/icon-180.png', '/icon-512.png', '/favicon.ico', '/app.webmanifest']) });
+    this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify([...names, '/theme.js', '/icon.svg', '/icon-180.png', '/icon-512.png', '/app.webmanifest']) });
   } },
 };
 

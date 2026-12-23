@@ -14,6 +14,7 @@ const SHELF = 'offline';
 const KEPT = 'offline';
 /** The worker would put it with what was only looked at, a second time. */
 const PAST_WORKER = 'x-offline';
+const APP_FILES = '/files.json';
 const RESTS_MS = 3000;
 const AT_ONCE = 6;
 /** What Unsplash is asked for. It is as wide as a cover ever stands here. */
@@ -126,7 +127,7 @@ async function allPictures(sync: Sync): Promise<string[]> {
 
 /** Everything of the app that is in the build, and what the page asks for beside it. */
 async function wholeApp(): Promise<string[]> {
-  const answer = await fetch('/files.json', { cache: 'no-cache' });
+  const answer = await fetch(APP_FILES, { cache: 'no-cache' });
   if (!answer.ok || !answer.headers.get('content-type')?.includes('json')) throw new Error('files');
   // As it opens the next time: the page that is kept, which may be one version behind.
   const page = await caches.match('/', { cacheName: 'app' });
@@ -143,9 +144,9 @@ async function fetchOne(shelf: Cache, name: string, address: string): Promise<vo
   // Looked at here before.
   const here = own ? await caches.match(address, { ignoreVary: true }) : undefined;
   if (here) return shelf.put(name, here);
-  const answer = await fetch(atWidth(address, LONG_EDGE), own ? { headers: { [PAST_WORKER]: '1' } } : { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' }).catch((error: unknown) => {
-    // Another site may let nobody but a page's own pictures ask, which looks no different from no answer at all.
-    if (own || !navigator.onLine) throw error;
+  const answer = await fetch(atWidth(address, LONG_EDGE), own ? { headers: { [PAST_WORKER]: '1' } } : { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' }).catch(async (error: unknown) => {
+    // Another site may not let a page read its pictures, which looks no different from no line at all. Our own server tells the two apart.
+    if (own || !await fetch(APP_FILES, { method: 'HEAD', cache: 'no-store' }).then(({ ok }) => ok, () => false)) throw error;
     throw new Gone();
   });
   if (answer.status >= 500 || answer.status === 429) throw new Error(String(answer.status));
