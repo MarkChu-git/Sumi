@@ -230,7 +230,7 @@ export const sockets: Bun.WebSocketHandler<Peer> = {
   message({ data }, message) { data.to.hear(data.line!, message); },
 };
 
-export function start(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../dist'), times, reach, ground = new Folder(), port = config.port, backups }: { db?: Database; dist?: string; times?: { every: number; late: number }; reach?: Parameters<typeof createApp>[1]['reach']; ground?: Folder; port?: number; backups?: Backups } = {}): { app: App; server: Bun.Server<Peer> } {
+export function start(config: Config, { db = openDatabase(), dist = join(import.meta.dir, '../../../../dist'), times, reach, ground = new Folder(), port = config.port, backups }: { db?: Database; dist?: string; times?: { every: number; late: number }; reach?: Parameters<typeof createApp>[1]['reach']; ground?: Folder; port?: number; backups?: Backups } = {}): { app: App; server: Bun.Server<Peer> } {
   keepListIn(lists);
   const app = createApp(config, { db, ground, pages: pagesFrom(dist), times, reach, backups });
   app.files.learn(ground.list());
