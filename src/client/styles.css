@@ -851,6 +851,7 @@ button.set-row:hover { background: var(--hover); }
 :is(.set-row, .agent-top)[aria-expanded='true'] > .icon:last-child { rotate: 180deg; }
 .set-note { padding: 14px 16px; color: var(--ink-3); }
 .set-wrong { color: var(--danger); }
+.set-folder { padding-left: 8px; }
 .set-said { padding-left: 16px; color: var(--ink-2); }
 .set-tail { display: flex; align-items: center; gap: 10px; }
 .set-tail .switch { width: 36px; height: 22px; border-radius: 11px; }

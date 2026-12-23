@@ -2,16 +2,18 @@
 
 ## 导入文章
 
-在**设置 › 数据**里点文章的来源，再选文件，也可以把文件拖到页面上。确认之前什么都不会导入。
+在**设置 › 数据**里点文章的来源，再选文件，也可以把文件拖到页面上。整个文件夹也能拖进来，或者点**选择文件夹**。确认之前什么都不会导入。
 
 | 来源 | 用什么 |
 | --- | --- |
 | WordPress | 「工具 › 导出」得到的 `.xml` |
 | Ghost | 「Settings › Import/Export」得到的 `.json` |
-| Markdown | 单个文件，或者连图片一起打包的 zip：Hugo、Hexo、Jekyll、Docusaurus、VuePress、MkDocs、Obsidian、Notion |
+| Markdown | 单个文件，或者连图片一起的文件夹，打包成 zip 也行：Hugo、Hexo、Jekyll、Docusaurus、VuePress、MkDocs、Obsidian、Notion |
 | HTML | 网页，或者打包的 zip，比如 Medium 的导出 |
 
 图集、视频、图注这些会变成可以直接编辑的内容，日期、标签和封面也会带过来，独立页面会成为[页面](publish.md#页面)。导入到不发布的空间时，文件夹会变成一层层的子页面。
+
+给的是整个网站的文件夹时，只导入你写的内容，主题、模板、生成的页面和隐藏文件都不算。
 
 Hugo、Hexo、Jekyll 的图片、视频、代码、引用和提示短代码，以及 `:::tip`、`!!! note` 这类提示框，也会变成对应的内容。你自己写的短代码会原样留在正文里。
 

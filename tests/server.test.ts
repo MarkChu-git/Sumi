@@ -513,7 +513,9 @@ test('the same text in other blocks is not news to readers, unless somebody wrot
 });
 
 test('a link card reads a page, and never one inside the network', async () => {
-  const { isInside, leadsOut, readFace } = await import('../src/server/face.ts');
+  const { isInside, leadsOut, readFace, wanted } = await import('../src/server/face.ts');
+  // Asked for as the site is written.
+  expect([wanted(['en']), wanted(['zh', 'en']), wanted(['fr'])]).toEqual(['en', 'zh-CN,zh;q=0.9,en;q=0.8', 'fr,en;q=0.9']);
   expect(['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1'].filter((address) => !isInside(address))).toEqual([]);
   expect(['1.1.1.1', '172.32.0.1', '2606:4700::1111'].filter(isInside)).toEqual([]);
   const names = (async () => [{ address: '192.168.0.4', family: 4 }]) as never;
@@ -591,6 +593,7 @@ test('MCP: a client of today says everything in each request, one of before shak
 });
 
 test('an app is let in by the owner on a page, and keeps its own keys', async () => {
+  expect((await fetch(`${origin}/mcp/`, { method: 'POST', headers: { authorization: `Bearer ${agentKey}` }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) })).status).toBe(202);
   const refused = await fetch(`${origin}/mcp`, { method: 'POST', body: '{}' });
   const where = refused.headers.get('www-authenticate')!.match(/resource_metadata="([^"]+)"/u)![1]!;
   const local = (address: string) => address.replace(app.config.origin, origin);
