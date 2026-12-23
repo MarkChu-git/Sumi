@@ -12,7 +12,7 @@ import { createApp, NO_PAGES, type App, type Line, type Pages } from './app.ts';
 import type { Backups } from './backup.ts';
 import { configFrom, type Config, type ConfigFile } from './config.ts';
 import { prepare, type Database } from './db.ts';
-import { MEDIA_LIMIT, type Coming, type Ground } from './files.ts';
+import { MEDIA_LIMIT, WIDTHS, type Coming, type Ground } from './files.ts';
 import { keepListIn } from './outside.ts';
 import { cutPng } from './png.ts';
 
@@ -20,6 +20,8 @@ import { cutPng } from './png.ts';
 const MOST_PIXELS = 50_000_000;
 /** Of a picture across a printed page, sharp enough for print. */
 const PAGE_WIDTH = 1600;
+/** Of a picture on a page, for the sharpest screens. */
+const LONG_EDGE = 2400;
 
 export const DATA = process.env.DATA_DIR ?? 'data';
 
@@ -59,8 +61,8 @@ export class Folder implements Ground {
   }
 
   /** What lies there already. Names that begin with a dot were left halfway. */
-  list(): { name: string; size: number }[] {
-    return readdirSync(this.folder).filter((name) => !name.startsWith('.')).map((name) => ({ name, size: statSync(join(this.folder, name)).size }));
+  list(): { name: string; size: number; at: string }[] {
+    return readdirSync(this.folder).filter((name) => !name.startsWith('.')).map((name) => { const { size, mtime } = statSync(join(this.folder, name)); return { name, size, at: mtime.toISOString() }; });
   }
 
   async take(body: ReadableStream<Uint8Array>, limit: number): Promise<Coming | null> {
@@ -107,6 +109,21 @@ export class Folder implements Ground {
   }
 
   remove(name: string): Promise<void> { return unlink(join(this.folder, name)); }
+
+  async forget(name: string): Promise<void> {
+    await Promise.all(WIDTHS.map((width) => unlink(join(this.folder, '.small', `${name}.${width}.webp`)).catch(() => undefined)));
+  }
+
+  /** As the app makes them on their way in. */
+  async lean(picture: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer> | null> {
+    if (isMoving(picture)) return null;
+    try {
+      return await new Bun.Image(picture, { maxPixels: MOST_PIXELS }).resize(LONG_EDGE, LONG_EDGE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 86 }).bytes() as Uint8Array<ArrayBuffer>;
+    } catch (error) {
+      if (!String((error as { code?: string }).code).startsWith('ERR_IMAGE_')) throw error;
+      return null;
+    }
+  }
 
   /** One after another: each needs the room of a whole picture. */
   private smaller: Promise<unknown> = Promise.resolve();

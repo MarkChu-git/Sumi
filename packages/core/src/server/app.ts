@@ -41,6 +41,7 @@ import { Store } from './store.ts';
 import { Texts } from './text.ts';
 import { UnreadEdits } from './unread.ts';
 import { Updates } from './updates.ts';
+import { Usage } from './usage.ts';
 import { Wants } from './wants.ts';
 import { Widgets } from './widgets/index.ts';
 
@@ -119,6 +120,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   const unread = new UnreadEdits(store);
   const widgets = new Widgets(db, files, pages, config.origin);
   shelf.heights = (name) => widgets.known(name);
+  const usage = new Usage(store, files);
   const guests = new Guests(db, store, texts, links, config.origin);
   const updates = new Updates(db, config);
   const auth = new Auth(db, config.origin);
@@ -219,6 +221,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
     prefer: (set) => prefer(OWNER, set),
     version: () => updates.look(),
     backups,
+    usage,
   });
   store.onBody(({ from, ...change }) => {
     // Whoever wrote it has it.
@@ -345,7 +348,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
   };
 
   return {
-    config, pages, store, texts, links, sites, cards, songs, shelf, files, outside, outlets, releases, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks, updates,
+    config, pages, store, texts, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, wants, once, prefs, prefer, backups, remarks, updates,
     lines, leave, hear, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
@@ -365,7 +368,7 @@ export function createApp(config: Config, under: Under) {
   return {
     config, store, texts, links, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, outlets, oauth, backups, remarks, updates, lines, leave, hear, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
-    resume: () => { moveIn(store, config.origin); store.sweep(); releases.resume(); notices.resume(); events.resume(); },
+    resume: () => { moveIn(store, config.origin); store.sweep(); void files.mend().catch((error: unknown) => console.error('files', error)); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } releases.stop(); events.stop(); },
     /** When a post is to go out, and sending it once that is come. */

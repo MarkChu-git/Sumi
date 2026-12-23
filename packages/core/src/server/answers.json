@@ -169,6 +169,133 @@
     "failed": {
      "type": "number"
     },
+    "takes": {
+     "type": "object",
+     "properties": {
+      "spaces": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "space": {
+          "type": "string"
+         },
+         "files": {
+          "type": "number"
+         },
+         "bytes": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "space",
+         "files",
+         "bytes"
+        ]
+       }
+      },
+      "largest_posts": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "post": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "files": {
+          "type": "number"
+         },
+         "bytes": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "post",
+         "title",
+         "files",
+         "bytes"
+        ]
+       }
+      },
+      "trash": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      },
+      "unused": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      },
+      "can_shrink": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      }
+     },
+     "required": [
+      "spaces",
+      "largest_posts",
+      "trash",
+      "unused",
+      "can_shrink"
+     ]
+    },
+    "shrinking": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "done": {
+       "type": "number"
+      },
+      "of": {
+       "type": "number"
+      },
+      "saved": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "done",
+      "of",
+      "saved"
+     ]
+    },
     "kept": {
      "type": "string"
     },
@@ -201,6 +328,7 @@
     "elsewhere",
     "moving",
     "failed",
+    "shrinking",
     "kept"
    ]
   },

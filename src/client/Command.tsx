@@ -13,7 +13,7 @@ import { PostDot } from './parts.tsx';
 import { prefer, prefs } from './prefs.ts';
 import { go, to, useRoute } from './route.ts';
 import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
-import { KEYS } from './shortcuts.ts';
+import { KEYS, onPage } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { setTheme } from './theme.ts';
 import { Dialog, Picker, type Choice } from './ui/ui.tsx';
@@ -34,6 +34,7 @@ export function Command({ onClose }: { onClose: () => void }) {
   const writes = here !== undefined && allows(world, 'write', here);
   const placed = here !== undefined && !isLent(here.space);
   const [room] = openTo(world);
+  const find = here && onPage('find');
   const acts: Act[] = [
     ...(here ? [
       ...[...new Set([...langsOf(here), ...(writes ? settings.languages : [])])].filter((lang) => lang !== (route.page === 'post' ? route.lang ?? here.lang : ''))
@@ -47,6 +48,7 @@ export function Command({ onClose }: { onClose: () => void }) {
             go(to.text(here, lang));
           },
         })),
+      ...(find ? [{ id: 'find', keys: KEYS.find, name: 'search', label: writes ? t('Find and replace') : find.label, words: 'find search replace chazhao tihuan sousuo 查找 替换', run: () => find.run?.() } satisfies Act] : []),
       ...(!placed ? [] : [{ id: 'copy', keys: KEYS.copy, name: 'copy', label: t('Copy link'), words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act]),
       ...(!writes || !placed ? [] : [{ id: 'feature', keys: KEYS.pin, name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
       { id: 'list', keys: KEYS.unlisted, name: 'hidden', label: here.visibility === 'public' ? t('Make unlisted') : here.visibility === 'page' ? t('Make a post') : t('Make public'), words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,

@@ -78,7 +78,7 @@ const object = (value: unknown, name: string): Input => {
 };
 /** What of `write` is the text itself. */
 /** Said here and not in what every agent hears, since few texts have them. */
-const PAPER = 'Formulas are TeX: $x$, or $$ on lines of their own. [@key] cites a work in the fenced block "bibtex references", which stands at the end. "$$ {#eq:x}", a line ": caption {#tbl:x}" under a table and "caption {#fig:x}" on a picture give a number; [@eq:x] refers to it.';
+const PAPER = 'TeX: $x$, or $$ on its own lines. [@key] cites a work in the fenced block "bibtex references", which stands at the end. "$$ {#eq:x}", a line ": caption {#tbl:x}" under a table and "caption {#fig:x}" on a picture give a number; [@eq:x] refers to it.';
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
@@ -164,7 +164,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
       properties: {
         post: [string('The one to change: its title, slug or id. A new one when left out, which needs a title of its own.'), 'edit_post', 'set_post'],
         lang: [...LANG],
-        markdown: [string(`The whole text. ${PAPER}`)],
+        markdown: [string(`The whole text. Align lines in :::center or :::right. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
         version: [string('With markdown for a text that is there: the version read gave you, or your last write. What others wrote since then stays.'), 'edit_post'],
         why: [of('set_post', 'why')],

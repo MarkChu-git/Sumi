@@ -1038,6 +1038,15 @@ button.set-row:hover { background: var(--hover); }
 .space-used > p:last-child span { display: flex; align-items: center; gap: 6px; }
 .space-used > p:last-child i { width: 8px; height: 8px; border-radius: 50%; }
 
+/* What takes the room, by space and by post. */
+.set-box:has(> .use-room) { overflow: clip; }
+.use-room > .set-row { text-align: start; }
+.use { padding-left: 44px; color: inherit; text-decoration: none; transition: background-color var(--quick); }
+a.use:hover { background: var(--hover); }
+.use .set-who b { font-weight: 450; }
+.use-size { flex: none; }
+.set-row > .emoji { flex: none; width: 16px; text-align: center; }
+
 /* Who writes here, and what each of them may do. */
 .agent-top { display: flex; align-items: center; gap: 0 12px; width: 100%; min-height: 64px; padding: 8px 14px 8px 16px; text-align: start; }
 button.agent-top:hover { background: var(--hover); }
@@ -1389,7 +1398,7 @@ textarea.title::placeholder { opacity: 0.45; }
 :root[data-font='mono'] .prose { font-size: calc(var(--text) - 1px); }
 .prose > * { margin: 0 0 0.9em; }
 /* As in a book: the first line steps in, and nothing else has to tell two paragraphs apart. */
-:root[data-indent] .prose > p { text-indent: 2em; }
+:root[data-indent] .prose > p:not([style*='text-align']) { text-indent: 2em; }
 :root[data-indent] .prose > p + p { margin-top: -0.9em; }
 :root[data-indent] .prose > p:last-child { margin-bottom: 0.9em; }
 /* All but what is being written steps back. The marks of others in the text keep their own colours. */
@@ -2283,6 +2292,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* Without room for all of it, only what comes before the comma. The rest is a tap away. */
   .find-in { width: calc(100% - 16px); max-width: none; margin: 8px 8px 0; }
   .find-line input { font-size: 16px; }
+  /* All of it is within reach, however narrow the screen: nothing in it can be scrolled to. */
+  .ed-bar:not([data-mode='link']) { width: 440px; }
+  .ed-bar:not([data-mode='link']) > * { flex: 1 1 0; min-width: 0; }
+  .ed-bar:not([data-mode='link']) > .ed-bar-line { flex: none; margin: 0 2px; }
+  .ed-bar:not([data-mode='link']) button { width: 100%; min-width: 0; padding: 0; }
+  .ed-bar-kind .icon:last-child { display: none; }
   .kept { flex: 0 1 auto; min-width: 0; overflow: hidden; }
   .kept > span { min-width: 0; }
   .kept-word { display: flex; flex-wrap: wrap; height: 1lh; overflow: hidden; white-space: pre; }

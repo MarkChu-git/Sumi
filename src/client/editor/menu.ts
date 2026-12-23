@@ -9,6 +9,7 @@ import * as React from 'react';
 import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import type { MenuItem } from '../ui/ui.tsx';
+import { alignAt, setAlign, SIDES } from './align.ts';
 import { moveBlock } from './blocks.ts';
 
 export const Glyph = ({ children }: { children: string }) => React.createElement('span', { className: 'glyph', 'aria-hidden': true }, children);
@@ -46,8 +47,11 @@ export function kindAt(editor: Editor): Kind {
 
 /** Turned into itself, a block becomes plain text again. */
 export const turnInto = (editor: Editor, turn: Turn, now: Kind): void => {
+  const align = alignAt(editor.state);
   if (turn.id === now && (turn.id === 'code' || turn.id.startsWith('h'))) editor.chain().clearNodes().run();
   else turn.run(editor);
+  // A line that becomes a heading stays where it stood.
+  if (align && alignAt(editor.state) === null) setAlign(editor, align);
   editor.view.focus();
 };
 
@@ -78,6 +82,10 @@ export function blockMenu(editor: Editor, pos: number): MenuItem[] {
         id: turn.id, label: turn.label, icon: turn.icon, checked: turn.id === kind, apart: at > 0 && row === 0,
         run: () => { if (turn.id !== kind) turnInto(editor, turn, kind); else editor.view.focus(); },
       }))),
+    }] : []),
+    ...(alignAt(editor.state) !== undefined && isTexty(node) ? [{
+      id: 'align', label: t('Align'), icon: SIDES.find(({ align }) => align === alignAt(editor.state))!.icon,
+      more: SIDES.map(({ id, label, icon: name, align }): MenuItem => ({ id, label, icon: name, checked: align === alignAt(editor.state), run: act(() => setAlign(editor, align)) })),
     }] : []),
     { id: 'twice', label: t('Duplicate'), icon: 'copy', run: act(() => editor.view.dispatch(editor.state.tr.insert(pos + node.nodeSize, node))) },
     { id: 'up', label: t('Move up'), icon: 'up', hint: '⌥↑', apart: true, disabled: index === 0, run: act(() => editor.commands.command(moveBlock(-1))) },
