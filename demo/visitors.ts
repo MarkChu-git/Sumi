@@ -503,6 +503,8 @@ export class Visitors {
     // It is not closed while something of theirs waits.
     visitor.going += 1;
     try {
+      // Said before it is looked at as text, which a photo is not.
+      if (request.method === 'POST' && /^\/api\/(?:media|account\/picture)$/u.test(pathname)) return Response.json({ error: 'demo' }, { status: 403 });
       if (changes && await isHeavy(request)) return Response.json({ error: 'large', message: 'That is too much text at once for this demo.' }, { status: 413 });
       const end = await this.turn(visitor);
       if (!end) return Response.json({ error: 'wait', message: 'Too many requests at once. Slow down.' }, { status: 429, headers: { 'Retry-After': '5' } });
