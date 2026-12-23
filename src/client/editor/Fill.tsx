@@ -12,7 +12,7 @@ import { pairsIn, writeMark, type Given } from '../../shared/blocks/read.ts';
 import { checkDirective } from '../../shared/text/directives.ts';
 import { t } from '../../shared/words.ts';
 import { Area, Tabs } from '../parts.tsx';
-import { keepPicture, pictureUrl, whyNotSent } from '../sync/files.ts';
+import { isPicture, keepPicture, PICTURES, pictureUrl, whyNotSent } from '../sync/files.ts';
 import { Button, composing, Hang, say, Switch, useLatest } from '../ui/ui.tsx';
 import { askedIn, asking, elementOf, PIECES, type Asked } from './Pieces.ts';
 import { readAddress } from './Toolbar.tsx';
@@ -30,7 +30,7 @@ export function Picture({ value, label, onChange }: { value: string; label: stri
   const files = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = React.useState(false);
   const take = (file: File | undefined) => {
-    if (!file?.type.startsWith('image/')) return;
+    if (!file || !isPicture(file)) return;
     setBusy(true);
     keepPicture(file).then(onChange, (error: unknown) => say(whyNotSent(error), { bad: true })).finally(() => setBusy(false));
   };
@@ -44,7 +44,7 @@ export function Picture({ value, label, onChange }: { value: string; label: stri
       {value && <img src={pictureUrl(value) ?? undefined} alt="" referrerPolicy="no-referrer" />}
       <Area className="field" label={label} placeholder="https://" value={value} onChange={(next) => onChange(next.trim())} />
       <Button icon="upload" label={t('Upload')} disabled={busy} onClick={() => files.current?.click()} />
-      <input ref={files} type="file" accept="image/*" hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />
+      <input ref={files} type="file" accept={PICTURES} hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />
     </div>
   );
 }
