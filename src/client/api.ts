@@ -144,11 +144,12 @@ export async function patiently<T>(work: () => Promise<T>, giveUpMs = Infinity, 
   }
 }
 
-async function ask<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, cache: RequestCache = 'no-store'): Promise<T> {
+async function ask<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, cache: RequestCache = 'no-store', keepalive = false): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method,
     signal,
     cache,
+    keepalive,
     ...(body instanceof Blob ? { body, headers: { 'Content-Type': body.type } }
       : body === undefined ? {} : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
   });
@@ -303,8 +304,9 @@ export const api = {
   /** The posts that lead to it. */
   linked: (id: string) => get<{ from: string[] }>(`posts/${id}/links`).then(({ from }) => from),
   parts: (id: string) => get<{ parts: Part[] }>(`posts/${id}/parts`).then(({ parts }) => parts),
-  keep: (id: string, by?: string) => post(`posts/${id}/keep`, { by }),
-  takeBack: (id: string, by?: string) => post(`posts/${id}/take-back`, { by }),
+  keep: (id: string, by?: string, why?: string) => post(`posts/${id}/keep`, { by, why }),
+  /** `last`: the page is about to close. */
+  takeBack: (id: string, by?: string, why?: string, last = false) => ask('POST', `posts/${id}/take-back`, { by, why }, undefined, undefined, last),
   without: (id: string, body: string, by?: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body, by }),
   retry: (release: string) => post(`releases/${release}/retry`),
 

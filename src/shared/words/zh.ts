@@ -427,6 +427,8 @@ export const zh = {
   'Show changes': '看改动',
   'View': '查看',
   'Reverted': '已撤回',
+  'Reverted {n} post|Reverted {n} posts': '已撤回 {n} 篇',
+  '{by} changed {n} post|{by} changed {n} posts': '{by} 改了 {n} 篇',
   'Revert': '撤回',
   'Revert all': '全部撤回',
   'Keep': '保留',
