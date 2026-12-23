@@ -66,34 +66,42 @@ const HEIGHT = 0.45;
 /** So long after a key a change is by that key. */
 const BY_KEY_MS = 600;
 
+/** How long it takes to come most of the way there. */
+const GLIDE_MS = 60;
+
 const typewriter = (): Plugin => {
   let pressed = -Infinity;
+  let frame = 0;
   const by = () => prefs().focus !== 'off' && performance.now() - pressed < BY_KEY_MS;
   const press = () => { pressed = performance.now(); return false; };
-  const settle = (view: EditorView) => {
+  const leave = () => { pressed = -Infinity; cancelAnimationFrame(frame); return false; };
+  /** Step by step and not with a smooth scroll of the browser's: that one ends as soon as Chromium looks for the caret, or a picture further up arrives. */
+  const glide = (view: EditorView, then: number) => (now: number) => {
     const { top, bottom } = view.coordsAtPos(view.state.selection.head);
     const box = frameOf(view.dom);
     const off = (top + bottom) / 2 - (box.top + box.height * HEIGHT);
-    if (Math.abs(off) > 2) scrollerOf(view.dom).scrollBy({ top: off, behavior: Math.abs(off) > box.height || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    if (Math.abs(off) < 1) return;
+    const scroller = scrollerOf(view.dom);
+    const was = scroller.scrollTop;
+    const atOnce = Math.abs(off) > box.height || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // The last bit in whole pixels: less than one of them moves nothing.
+    scroller.scrollTop += atOnce ? off : Math.sign(off) * Math.min(Math.abs(off), Math.max(1, Math.abs(off) * (1 - Math.exp((then - now) / GLIDE_MS))));
+    if (scroller.scrollTop !== was) frame = requestAnimationFrame(glide(view, now));
   };
   return new Plugin({
     key: new PluginKey('typewriter'),
     props: {
       handleScrollToSelection: by,
-      handleDOMEvents: { keydown: press, beforeinput: press, compositionupdate: press, pointerdown: () => { pressed = -Infinity; return false; } },
+      handleDOMEvents: { keydown: press, beforeinput: press, compositionupdate: press, pointerdown: leave, wheel: leave },
     },
-    view: () => {
-      let frame = 0;
-      return {
-        update(view, { doc, selection }) {
-          if ((doc.eq(view.state.doc) && selection.eq(view.state.selection)) || !by()) return;
-          // In the next frame: after a letter Chromium looks whether the caret is in sight, and that ends a scroll that has begun.
-          cancelAnimationFrame(frame);
-          frame = requestAnimationFrame(() => settle(view));
-        },
-        destroy: () => cancelAnimationFrame(frame),
-      };
-    },
+    view: () => ({
+      update(view, { doc, selection }) {
+        if ((doc.eq(view.state.doc) && selection.eq(view.state.selection)) || !by()) return;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(glide(view, performance.now()));
+      },
+      destroy: () => cancelAnimationFrame(frame),
+    }),
   });
 };
 
