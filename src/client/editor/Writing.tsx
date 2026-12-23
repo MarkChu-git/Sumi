@@ -61,10 +61,11 @@ import { Remarker } from './Remarker.tsx';
 import { Heard } from './heard.ts';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
 import { Slash, SlashMenu, slashItems, type SlashItem, type SlashOptions } from './Slash.tsx';
+import { Align } from './align.ts';
 import { Toolbar, type ToolbarHandle } from './Toolbar.tsx';
 
 /** What a text can hold by itself. */
-const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule', 'math', 'inline-math', 'references']);
+const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'left', 'center', 'right', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule', 'math', 'inline-math', 'references']);
 const refuse = () => Promise.reject(new Error('Nowhere to keep it'));
 
 export interface WritingProps {
@@ -179,6 +180,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       Lint.configure({ grammar: grammarNow }),
       Changes,
       Find,
+      Align,
       Composing.configure({ hold: () => sync.compose(body) }),
       Carets.configure({ host: carets ?? null }),
       Heard,

@@ -12,6 +12,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 
+import { alignAttribute, alignContainers, alignOf, inCell } from './align.ts';
 import { captionOf, cardNodes, idOf, labelIn, labelled, own, sizeOf, widthOf, type Width } from './cards.ts';
 import { codeInfo, withName } from './info.ts';
 import { paperNodes } from './paper.ts';
@@ -164,7 +165,7 @@ export const HtmlBlockNode = Node.create({
 /** No widths in the markup: a page lays its columns out by what is in them. */
 /** In a table `\|` is only a bar, so the two bars of TeX go by their other name there. */
 const barless = (json: JSONContent): JSONContent =>
-  (json.type === 'math' ? { ...json, attrs: { ...json.attrs, tex: String(json.attrs?.tex).replace(/\\\|\s*/gu, '\\Vert ') } } : { ...json, ...(json.content ? { content: json.content.map(barless) } : {}) });
+  (json.type === 'math' ? { ...json, attrs: { ...json.attrs, tex: String(json.attrs?.tex).replace(/\\\|\s*/gu, '\\Vert ') } } : { ...json, ...(json.content ? { content: json.content.map(inCell).map(barless) } : {}) });
 export const TableNode = Table.extend({
   // What stands over it is read as an attribute, so it is not a row as well.
   parseHTML: () => [{ tag: 'table' }, { tag: 'caption', ignore: true }],
@@ -193,10 +194,7 @@ const cell = {
     colwidth: own<number[] | null>(null),
     align: {
       default: null,
-      parseHTML: (element: HTMLElement) => {
-        const align = element.style.textAlign || element.getAttribute('align') || element.className.match(/has-text-align-(\w+)/u)?.[1] || '';
-        return align === 'center' || align === 'right' ? align : null;
-      },
+      parseHTML: alignOf,
       renderHTML: ({ align }: { align?: string | null }) => (align ? { style: `text-align:${align}` } : {}),
     },
   }),
@@ -226,6 +224,7 @@ const HardBreakNode = HardBreak.extend({
 });
 
 const ParagraphNode = Paragraph.extend({
+  addAttributes: () => alignAttribute,
   renderMarkdown: (...given) => {
     const said = (Paragraph.config.renderMarkdown as (...given: unknown[]) => string)(...given);
     // At the end of its line, since a list ends at a line that begins with a tag. One of breaks alone says nothing.
@@ -234,6 +233,7 @@ const ParagraphNode = Paragraph.extend({
 });
 
 const HeadingNode = Heading.extend({
+  addAttributes() { return { ...this.parent?.(), ...alignAttribute }; },
   parseMarkdown: (token, helpers) =>
     helpers.createNode('heading', { level: Math.min(4, Math.max(2, token.depth ?? 2)) }, helpers.parseInline(token.tokens ?? [])),
 }).configure({
@@ -289,6 +289,7 @@ export function textNodes(code = true): Extensions {
     HeadingNode,
     HardBreakNode,
     ParagraphNode,
+    ...alignContainers(),
     ...tableNodes(),
     TaskListNode,
     TaskItemNode,

@@ -164,7 +164,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
       properties: {
         post: [string('The one to change: its title, slug or id. A new one when left out, which needs a title of its own.'), 'edit_post', 'set_post'],
         lang: [...LANG],
-        markdown: [string(`The whole text. ${PAPER}`)],
+        markdown: [string(`The whole text. Lines between :::center or :::right and ::: stand there. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
         version: [string('With markdown for a text that is there: the version read gave you, or your last write. What others wrote since then stays.'), 'edit_post'],
         why: [of('set_post', 'why')],

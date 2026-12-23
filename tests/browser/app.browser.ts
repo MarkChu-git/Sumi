@@ -59,6 +59,57 @@ test('a post is written, kept, put out and read', async ({ inside: page }) => {
   await expect(page.locator('body')).toContainText('And a quotation.');
 });
 
+test('lines stand in the middle, and words are found and replaced', async ({ inside: page }) => {
+  await page.goto('/drafts');
+  await page.getByRole('main').waitFor();
+  await page.keyboard.press('c');
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Aligned');
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('The rain came. The rain went.');
+  await page.keyboard.press('Shift+Home');
+  await page.getByRole('button', { name: 'Align' }).click();
+  await page.getByRole('menuitemradio', { name: 'Align centre' }).click();
+  await expect(text.locator('p').first()).toHaveCSS('text-align', 'center');
+  // As a heading it stays there, and so does the line after it until Backspace.
+  await page.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitemradio', { name: 'Heading 1' }).click();
+  await expect(text.locator('h2')).toHaveCSS('text-align', 'center');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(text.locator('p').first()).toHaveCSS('text-align', 'center');
+  await page.keyboard.press('Backspace');
+  await expect(text.locator('p').first()).not.toHaveCSS('text-align', 'center');
+  await page.keyboard.type('/right');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- ');
+  await expect(text.locator('li p')).not.toHaveCSS('text-align', 'right');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('replace');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Find', exact: true })).toBeFocused();
+  await page.keyboard.type('rain');
+  await page.getByRole('textbox', { name: 'Replace with' }).fill('snow');
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(text).toContainText('The snow came. The snow went.');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text).toContainText('The rain came. The rain went.');
+});
+
+test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+  await page.goto('/p/demo-everything');
+  await textOf(page).getByText('A line in the middle').dblclick({ position: { x: 170, y: 12 } });
+  const bar = page.getByRole('toolbar', { name: 'Formatting' });
+  await expect(bar.getByRole('button', { name: 'Comment' })).toBeInViewport({ ratio: 1 });
+  await expect(bar.getByRole('button', { name: 'Text style' })).toBeInViewport({ ratio: 1 });
+  await context.close();
+});
+
 test('every kind of content opens', async ({ inside: page }) => {
   await page.goto('/published');
   await page.getByRole('main').getByRole('link', { name: 'One of Everything' }).first().click();
