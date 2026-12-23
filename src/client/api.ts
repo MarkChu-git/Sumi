@@ -67,7 +67,7 @@ export interface Passkey { id: string; device: string; createdAt: string }
 /** An app at the door: what it calls itself, and where it goes back to. */
 export interface Asking { name: string; host: string; local: boolean; may: Permission | null; spaces: string[] | null; rooms: Room[] }
 export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
-export interface VersionInfo { id: number; title: string; before: string; at: string }
+export interface VersionInfo { id: number; title: string; before: string; at: string; wrote: string | null; name: string | null; still: boolean }
 
 /** How a site is told of a post, and whether it can read them. */
 export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null; notices: Listener[] }
@@ -329,6 +329,8 @@ export const api = {
   restate: (body: string, rev: number, update: Uint8Array<ArrayBuffer>) => post(`restate/${encodeURIComponent(body)}?rev=${rev}`, new Blob([update], { type: 'application/octet-stream' })),
   /** `before`: the version with what stood there until then. */
   restore: (id: number) => post<{ before: number | null }>(`versions/${id}`),
+  /** Of a version, or of a text as it is now. Empty: no name any more. */
+  nameVersion: (of: number | string, name: string) => ask('PUT', `versions/${encodeURIComponent(of)}`, { name }),
 
   /** Fetched by the server: a page may not read what is on another site. */
   takeMedia: (url: string) => post<{ url: string }>('media/from', { url }).then((kept) => kept.url),

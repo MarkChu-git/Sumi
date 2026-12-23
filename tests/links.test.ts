@@ -127,7 +127,7 @@ test('and so does everything else that has an address here', () => {
   moveIn(app.store, now);
   expect(app.auth.looks()).toContain(`${now}${picture}`);
   expect(app.texts.html(app.texts.read(app.store.doc('post-cat')))).toBe(before.replaceAll(old, now));
-  const { state } = app.store.db.query<{ state: Uint8Array }, []>("SELECT state FROM versions WHERE body = 'post-cat'").get()!;
+  const { state } = app.store.version(app.store.versions('post-cat')[0]!.id)!;
   expect(app.texts.html(app.texts.read(app.store.docFrom(state)))).toBe(before.replaceAll(old, now));
   expect(app.store.db.query<{ content: string }, []>("SELECT content FROM published WHERE post = 'post-cat'").get()!.content).not.toContain(old);
 });

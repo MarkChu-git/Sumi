@@ -849,7 +849,7 @@ export class Agents {
         outside: true,
         description: 'Puts the post, or the changes made since it went out, before readers. Without the permission for it this asks the owner instead.',
         needs: 'publish',
-        properties: { post: POST, at: string('Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty takes back a time that was set.'), already_out: flag('For a post brought here from elsewhere that readers have at its address already: counts it as published on its published_at, and calls no site.'), note: string('For the owner: what changed and why it is ready.') },
+        properties: { post: POST, at: string('Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty takes back a time that was set.'), already_out: flag('For a post brought here that readers have at its address already: counts it as published on its published_at, and calls no site.'), note: string('For the owner: what changed and why it is ready.') },
         required: ['post'],
         // It waits with the post, where the owner looks it over and sends it out themselves.
         ask: (input) => {
@@ -885,7 +885,7 @@ export class Agents {
       },
       {
         name: 'retry_release',
-        description: 'Sends the last publish to the site once more, after release_status said it failed or is late. What goes out is what went out then.',
+        description: 'Sends the last publish once more, after release_status said it failed or is late. What goes out is what went out then.',
         needs: 'publish',
         outside: true,
         properties: { post: POST },
@@ -900,7 +900,7 @@ export class Agents {
       },
       {
         name: 'unpublish_post',
-        description: 'Takes a post away from readers. It is a draft again, and nothing of it is lost.',
+        description: 'Takes a post away from readers. It is a draft again, and nothing is lost.',
         needs: 'publish',
         outside: true,
         properties: { post: POST },
@@ -958,10 +958,11 @@ export class Agents {
         required: ['post'],
         run: (input) => {
           const post = this.post(input, agent);
-          const versions = this.store.versions(bodyId(post, this.lang(input, post))).slice(0, 30).map(({ id, at, before }) => ({ version: id, at, then_changed_by: this.nameOf(before) }));
+          const kept = this.store.versions(bodyId(post, this.lang(input, post))).filter(({ name }, index) => index < 60 || name);
+          const versions = kept.map(({ id, at, before, name, still }) => ({ version: id, at, ...(name ? { name } : {}), ...(still ? { is_how_it_is_now: true } : { then_changed_by: this.nameOf(before) }) }));
           // Read as what somebody made of it, a version is the wrong one by one.
           const fields = this.store.past(bodyId(post, this.lang(input, post))).slice(0, 30).map(({ at, by, was }) => ({ at, changed_by: this.nameOf(by), was: this.spoken(was) }));
-          return { versions, ...(fields.length ? { fields, fields_note: 'What stood beside the text before changed_by changed it. To bring one back, write what is in was.' } : {}), note: versions.length ? `Each is the text from just before then_changed_by changed it. Version ${versions[0]!.version} is how it was before ${versions[0]!.then_changed_by} did. How it is now is not among them.` : 'No earlier text is kept.' };
+          return { versions, ...(fields.length ? { fields, fields_note: 'What stood beside the text before changed_by changed it. To bring one back, write what is in was.' } : {}), note: versions.length ? `Each is the text from just before then_changed_by changed it. ${kept[0]!.still ? `Version ${kept[0]!.id} is how it is now.` : `Version ${kept[0]!.id} is how it was before ${this.nameOf(kept[0]!.before)} did. How it is now is not among them.`}` : 'No earlier text is kept.' };
         },
       },
       {
@@ -981,6 +982,31 @@ export class Agents {
         run: (input) => {
           this.owns(this.store.get('post', postOfBody(this.versionFor(input, agent).body))!);
           return { changed: this.restore(Number(input.version), agent.name) !== null };
+        },
+      },
+      {
+        name: 'name_version',
+        description: 'Gives a version a name, which keeps it for good and makes it easy to find. Without version, the text as it is now.',
+        needs: 'write',
+        properties: { version: { type: 'integer', description: 'From list_versions.' }, post: string('Whose it is. Needed without version.'), lang: LANG, name: string('A few words, such as "Before the rewrite".') },
+        required: ['name'],
+        run: (input) => {
+          const name = String(input.name).trim();
+          if (!name) throw new Mistake('Say what to call it.');
+          let id: number | null;
+          if (input.version === undefined) {
+            if (input.post === undefined) throw new Mistake('Say which post, or which version.');
+            const post = this.post(input, agent);
+            id = this.store.putBy(bodyId(post, this.lang(input, post)), agent.name);
+            if (id === null) throw new Mistake('There is no text in it yet.');
+          } else {
+            this.versionFor(input, agent);
+            id = Number(input.version);
+          }
+          const called = this.store.version(id)!.name;
+          if (called && called !== name) throw new Mistake(`Version ${id} is called "${called}" already. The owner can change that.`);
+          this.store.nameVersion(id, name);
+          return { version: id, name: this.store.version(id)!.name };
         },
       },
       {

@@ -82,7 +82,7 @@ const PAPER = 'Formulas are TeX: $x$, or $$ on lines of their own. [@key] cites 
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
-const CONVENTIONS = string('Where the space has conventions: the conventions_version that read, or find in spaces, gave you with them, to say that you have read them.');
+const CONVENTIONS = string('Where the space has conventions: the one that read, or find in spaces, gave you with them, to say that you have read them.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -237,10 +237,10 @@ function plans(offers: Map<string, Offer>): Plan[] {
         post: [POST],
         at: [of('publish_post', 'at'), 'publish_post'],
         note: [of('publish_post', 'note'), 'publish_post'],
-        off: [flag('Takes it away from readers. It is a draft again, and nothing of it is lost.'), 'unpublish_post'],
-        again: [flag('Sends the last publish to the site once more, after read said that its release failed or is late.'), 'retry_release'],
+        off: [flag('Takes it away from readers. It is a draft again, and nothing is lost.'), 'unpublish_post'],
+        again: [flag('Sends the last publish once more, after read said that its release failed or is late.'), 'retry_release'],
         already_out: [of('publish_post', 'already_out'), 'publish_post'],
-        link: [flag('For a note, which never goes out: true makes a link with which anybody can read that one note, false ends it.'), 'share_note'],
+        link: [flag('For a note, which never goes out: true makes a link with which anybody can read it, false ends it.'), 'share_note'],
         below: [flag('With link: whether every page under it comes along, also those made later.'), 'share_note'],
         code: [flag('With link: whether it asks for a short access code, which the answer has.'), 'share_note'],
         space: [string('With link, instead of a post: a whole space in an order of its own, by its id or name.'), 'share_note'],
@@ -260,17 +260,20 @@ function plans(offers: Map<string, Offer>): Plan[] {
     },
     {
       name: 'undo',
-      leads: ['undo_changes', 'restore_version', 'restore_post'],
-      description: () => 'Takes back what agents changed since the owner last looked, and nothing the owner wrote: in one post, or with by or why in all of them. Or brings a text back to an earlier version; how it is now is kept too. Or brings back what was deleted.',
+      leads: ['undo_changes', 'restore_version', 'name_version', 'restore_post'],
+      description: () => 'Takes back what agents changed since the owner last looked, and nothing the owner wrote: in one post, or with by or why in all of them. Or brings a text back to an earlier version, and keeps how it is now too. Or brings back what was deleted.',
       properties: {
         post: [POST, 'undo_changes'],
-        by: [string('Only what this agent did, you or another, by name.'), 'undo_changes'],
+        by: [string('Only what this agent did, by name.'), 'undo_changes'],
         why: [string('Only what was changed for this, in the words of agents_changed.'), 'undo_changes'],
-        to: [{ type: 'integer', description: 'To this earlier version of the text, by its number from find in versions.' }, 'restore_version'],
-        deleted: [string('Instead: a deleted post or note, by its title, or its id from find in trash. All that went with it comes back too.'), 'restore_post'],
+        to: [{ type: 'integer', description: 'To this version of the text, by number from find in versions.' }, 'restore_version'],
+        name: [string('Undoes nothing: names that version, or the text as it is now, to keep it for good.'), 'name_version'],
+        lang: [string('With name: in this language.'), 'name_version'],
+        deleted: [string('A deleted post or note to bring back, by title, or id from find in trash.'), 'restore_post'],
       },
       steps: (input) => {
         if (input.deleted !== undefined) return [{ name: 'restore_post', input: { post: input.deleted } }];
+        if (input.name !== undefined) return [{ name: 'name_version', input: { ...only(input, 'post', 'name', 'lang'), ...(input.to === undefined ? {} : { version: input.to }) } }];
         if (input.to !== undefined) return [{ name: 'restore_version', input: { version: input.to, ...only(input, 'post') } }];
         if (!given(only(input, 'post', 'by', 'why'))) throw new Mistake('Say which post, or for every post at once whose changes with by, or what they were for with why. In deleted, say which one is to come back.');
         return [{ name: 'undo_changes', input: only(input, 'post', 'by', 'why') }];
@@ -286,7 +289,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'attach',
       leads: ['add_file', 'make_link_card', 'make_widget', 'crop_picture'],
-      description: () => 'Gives the Markdown for something that is to stand in a text, which write puts in: a file kept here, a card for a link, a widget, or part of a picture.',
+      description: () => 'Gives the Markdown for something to stand in a text, which write puts in: a file kept here, a card for a link, a widget, or part of a picture.',
       properties: {
         file: [string('Address of a picture, sound, film or paper to fetch and keep here.'), 'add_file'],
         data: [string('Or the file itself in base64, with type.'), 'add_file'],
@@ -294,10 +297,10 @@ function plans(offers: Map<string, Offer>): Plan[] {
         name: [of('add_file', 'name'), 'add_file'],
         shows: [string('What a picture shows, for whoever cannot see it.'), 'add_file', 'crop_picture'],
         link: [string('A page to make a card of, with its title, a line about it and its picture.'), 'make_link_card'],
-        code: [string('A widget: all of the code, a React component (JSX) or HTML, for one place in one text. guide of read says how. To change one, make it again and put the new address in its place.'), 'make_widget'],
+        code: [string('A widget: all of the code, a React component (JSX) or HTML, for one place in one text. guide of read says how. To change one, make it again and put in the new address.'), 'make_widget'],
         title: [string('With code: what it is, in a few words, in the language of the text.'), 'make_widget'],
-        picture: [string('Address of a picture to cut a part from. The whole one stays as it is.'), 'crop_picture'],
-        part: [{ type: 'object', description: 'With picture: a shape, or left, top, width and height. All but shape are shares of the picture from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name)).map(([name, schema]) => [name, ['left', 'top', 'width', 'height'].includes(name) ? { type: 'number' } : schema])) }, 'crop_picture'],
+        picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],
+        part: [{ type: 'object', description: 'With picture: a shape, or left, top, width and height as shares of it from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name)).map(([name, schema]) => [name, ['left', 'top', 'width', 'height'].includes(name) ? { type: 'number' } : schema])) }, 'crop_picture'],
       },
       steps: (input) => {
         const about = ['file', 'data', 'link', 'code', 'picture'].filter((name) => input[name] !== undefined);
@@ -340,7 +343,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         parts: [of('edit_speech', 'parts'), 'edit_speech'],
         make: [flag('Makes what is not made yet, and waits until it is done.'), 'make_speech'],
         only: [list('With make: only these stretches, by their numbers.', { type: 'integer' }), 'make_speech'],
-        again: [flag('With only: another reading of what is there already.'), 'make_speech'],
+        again: [flag('With only: another reading of what is there.'), 'make_speech'],
         out: [flag('With make: gives it to readers of a post that is out, once it is whole.'), 'make_speech'],
       },
       required: ['post'],
@@ -410,7 +413,7 @@ const CALLED: Record<string, string> = {
   create_post: 'write', edit_post: 'write', set_post: 'write',
   suggest_edits: 'comment', add_comment: 'comment', resolve_comment: 'comment with done', answer_suggestion: 'comment with take', wait_for_comments: 'wait',
   publish_post: 'publish', unpublish_post: 'publish with off', retry_release: 'publish with again', share_note: 'publish with link',
-  undo_changes: 'undo', restore_version: 'undo', restore_post: 'undo with deleted',
+  undo_changes: 'undo', restore_version: 'undo', name_version: 'undo with name', restore_post: 'undo with deleted',
   add_file: 'attach', crop_picture: 'attach', make_link_card: 'attach', make_widget: 'attach', redraw_blocks: 'set_up for block',
   edit_speech: 'speak', make_speech: 'speak',
 };
