@@ -6,11 +6,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Pages } from '../src/server/app.ts';
+import type { Pages } from '#core/server/app.ts';
 import { readDoc, SHELF, type Doc } from '../src/client/docs.ts';
-import { AS_IT_IS } from '../src/server/reader.ts';
-import { keysOn } from '../src/shared/keys.ts';
-import { zh } from '../src/shared/words/zh.ts';
+import { AS_IT_IS } from '#core/server/reader.ts';
+import { keysOn } from '#core/shared/keys.ts';
+import { zh } from '#core/shared/words/zh.ts';
 import { drawDoc } from './page.tsx';
 
 type Tongue = 'en' | 'zh';
@@ -19,13 +19,13 @@ const NAME = 'Inkstone';
 const MAKER = { '@type': 'Organization', name: 'TuuHub', url: 'https://tuuhub.com' };
 const SAYS: Record<Tongue, { title: string; about: string; docs: string }> = {
   en: {
-    title: 'Inkstone - Self-hosted blog editor',
-    about: 'A quiet place to write, on a server of your own. Publish to Next.js, Astro, Hugo, Hexo or any other site, write offline, and let AI agents help.',
+    title: 'Inkstone - Collaborative writing app',
+    about: 'Keep your site, change where you write. Posts, papers and notes, with people and AI agents, also offline. Serverless on Cloudflare or on your own server.',
     docs: 'Inkstone docs',
   },
   zh: {
-    title: 'Inkstone - 自托管博客编辑器',
-    about: '放在自己服务器上的写作工具。文章可以发布到 Next.js、Astro、Hugo、Hexo 或任何网站，断网也能写，还可以让 AI 帮忙。',
+    title: 'Inkstone - 协作写作工具',
+    about: '换个地方写，网站不用换。和人、和 AI 一起写文章、论文和笔记，断网也能写，发布到你已有的网站。可以无服务器部署在 Cloudflare，也可以放在自己的服务器上。',
     docs: 'Inkstone 文档',
   },
 };
@@ -92,7 +92,7 @@ function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) =
     return {
       tongue, title, about, at: path === '/' ? `${origin}/` : null,
       more: path === '/' ? facts(site, {
-        '@type': 'WebApplication', name: NAME, url: `${origin}/`, description: about, image: `${origin}${PICTURE}`, applicationCategory: 'Blog editor', operatingSystem: 'Any', browserRequirements: 'JavaScript',
+        '@type': 'WebApplication', name: NAME, url: `${origin}/`, description: about, image: `${origin}${PICTURE}`, applicationCategory: 'Writing app', operatingSystem: 'Any', browserRequirements: 'JavaScript',
         offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' }, publisher: MAKER,
       }) : '',
       body: `<div id="root"></div>${path === '/' ? `<noscript><h1>${quote(title)}</h1><p>${quote(about)}</p><ul>${links}</ul></noscript>` : ''}`,

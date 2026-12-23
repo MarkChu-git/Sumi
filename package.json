@@ -2,12 +2,13 @@
   "name": "inkstone",
   "version": "0.0.0",
   "private": true,
-  "description": "An open source writing app: a quiet place to write, and a way out to your own site",
+  "description": "An open source app for writing with people and agents, also offline, serverless or on your own server, that publishes to the site you already have",
   "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://inkstone.tuuhub.com",
   "repository": "github:TuuHub/inkstone",
   "packageManager": "bun@1.5.0",
   "type": "module",
+  "imports": { "#core/*": "./packages/core/src/*" },
   "scripts": {
     "dev": "bun run --parallel --no-orphans 'dev:*'",
     "dev:client": "vite",
@@ -74,7 +75,7 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.1",
     "@types/bun": "^1.5.0",
     "@types/jsdom": "30",
     "@types/react": "^19.3.4",

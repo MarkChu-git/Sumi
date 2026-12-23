@@ -5,7 +5,7 @@
 import * as React from 'react';
 import * as Y from 'yjs';
 
-import { atWidth, isUnsplash } from '../../shared/pictures.ts';
+import { atWidth, isUnsplash } from '#core/shared/pictures.ts';
 import { whenLoaded } from './renew.ts';
 import type { Sync } from './sync.ts';
 
