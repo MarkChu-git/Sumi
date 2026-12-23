@@ -140,7 +140,7 @@ async function picture(w: number, h: number): Promise<Uint8Array<ArrayBuffer>> {
 
 test('a picture is made smaller where it lies, and nobody has to call it anything else', async () => {
   const jpeg = await picture(3000, 2000);
-  expect(jpeg.length).toBeGreaterThan(300_000);
+  expect(jpeg.length).toBeGreaterThan(800_000);
   const { url } = await (await fetch(`${at.origin}/api/media`, { method: 'POST', headers: { origin: at.origin, cookie: at.cookie, 'content-type': 'image/jpeg' }, body: jpeg })).json() as { url: string };
   post('post-photo');
   show('post-photo', url);

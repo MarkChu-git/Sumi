@@ -34,8 +34,8 @@ export const WIDTHS = [480, 800, 1320];
 const BEGINS = { 'image/webp': /^RIFF.{4}WEBP/su, 'image/png': /^\x89PNG\r\n/u, 'image/jpeg': /^\xff\xd8\xff/u };
 export const MEDIA_NAME = /^[a-f0-9]{32}\.(\w+)$/u;
 const IN_SIZES = /\.(?:webp|png|jpg)$/u;
-/** From how many bytes on a picture is worth another look. A WebP was most likely made small on its way in. */
-const HEAVY: Record<string, number> = { jpg: 300_000, png: 300_000, webp: 1_500_000 };
+/** From how many bytes on a picture is worth another look: a JPEG as large as this was made by a camera, not for a page. */
+const HEAVY: Record<string, number> = { jpg: 800_000, png: 300_000, webp: 1_500_000 };
 /** What has to be gained by it. */
 const GAIN = 0.2;
 /** A file nobody names may still be on its way into a text: a browser that was offline remembers it for so long. */
