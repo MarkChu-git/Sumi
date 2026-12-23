@@ -141,10 +141,10 @@ One picture
 :::
 
 :::gallery
-![Rain cloud over the sea](../media/cloud.jpg)
-![Rings on dark water](../media/rings.jpg)
+![Rain cloud over the sea](../media/cloud.jpg "Before")
+![Rings on dark water](../media/rings.jpg "After")
 
-2 pictures
+2 pictures, each with its own caption
 :::
 
 :::gallery

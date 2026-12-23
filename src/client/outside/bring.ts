@@ -56,15 +56,12 @@ function settleCaption(caption: Element, page: Document): void {
 
 function gallery(page: Document, images: HTMLImageElement[], caption: Element | null, width: string): HTMLElement {
   const row = make(page, 'div', { class: 'kg-gallery-row' });
-  // A picture's own line has no place under a picture here: it says what the picture shows.
   const said = images.map((image) => words(image.closest('figure, li, dl, .gallery-item')?.querySelector('figcaption, .gallery-caption, .blocks-gallery-item__caption')));
   images.forEach((image, index) => {
-    if (!image.getAttribute('alt') && said[index]) image.setAttribute('alt', said[index]);
-    row.append(make(page, 'div', { class: 'kg-gallery-image' }, image));
+    row.append(make(page, 'div', { class: 'kg-gallery-image' }, image, ...(said[index] ? [make(page, 'p', { class: 'kg-gallery-caption' }, said[index])] : [])));
   });
   const box = make(page, 'figure', { class: `kg-card kg-gallery-card ${width}` }, row);
   if (caption) box.append(make(page, 'figcaption', {}, ...caption.childNodes));
-  else if (said.some(Boolean)) box.append(make(page, 'figcaption', {}, said.filter(Boolean).join(' · ')));
   return box;
 }
 

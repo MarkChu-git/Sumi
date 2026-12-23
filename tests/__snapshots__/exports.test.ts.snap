@@ -525,7 +525,7 @@ figure src=http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg alt=Alt
 figure src=http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg alt=Alt of 2 width=wide w=1200 h=800
 figure src=http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg alt=Alt of 3 width=full w=1200 h=800 href=https://example.com/x
 figure src=http://old-press.example/wp-content/uploads/2026/12/sea-4.jpg alt=Alt of 4 w=1200 h=800
-gallery pictures=[{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg","alt":"Alt of 1","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg","alt":"Alt of 2","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg","alt":"Alt of 3","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-4.jpg","alt":"Alt of 4","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-5.jpg","alt":"Alt of 5","w":1200,"h":800}] width=wide: All seas
+gallery pictures=[{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg","alt":"Alt of 1","w":1200,"h":800,"said":"cap 1"},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg","alt":"Alt of 2","w":1200,"h":800,"said":"cap 2"},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg","alt":"Alt of 3","w":1200,"h":800,"said":"Caption of 3"},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-4.jpg","alt":"Alt of 4","w":1200,"h":800,"said":"Caption of 4"},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-5.jpg","alt":"Alt of 5","w":1200,"h":800,"said":"Caption of 5"}] width=wide: All seas
 video src=http://old-press.example/wp-content/uploads/2026/12/film.webm poster=http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg: A film
 audio src=http://old-press.example/wp-content/uploads/2026/12/tone.wav: A tone
 file src=http://old-press.example/wp-content/uploads/2026/12/notes.txt name=notes.txt size=0: Notes
@@ -594,7 +594,7 @@ heading level=2: A heading
 paragraph: Text right under it
 figure src=http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg alt=Alt of 1 w=1200 h=800: Under the <italic>sea</>
 figure src=http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg w=1200 h=800
-gallery pictures=[{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg","alt":"Alt of 1","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg","alt":"Alt of 2","w":1200,"h":800},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg","alt":"Alt of 3","w":1200,"h":800}] width=wide: Caption of 1 · Caption of 2 · Caption of 3
+gallery pictures=[{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-1.jpg","alt":"Alt of 1","w":1200,"h":800,"said":"Caption of 1"},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-2.jpg","alt":"Alt of 2","w":1200,"h":800,"said":"Caption of 2"},{"src":"http://old-press.example/wp-content/uploads/2026/12/sea-3.jpg","alt":"Alt of 3","w":1200,"h":800,"said":"Caption of 3"}] width=wide
 gallery pictures=[{"src":"http://old-press.example/wp-content/uploads/2019/02/small.png","alt":"","w":300,"h":300}] width=wide
 video src=http://old-press.example/wp-content/uploads/2026/12/film.webm w=320 h=180
 audio src=http://old-press.example/wp-content/uploads/2026/12/tone.wav
