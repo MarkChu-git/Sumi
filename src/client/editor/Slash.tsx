@@ -8,6 +8,7 @@ import type { Blocks } from '#core/shared/blocks/draw.ts';
 import { LINED } from '#core/shared/text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
+import { setAlign, SIDES } from './align.ts';
 import { insertBlock } from './blocks.ts';
 import { addReferences } from './cite.ts';
 import { asking, PIECES } from './Pieces.ts';
@@ -114,6 +115,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'bullet', turns: true, label: t('Bulleted list'), hint: '-', words: ['list', 'bullet', 'ul', 'liebiao', 'lb', 'wuxu'], icon: icon('bullet'), run: (editor) => editor.commands.toggleBulletList() },
     { id: 'ordered', turns: true, label: t('Numbered list'), hint: '1.', words: ['ordered', 'number', 'ol', 'list', 'bianhao', 'bhlb', 'youxu', '有序'], icon: icon('ordered'), run: (editor) => editor.commands.toggleOrderedList() },
     { id: 'task', turns: true, label: t('To-do'), hint: '[ ]', words: ['task', 'todo', 'check', 'checklist', 'list', 'daiban', 'db', 'renwu', '任务', '清单'], icon: icon('task'), run: (editor) => editor.commands.toggleTaskList() },
+    ...SIDES.map(({ id, label, icon: name, words, align }): SlashItem => ({ id, turns: true, rest: true, label, words, icon: icon(name), run: (editor) => { setAlign(editor, align); } })),
     { id: 'callout', label: t('Callout'), words: ['callout', 'note', 'tip', 'info', 'tishi', 'tsk', 'ts', '提示'], icon: icon('bulb'), run: block('callout') },
     { id: 'toggle', label: t('Toggle'), words: ['toggle', 'details', 'collapse', 'accordion', 'zhedie', 'zd'], icon: icon('toggle'), run: block('toggle') },
     { id: 'table', label: t('Table'), words: ['table', 'grid', 'biaoge', 'bg'], icon: icon('table'), run: table },

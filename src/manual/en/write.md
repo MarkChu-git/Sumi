@@ -67,9 +67,15 @@ Browsers draw the formulas themselves, so a page needs no script for them.
 
 Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on the handle turns it into something else, copies it or deletes it.
 
+## In the middle or at the right
+
+Select some text and press **Aa** in the bar that comes up, then **Align**: paragraphs and headings can stand at the left, in the middle or at the right. The handle beside a block has it too, and so has `/center` on an empty line. Backspace at the start of a line brings it back to the left. In a table it is the cell that is aligned, and lists cannot be.
+
+Markdown has no way to write this, so an export says `:::center` and `:::right`. Published pages show it as you do.
+
 ## Find and replace
 
-`⌘F` looks for words in the text: `Enter` goes to the next place, `⇧Enter` back. The arrow at the left opens the line to replace them, one at a time or all at once, and `⌘Z` brings all of them back. Bold, links and the rest stay as they are. Press `⌘F` again for the browser's own search.
+`⌘F`, or the magnifier at the top right, looks for words in the text. On a phone it is in the `⋯` menu. `Enter` goes to the next place, `⇧Enter` back. The second line replaces them, one at a time or all at once, and `⌘Z` brings all of them back. Bold, links and the rest stay as they are. The arrow at the left folds the second line away. Press `⌘F` again for the browser's own search.
 
 ## Something to play with
 
