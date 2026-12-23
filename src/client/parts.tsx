@@ -6,7 +6,7 @@ import * as React from 'react';
 import { authorLook } from '#core/shared/face/address.ts';
 import { mixWords } from '#core/shared/merge.ts';
 import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '#core/shared/model.ts';
-import { t } from '#core/shared/words.ts';
+import { listed, t } from '#core/shared/words.ts';
 import type { Permission } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
@@ -302,6 +302,24 @@ export function Choose<Id extends string>({ label, value, options, onChange, mor
   return (
     <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{options.find(([id]) => id === value)?.[1] ?? value}</span><Icon name="down" size={12} /></Button>}>
       {(close) => <Menu onDone={close} items={[...options.map(([id, name, icon]) => ({ id: `is-${id}`, label: name, icon, checked: id === value, run: () => onChange(id) })), ...more]} />}
+    </Pop>
+  );
+}
+
+/** Any of several, behind a button that says which. The menu stays while they are ticked. `always`: what is among them in any case. */
+export function ChooseAny<Id extends string>({ label, on, options, always, onChange }: {
+  label: string;
+  on: Readonly<Record<Id, boolean>>;
+  options: readonly (readonly [Id, string, IconName])[];
+  always: string;
+  onChange: (id: Id, on: boolean) => void;
+}) {
+  // In the middle of a line, after the first name.
+  const chosen = options.filter(([id]) => on[id]).map(([, name]) => name.toLowerCase());
+  const said = chosen.length === options.length ? t('All@any') : chosen.length > 2 ? t('{name} and {n} more', { name: always, n: chosen.length }) : listed([always, ...chosen]);
+  return (
+    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" size={12} /></Button>}>
+      {() => <Menu many onDone={() => {}} items={options.map(([id, name, icon]) => ({ id: `is-${id}`, label: name, icon, checked: on[id], run: () => onChange(id, !on[id]) }))} />}
     </Pop>
   );
 }

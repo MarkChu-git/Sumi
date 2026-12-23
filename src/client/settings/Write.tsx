@@ -40,7 +40,7 @@ const SAMPLES: Record<'zh' | 'en', { title: string; text: string[][] }> = {
 function Sample({ focus }: { focus: Prefs['focus'] }) {
   const [main = ''] = useSettings().languages;
   const { title, text } = SAMPLES[main.startsWith('zh') ? 'zh' : 'en'];
-  const on = focus === 'off' ? undefined : '';
+  const on = focus === 'off' || focus === 'typewriter' ? undefined : '';
   return (
     <div className="show-text" lang={main.startsWith('zh') ? main : 'en'} aria-hidden="true">
       <div className="column">
@@ -149,7 +149,7 @@ function OfflineMode() {
 // --- The page ------------------------------------------------------------------------------
 
 const WIDTHS: [Prefs['width'], string][] = [['narrow', t('Narrow')], ['regular', t('Regular')], ['wide', t('Wide@width')]];
-const FOCUS: [Prefs['focus'], string][] = [['off', t('Off')], ['sentence', t('Sentence')], ['paragraph', t('Paragraph')]];
+const FOCUS: [Prefs['focus'], string][] = [['off', t('Off')], ['typewriter', t('Typewriter@focus')], ['sentence', t('Sentence')], ['paragraph', t('Paragraph')]];
 
 export function Write() {
   const prefs = usePrefs();
@@ -171,8 +171,8 @@ export function Write() {
         <SwitchRow name={t('Space between Chinese and Latin')} icon="between" on={prefs.spaced} onChange={(spaced) => prefer({ spaced })} />
       </Group>
       <Group name={t('Editing')}>
-        <Row name={t('Focus mode')} icon="focus"><Tabs label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
-        <SwitchRow name={t('Typewriter scrolling')} icon="keyboard" on={prefs.typewriter} onChange={(typewriter) => prefer({ typewriter })} />
+        <Row name={t('Focus mode')} icon="focus"><Choose label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
+        <SwitchRow name={t('Floating tools')} icon="letter" on={prefs.tools} onChange={(tools) => prefer({ tools })} />
         <SwitchRow name={t('Word count')} icon="hash" on={prefs.count} onChange={(count) => prefer({ count })} />
         <SwitchRow name={t('Spell check')} icon="spell" on={prefs.spell} onChange={(spell) => prefer({ spell })} />
         <SwitchRow name={t('Smart punctuation')} icon="marks" on={prefs.quotes} onChange={(quotes) => prefer({ quotes })} />

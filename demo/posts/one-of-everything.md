@@ -22,6 +22,15 @@ without a new paragraph.
 
 Characters that Markdown would like to have: \* \_ \` \# 1\. < > & \[ \] | ~ 5 < 6 && 7 > 6, and an emoji made of several: 👩‍👩‍👧‍👦 🏳️‍🌈 👍🏽.
 
+:::center
+A line in the middle,
+and one under it
+:::
+
+:::right
+— and one at the right
+:::
+
 ### A third level
 
 Text under it.

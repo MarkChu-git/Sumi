@@ -38,7 +38,7 @@ export const STARTS: { id: string; name: string; icon: IconName; set: Manner }[]
   ['diary', t('Diary'), { kind: 'notes', sort: 'date', steps: false }],
 ] satisfies [string, string, Manner][]).map(([id, name, set]) => ({ id, name, icon: markOf(set), set }));
 
-export const isNote = ({ sync }: World, post: Post): boolean => sync.spaces.find((space) => space.id === post.space)?.kind === 'notes';
+export const isNote = ({ sync }: World, post: Post): boolean => Boolean(post.keptAs) || sync.spaces.find((space) => space.id === post.space)?.kind === 'notes';
 
 /** What stands under a space's name, in this order. Where the titles stand there themselves, only what is not among them. */
 export const shelvesOf = (space: Manner): Exclude<Shelf, 'all'>[] => (space.kind === 'site' ? isByHand(space) ? ['waiting', 'archived'] : ['waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] : ['archived']);
@@ -128,21 +128,6 @@ export async function moveTo(world: World, post: Post, space: Space): Promise<vo
   sync.steps.along(inside.map(standing));
   // What lay under it may have been left behind, and one step back would not bring that together again.
   say(t('Moved to {name}', { name: roomName(space) }), alone ? { action: { label: t('Undo'), run: () => sync.update('post', post.id, { space: from, under, order }) } } : {});
-}
-
-// --- What is folded ---------------------------------------------------------------
-
-const KEY = 'folds';
-let folds = new Set<string>(JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]);
-const listeners = new Set<() => void>();
-/** Those turned from how they begin: a space is open, and a note or a list of posts closed, until somebody says so. */
-export const useFolds = () => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => folds);
-export function turn(ids: string[], on?: boolean): void {
-  if (!ids.length || (on !== undefined && ids.every((id) => folds.has(id) === on))) return;
-  folds = new Set(folds);
-  for (const id of ids) if (on ?? !folds.has(id)) folds.add(id); else folds.delete(id);
-  localStorage.setItem(KEY, JSON.stringify([...folds]));
-  for (const listener of listeners) listener();
 }
 
 // --- Dragging ----------------------------------------------------------------------

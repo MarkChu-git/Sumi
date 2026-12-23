@@ -38,16 +38,19 @@ function nowIn(state: EditorState, mode: 'sentence' | 'paragraph', sentences: In
   return DecorationSet.create(doc, blocks);
 }
 
+/** By what the rest of the text steps back, if it does. */
+const stepsBack = () => { const { focus: by } = prefs(); return by === 'sentence' || by === 'paragraph' ? by : null; };
+
 const focus = (lang: string): Plugin => {
   const sentences = new Intl.Segmenter(lang, { granularity: 'sentence' });
   let last: { doc: ProseMirrorNode; from: number; to: number; mode: string; set: DecorationSet } | null = null;
   return new Plugin({
     key: new PluginKey('focus'),
     props: {
-      attributes: (): Record<string, string> => (prefs().focus === 'off' ? {} : { 'data-now': '' }),
+      attributes: (): Record<string, string> => (stepsBack() ? { 'data-now': '' } : {}),
       decorations(state) {
-        const mode = prefs().focus;
-        if (mode === 'off') return null;
+        const mode = stepsBack();
+        if (!mode) return null;
         const { doc, selection: { from, to } } = state;
         if (last?.doc !== doc || last.from !== from || last.to !== to || last.mode !== mode) last = { doc, from, to, mode, set: nowIn(state, mode, sentences) };
         return last.set;
@@ -63,24 +66,41 @@ const HEIGHT = 0.45;
 /** So long after a key a change is by that key. */
 const BY_KEY_MS = 600;
 
+/** How long it takes to come most of the way there. */
+const GLIDE_MS = 60;
+
 const typewriter = (): Plugin => {
   let pressed = -Infinity;
-  const by = () => prefs().typewriter && performance.now() - pressed < BY_KEY_MS;
+  let frame = 0;
+  const by = () => prefs().focus !== 'off' && performance.now() - pressed < BY_KEY_MS;
   const press = () => { pressed = performance.now(); return false; };
-  const settle = (view: EditorView) => {
+  const leave = () => { pressed = -Infinity; cancelAnimationFrame(frame); return false; };
+  /** Step by step and not with a smooth scroll of the browser's: that one ends as soon as Chromium looks for the caret, or a picture further up arrives. */
+  const glide = (view: EditorView, then: number) => (now: number) => {
     const { top, bottom } = view.coordsAtPos(view.state.selection.head);
     const box = frameOf(view.dom);
     const off = (top + bottom) / 2 - (box.top + box.height * HEIGHT);
-    if (Math.abs(off) > 2) scrollerOf(view.dom).scrollBy({ top: off, behavior: Math.abs(off) > box.height || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    if (Math.abs(off) < 1) return;
+    const scroller = scrollerOf(view.dom);
+    const was = scroller.scrollTop;
+    const atOnce = Math.abs(off) > box.height || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // The last bit in whole pixels: less than one of them moves nothing.
+    scroller.scrollTop += atOnce ? off : Math.sign(off) * Math.min(Math.abs(off), Math.max(1, Math.abs(off) * (1 - Math.exp((then - now) / GLIDE_MS))));
+    if (scroller.scrollTop !== was) frame = requestAnimationFrame(glide(view, now));
   };
   return new Plugin({
     key: new PluginKey('typewriter'),
     props: {
       handleScrollToSelection: by,
-      handleDOMEvents: { keydown: press, beforeinput: press, compositionupdate: press, pointerdown: () => { pressed = -Infinity; return false; } },
+      handleDOMEvents: { keydown: press, beforeinput: press, compositionupdate: press, pointerdown: leave, wheel: leave },
     },
     view: () => ({
-      update: (view, { doc, selection }) => { if ((!doc.eq(view.state.doc) || !selection.eq(view.state.selection)) && by()) settle(view); },
+      update(view, { doc, selection }) {
+        if ((doc.eq(view.state.doc) && selection.eq(view.state.selection)) || !by()) return;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(glide(view, performance.now()));
+      },
+      destroy: () => cancelAnimationFrame(frame),
     }),
   });
 };

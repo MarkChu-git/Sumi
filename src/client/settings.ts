@@ -3,6 +3,7 @@
 import { t } from '#core/shared/words.ts';
 import type { IconName } from './icons.tsx';
 import { allows, type World } from './library.tsx';
+import { prefs } from './prefs.ts';
 import { go, to, type Section } from './route.ts';
 
 /** Whose each setting is: this person's, or everybody's who writes here. */
@@ -36,15 +37,17 @@ const ROWS: [Section, string, string][] = [
   ['look', t('Interface size'), 'size scale zoom zihao daxiao 大小 缩放'],
   ['look', t('Interface language'), 'language interface english chinese yuyan 英文 中文 双语'],
   ['look', t('Open at start'), 'start open home qidong shouye 首页 主页'],
-  ['look', t('Post list'), 'list density cover excerpt tags liebiao midu fengmian 密度 封面 摘要'],
+  ['look', t('Hidden in sidebar'), 'sidebar hide show customize restore cebianlan yincang huifu 侧边栏 恢复 自定义'],
+  ['look', t('Help buttons'), 'help question mark docs manual bangzhu shuoming 问号 说明 文档 手册'],
+  ['look', t('Post list'), 'list density compact cover excerpt tags liebiao midu jincou fengmian 密度 紧凑 封面 摘要'],
   ['write', t('Writing font'), 'font face serif kai mono ziti 宋体 楷体'],
   ['write', t('Font size'), 'font size text zihao 大小'],
   ['write', t('Line height'), 'line height leading hangju 行高'],
   ['write', t('Line width'), 'line width measure hangkuan 版心'],
   ['write', t('First-line indent'), 'indent paragraph suojin 段落'],
   ['write', t('Space between Chinese and Latin'), 'space pangu cjk latin jianju 盘古之白 空格'],
-  ['write', t('Focus mode'), 'focus zhuanzhu sentence paragraph 句子 段落'],
-  ['write', t('Typewriter scrolling'), 'typewriter scroll center daziji gundong 居中'],
+  ['write', t('Focus mode'), 'focus zhuanzhu sentence paragraph typewriter scroll center daziji gundong 句子 段落 打字机 居中'],
+  ['write', t('Floating tools'), 'formatting bar toolbar bubble plus insert handle drag fudong gongjulan 工具栏 格式 加号 拖动'],
   ['write', t('Word count'), 'word count characters zishu 字符'],
   ['write', t('Spell check'), 'spell check pinxie 语法'],
   ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号'],
@@ -81,6 +84,8 @@ const ROWS: [Section, string, string][] = [
   ['team', 'Agent', 'agent mcp claude chatgpt permission quanxian 权限'],
   ['team', t('MCP address'), 'mcp connect api lianjie 连接'],
   ['data', t('Storage'), 'storage bucket s3 r2 minio disk files media cunchu tong 存储桶 图床 硬盘'],
+  ['data', t('Free up space'), 'compress pictures unused clean space yasuo qingli shifang kongjian 压缩 清理 瘦身 空间'],
+  ['data', t('Space used'), 'space usage large size posts zhanyong daxiao 占用 大小 空间'],
   ['data', t('Backups'), 'backup copies restore beifen 副本 恢复'],
   ['data', t('Cloud drive'), 'dropbox onedrive google drive webdav nextcloud jianguoyun backup yunpan beifen 云盘 网盘 坚果云 备份'],
   ['data', t('Import'), 'import wordpress ghost markdown html daoru'],
@@ -90,7 +95,7 @@ const ROWS: [Section, string, string][] = [
 export function findSettings(world: World, query: string): Found[] {
   const words = query.trim().toLowerCase();
   if (!words) return [];
-  return ROWS.filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
+  return ROWS.filter(([, name]) => name !== t('Hidden in sidebar') || prefs().hidden.length > 0).filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
     .map(([section, name]) => ({ section, name, icon: ICONS[section] }));
 }
 

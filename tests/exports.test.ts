@@ -191,6 +191,12 @@ test('links in files that name other files lead to those posts', async () => {
   expect(links('last')).toEqual([['Rain', at('rain')]]);
 });
 
+test('how a text lies on paper comes along', () => {
+  const sheetOf = (said: string) => readMarkdown('a.md', `---\nsheet: ${said}\n---\nA`).sheet;
+  expect(sheetOf('{"size":12,"header":"{author} | {title}"}')).toEqual({ size: 12, header: '{author} | {title}' });
+  for (const said of ['{"size":13}', '{', 'wide', '']) expect(sheetOf(said)).toBeUndefined();
+});
+
 test('pages called the same in different places all come along, once', async () => {
   const { world, space, text, sync } = library({});
   const posts = ['2025/thanks.md', '2026/thanks.md', 'thanks-2.md', 'late/thanks.md', 'on/last.md'].map((path) => readMarkdown(path, path === 'on/last.md' ? '[This](../2026/thanks.md)' : `---\ntitle: Thanks\nslug: ${path.split('/').at(-1)!.slice(0, -3)}\n---\nFrom ${path}`));

@@ -245,11 +245,20 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     if (kept) faces.set(name, kept);
   }
 
+  // What was kept to be used again is so here too, in the same space and in no list of it.
+  for (const post of shelf.posts) {
+    if (!post.keptAs || post.translates) continue;
+    if (sync.posts.some(({ id }) => id === post.id)) { result.skipped.push(post.title); continue; }
+    const id = sync.createPost({ keptAs: post.keptAs, space: space.id, title: post.title.slice(0, 500), excerpt: post.excerpt.slice(0, 2000), lang: post.lang ?? sync.settings.languages[0]!, langs: [], tags: tagIds(post) }, ids.get(post));
+    await put(id, post);
+    result.posts += 1;
+  }
+
   if (space.kind === 'notes') {
     const laidAt = new Map<Laid, string>();
     // Brought in twice, a note stays one. Two of the same name in one go are two.
     const old = new Set(sync.posts.map(({ id }) => id));
-    const laid = layOut(shelf.posts.filter((post) => !post.translates));
+    const laid = layOut(shelf.posts.filter((post) => !post.translates && !post.keptAs));
     for (const [index, entry] of laid.entries()) {
       onStep(Math.min(index, shelf.posts.length));
       const { post, title } = entry;
@@ -275,7 +284,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   }
 
   // The originals first, so that a translation finds the post it belongs to.
-  const posts = [...shelf.posts].sort((a, b) => Number(Boolean(a.translates)) - Number(Boolean(b.translates)));
+  const posts = shelf.posts.filter((post) => !post.keptAs).sort((a, b) => Number(Boolean(a.translates)) - Number(Boolean(b.translates)));
   for (const [index, post] of posts.entries()) {
     onStep(index);
     const about = { title: post.title.slice(0, 500), excerpt: post.excerpt.slice(0, 2000), seoTitle: post.seoTitle.slice(0, 500), seoDescription: post.seoDescription.slice(0, 2000) };
@@ -319,6 +328,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       publishedAt: post.publishedAt,
       authors: authorIds([...new Set(post.authors ?? [])].filter(Boolean).slice(0, 20)),
       ...(post.archived ? { archivedAt: new Date().toISOString() } : {}),
+      ...(post.sheet ? { sheet: post.sheet } : {}),
       ...(post.stage ? { stage: post.stage } : {}), ...(post.deferred ? { deferred: post.deferred } : {}),
     }, ids.get(post));
     if (!sync.settings.languages.includes(lang)) sync.set({ languages: [...sync.settings.languages, lang] }, true);

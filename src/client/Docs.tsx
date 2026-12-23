@@ -8,8 +8,9 @@ import { copyOf, swapCopy, useHasCopy, useTurn } from './copies.ts';
 import type { Desk } from './Desk.tsx';
 import { placeOf, readDoc, SHELF, type Doc } from './docs.ts';
 import { DocEnd, DocFace, Shelf, type DocLink, type Entry } from './DocsParts.tsx';
-import { Head } from './Head.tsx';
+import { Head, Hide } from './Head.tsx';
 import { Icon } from './icons.tsx';
+import { usePrefs } from './prefs.ts';
 import { go, leaveDocs, Link, to, useHash } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { closeShortcuts, useEscape, useShortcutsOpen } from './Shortcuts.tsx';
@@ -129,10 +130,11 @@ export function openDoc(id: string, at = ''): void {
   set({ id, at: placeOf(at) });
 }
 
-/** The question mark. Nothing where there is no page to open. */
+/** The question mark. Nothing where there is no page to open, or for somebody who wants none. */
 export function Ask({ of, at, onOpen }: { of: string; at?: string; onOpen?: () => void }) {
   const shown = React.useSyncExternalStore(subscribe, () => open?.id === of);
-  if (!docTitle(of)) return null;
+  const { asks } = usePrefs();
+  if (!asks || !docTitle(of)) return null;
   return <Button icon="help" className="ask" label={t('Help')} aria-pressed={shown} onClick={() => { if (shown) set(null); else openDoc(of, at); onOpen?.(); }} />;
 }
 
@@ -199,7 +201,7 @@ export function DocsList({ doc, alone, onHide }: { doc: string; alone?: boolean;
         {alone
           ? <a href="/" className="side-back"><Ring /><span>{t('Inkstone docs')}</span></a>
           : <button type="button" className="side-back" onClick={leaveDocs}><Icon name="left" /><span>{t('Docs')}</span></button>}
-        {onHide && <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />}
+        {onHide && <Hide onHide={onHide} />}
       </div>
       <label className="side-search">
         <Icon name="search" />

@@ -169,6 +169,133 @@
     "failed": {
      "type": "number"
     },
+    "takes": {
+     "type": "object",
+     "properties": {
+      "spaces": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "space": {
+          "type": "string"
+         },
+         "files": {
+          "type": "number"
+         },
+         "bytes": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "space",
+         "files",
+         "bytes"
+        ]
+       }
+      },
+      "largest_posts": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "post": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "files": {
+          "type": "number"
+         },
+         "bytes": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "post",
+         "title",
+         "files",
+         "bytes"
+        ]
+       }
+      },
+      "trash": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      },
+      "unused": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      },
+      "can_shrink": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      }
+     },
+     "required": [
+      "spaces",
+      "largest_posts",
+      "trash",
+      "unused",
+      "can_shrink"
+     ]
+    },
+    "shrinking": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "done": {
+       "type": "number"
+      },
+      "of": {
+       "type": "number"
+      },
+      "saved": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "done",
+      "of",
+      "saved"
+     ]
+    },
     "kept": {
      "type": "string"
     },
@@ -201,6 +328,7 @@
     "elsewhere",
     "moving",
     "failed",
+    "shrinking",
     "kept"
    ]
   },
@@ -280,6 +408,15 @@
       ]
      }
     },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "note",
+      "post",
+      "snippet",
+      "template"
+     ]
+    },
     "stage": {
      "type": "string",
      "enum": [
@@ -300,13 +437,6 @@
     },
     "notes_under": {
      "type": "number"
-    },
-    "kind": {
-     "type": "string",
-     "enum": [
-      "note",
-      "post"
-     ]
     },
     "status": {
      "type": "string",
@@ -1870,6 +2000,85 @@
       },
       "share_image_caption": {
        "type": "string"
+      },
+      "sheet": {
+       "type": [
+        "object",
+        "null"
+       ],
+       "properties": {
+        "paper": {
+         "type": "string",
+         "enum": [
+          "a4",
+          "a5",
+          "b5",
+          "letter"
+         ]
+        },
+        "margins": {
+         "type": "string",
+         "enum": [
+          "narrow",
+          "usual",
+          "wide"
+         ]
+        },
+        "font": {
+         "type": "string",
+         "enum": [
+          "kai",
+          "mono",
+          "sans",
+          "serif"
+         ]
+        },
+        "size": {
+         "type": "number",
+         "enum": [
+          10,
+          10.5,
+          11,
+          12,
+          14,
+          9
+         ]
+        },
+        "spacing": {
+         "type": "number",
+         "enum": [
+          1,
+          1.25,
+          1.5,
+          2
+         ]
+        },
+        "indent": {
+         "type": "boolean"
+        },
+        "columns": {
+         "type": "number",
+         "enum": [
+          1,
+          2
+         ]
+        },
+        "numbered": {
+         "type": "boolean"
+        },
+        "cover": {
+         "type": "boolean"
+        },
+        "contents": {
+         "type": "boolean"
+        },
+        "header": {
+         "type": "string"
+        },
+        "footer": {
+         "type": "string"
+        }
+       }
       }
      },
      "required": [
@@ -2556,17 +2765,22 @@
       "waiting"
      ]
     },
-    "list_is_dense": {
+    "help_buttons": {
      "type": "boolean"
     },
-    "list_covers": {
-     "type": "boolean"
+    "sidebar_hides": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     },
-    "list_excerpts": {
-     "type": "boolean"
-    },
-    "list_tags": {
-     "type": "boolean"
+    "post_list": {
+     "type": "string",
+     "enum": [
+      "compact",
+      "full",
+      "titles"
+     ]
     },
     "font": {
      "type": [
@@ -2606,11 +2820,9 @@
      "enum": [
       "off",
       "paragraph",
-      "sentence"
+      "sentence",
+      "typewriter"
      ]
-    },
-    "typewriter": {
-     "type": "boolean"
     },
     "length": {
      "type": "boolean"
@@ -2619,6 +2831,9 @@
      "type": "boolean"
     },
     "smart_punctuation": {
+     "type": "boolean"
+    },
+    "floating_tools": {
      "type": "boolean"
     },
     "author": {
@@ -2631,10 +2846,9 @@
    "required": [
     "accent",
     "opens",
-    "list_is_dense",
-    "list_covers",
-    "list_excerpts",
-    "list_tags",
+    "help_buttons",
+    "sidebar_hides",
+    "post_list",
     "font",
     "text_size",
     "line_height",
@@ -2642,10 +2856,10 @@
     "indent",
     "space_between_scripts",
     "focus",
-    "typewriter",
     "length",
     "spelling",
     "smart_punctuation",
+    "floating_tools",
     "author"
    ]
   },

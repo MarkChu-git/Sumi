@@ -10,7 +10,7 @@ const server = `http://localhost:${process.env.PORT ?? 4680}`;
 const later: Plugin = {
   name: 'later',
   transformIndexHtml: { order: 'post', handler: (_, { bundle }) => Object.values(bundle ?? {})
-    .filter((file) => file.type === 'chunk' && !file.isEntry)
+    .filter((file) => (file.type === 'chunk' ? !file.isEntry : file.fileName.endsWith('.js')))
     .map(({ fileName }) => ({ tag: 'link', attrs: { rel: 'later', href: `/${fileName}` }, injectTo: 'head' as const })) },
 };
 

@@ -195,6 +195,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-row[aria-current] { background: var(--press); color: var(--ink); font-weight: 550; }
 .side-count { flex: none; color: var(--ink-3); font-weight: 450; font-variant-numeric: tabular-nums; }
 .side-none { padding: 6px 8px; color: var(--ink-3); }
+.side-row > small { flex: none; font-size: 12px; color: var(--ink-3); }
 .side-group { margin-bottom: 4px; }
 .side-more { margin-top: 14px; }
 .side-new, .side-others { color: var(--ink-3); }
@@ -781,8 +782,8 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .entry-cover { --round: 9px; --soft: 4px; grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
 @media (hover: hover) { .entry:hover .entry-cover { scale: 1.03; } }
 .entry-more { top: 14px; right: -8px; }
-.entries:not([data-no-covers]) .entry-cover + .entry-more { right: 137px; }
-.entries[data-dense]:not([data-no-covers]) .entry-cover + .entry-more { right: 94px; }
+.entries:not([data-list='titles']) .entry-cover + .entry-more { right: 137px; }
+.entries[data-list='compact'] .entry-cover + .entry-more { right: 94px; }
 
 /* What somebody puts in order: its number, and what it belongs to by how far in it stands. */
 .contents { margin: 0; padding: 0; list-style: none; }
@@ -839,6 +840,10 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 [data-found] { animation: named 1.8s var(--ease); }
 @keyframes named { from, 60% { background-color: var(--accent-soft); } }
 
+.kept { max-width: 960px; margin: 0 auto; padding: 0 32px 96px; }
+.kept h2 { padding: 20px 0 6px; font-size: 13px; font-weight: 550; line-height: 20px; color: var(--ink-3); }
+.kept .tag-list { max-width: none; padding: 0; }
+
 /* What was deleted: only names, so nothing in a row leads anywhere. */
 .trash-list li { height: auto; min-height: 48px; }
 .trash-what { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-width: 0; padding: 8px 0; }
@@ -883,11 +888,12 @@ form.set-row > input.field + div { flex: none; }
 .set-who small { overflow: hidden; font-size: 13px; line-height: 19px; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .set-face { display: grid; flex: none; place-items: center; width: 34px; height: 34px; }
 .set-face > .mark { width: 34px; height: 34px; font-size: 14px; }
-button.set-row { transition: background-color var(--quick); }
-button.set-row:hover { background: var(--hover); }
-.set-box > :is(button, li):first-child, .set-box > li:first-child > button:first-child { border-radius: 12px 12px 0 0; }
-.set-box > :is(button, li):last-child, .set-box > li:last-child:not([data-open]) > button:first-child { border-radius: 0 0 12px 12px; }
-.set-box > :is(button, li):only-child:not([data-open]), .set-box > li:only-child:not([data-open]) > button { border-radius: 12px; }
+:is(button, a).set-row { transition: background-color var(--quick); }
+@media (hover: hover) { :is(button, a).set-row:hover { background: var(--hover); } }
+:is(button, a).set-row:active { background: var(--press); }
+.set-box > :is(button, a, li):first-child, .set-box > li:first-child > button:first-child { border-radius: 12px 12px 0 0; }
+.set-box > :is(button, a, li):last-child, .set-box > li:last-child:not([data-open]) > button:first-child { border-radius: 0 0 12px 12px; }
+.set-box > :is(button, a, li):only-child:not([data-open]), .set-box > li:only-child:not([data-open]) > button { border-radius: 12px; }
 :is(.set-row, .agent-top) > .icon:last-child { transition: rotate 180ms var(--ease); }
 :is(.set-row, .agent-top)[aria-expanded='true'] > .icon:last-child { rotate: 180deg; }
 .set-note { padding: 14px 16px; color: var(--ink-3); }
@@ -897,7 +903,7 @@ button.set-row:hover { background: var(--hover); }
 .set-tail .switch { width: 36px; height: 22px; border-radius: 11px; }
 .set-tail .switch span { width: 18px; height: 18px; }
 .set-tail .switch[aria-checked='true'] span { translate: 14px; }
-.choose { overflow: hidden; max-width: 240px; text-overflow: ellipsis; white-space: nowrap; }
+.choose { overflow: hidden; max-width: min(240px, 44vw); text-overflow: ellipsis; white-space: nowrap; }
 .set-none { display: flex; align-items: center; gap: 6px; }
 .set-end { padding-left: 4px; }
 .set-fold > .set-end { padding-left: 6px; }
@@ -937,17 +943,26 @@ button.set-row:hover { background: var(--hover); }
 .pic-app + .pic-app { clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%); }
 
 /* What of each post is in the list. */
-.entries[data-no-covers] .entry-cover, .entries[data-no-openings] .entry-opening, .entries[data-no-tags] .entry-tags { display: none; }
-.entries[data-dense] .entry:not(.chapter) { padding: 10px 0; row-gap: 4px; }
-.entries[data-dense] .entry[data-far] { contain-intrinsic-height: auto max(calc(24px + var(--one) + var(--two) * 0.8), var(--three) * 0.667); }
-.entries[data-no-openings] .entry[data-far] { --one: 0px; }
-.entries[data-no-tags] .entry[data-far] { --two: 0px; }
-.entries[data-no-covers] .entry[data-far] { --three: 0px; }
-.entries[data-dense] .entry:not(.chapter) .entry-title { font-size: 15.5px; line-height: 24px; }
-.entries[data-dense] .entry-date b { font-size: 19px; line-height: 22px; }
-.entries[data-dense] .entry-cover { width: 84px; height: 56px; }
-.entries[data-dense] .chapter { min-height: 34px; }
-.entries[data-dense] .entry:not(.chapter) .entry-more { top: 8px; }
+.entries[data-list='titles'] :is(.entry-cover, .entry-opening, .entry-tags) { display: none; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry:not(.chapter) { padding: 10px 0; row-gap: 4px; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry[data-far] { contain-intrinsic-height: auto max(calc(24px + var(--one) + var(--two) * 0.8), var(--three) * 0.667); }
+.entries[data-list='titles'] .entry[data-far] { --one: 0px; --two: 0px; --three: 0px; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry:not(.chapter) .entry-title { font-size: 15.5px; line-height: 24px; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry-date b { font-size: 19px; line-height: 22px; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry-cover { width: 84px; height: 56px; }
+.entries:is([data-list='compact'], [data-list='titles']) .chapter { min-height: 34px; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry:not(.chapter) .entry-more { top: 8px; }
+/* Only titles: one line for each, with how it stands at the end of it. */
+@media (min-width: 861px) {
+  .entries[data-list='titles'] .entry:not(.chapter) { grid-template: 'date text tags' / 76px minmax(0, 1fr) auto; align-items: center; gap: 0 20px; padding: 6px 0; }
+  .entries[data-list='titles'] .entry[data-far] { contain-intrinsic-height: auto 24px; }
+  .entries[data-list='titles'] .entry-date { flex-direction: row; align-items: baseline; gap: 6px; padding: 0; }
+  .entries[data-list='titles'] .entry-date b { min-width: 18px; font-size: 14px; font-weight: 450; letter-spacing: 0; }
+  .entries[data-list='titles'] .entry:not(.chapter) .entry-more { top: 3px; }
+  /* It makes room for the button. */
+  .entries[data-list='titles'] .entry:not(.chapter) .entry-foot { transition: translate 160ms var(--ease); }
+  .entries[data-list='titles'] .entry:not(.chapter):is(:hover, :focus-within, :has(> .entry-more [aria-expanded='true'])) .entry-foot { translate: -30px; }
+}
 
 /* What an agent would do, for the owner to say yes or no to. */
 .wants { margin-top: 12px; border-radius: 12px; background: var(--raise); box-shadow: 0 0 0 1px var(--line), 0 1px 2px light-dark(rgb(38 37 35 / 0.03), rgb(0 0 0 / 0.2)); }
@@ -1029,6 +1044,15 @@ button.set-row:hover { background: var(--hover); }
 .space-used > p:last-child span { display: flex; align-items: center; gap: 6px; }
 .space-used > p:last-child i { width: 8px; height: 8px; border-radius: 50%; }
 
+/* What takes the room, by space and by post. */
+.set-box:has(> .use-room) { overflow: clip; }
+.use-room > .set-row { text-align: start; }
+.use { padding-left: 44px; color: inherit; text-decoration: none; transition: background-color var(--quick); }
+a.use:hover { background: var(--hover); }
+.use .set-who b { font-weight: 450; }
+.use-size { flex: none; }
+.set-row > .emoji { flex: none; width: 16px; text-align: center; }
+
 /* Who writes here, and what each of them may do. */
 .agent-top { display: flex; align-items: center; gap: 0 12px; width: 100%; min-height: 64px; padding: 8px 14px 8px 16px; text-align: start; }
 button.agent-top:hover { background: var(--hover); }
@@ -1097,6 +1121,7 @@ button.agent-top:hover { background: var(--hover); }
 .block-page > header .wish > .code-bad { grid-column: 1 / -1; padding-bottom: 8px; }
 @media (max-width: 640px) { .block-page > header .wish { display: block; } .block-page > header .wish > .area { min-height: 40px; padding-bottom: 0; } }
 .block-page > header .line { margin-left: -10px; }
+@media (max-width: 640px) { .block-page > header .line { flex: 1 0 100%; } }
 .block-page > header .line input { height: 44px; padding: 0 10px; border-radius: 9px; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
 .block-page > header .line input:is(:hover, :focus) { background: var(--hover); }
 .block-in { display: grid; grid-area: 2 / 1; grid-template-columns: minmax(0, 1fr); gap: 32px; }
@@ -1380,7 +1405,7 @@ textarea.title::placeholder { opacity: 0.45; }
 :root[data-font='mono'] .prose { font-size: calc(var(--text) - 1px); }
 .prose > * { margin: 0 0 0.9em; }
 /* As in a book: the first line steps in, and nothing else has to tell two paragraphs apart. */
-:root[data-indent] .prose > p { text-indent: 2em; }
+:root[data-indent] .prose > p:not([style*='text-align']) { text-indent: 2em; }
 :root[data-indent] .prose > p + p { margin-top: -0.9em; }
 :root[data-indent] .prose > p:last-child { margin-bottom: 0.9em; }
 /* All but what is being written steps back. The marks of others in the text keep their own colours. */
@@ -1484,7 +1509,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-dropcursor { border-radius: 2px; background: var(--accent); }
 .ed-rest { min-height: max(160px, 30vh); cursor: text; }
 /* The last line has to come up to where the others stand. */
-:root[data-typewriter] .ed-rest { min-height: 56vh; }
+:root[data-focus]:not([data-focus='off']) .ed-rest { min-height: 56vh; }
 
 .ed-lint { position: relative; }
 .ed-lint-text { text-decoration: underline wavy color-mix(in oklab, var(--danger) 70%, transparent) 1px; text-underline-offset: 0.3em; }
@@ -1831,6 +1856,16 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .preview .spinner { grid-area: 1 / 1; }
 .preview[data-view='phone'] { padding: 20px; }
 .preview[data-view='phone'] iframe { width: min(390px, 100%); height: min(844px, 100%); border-radius: 28px; box-shadow: var(--shadow); }
+.paper { place-items: start center; overflow-y: auto; outline: none; scrollbar-gutter: stable; }
+.paper > :is(.spinner, .preview-bad) { place-self: center; }
+.setup { width: 300px; max-height: var(--room, none); padding: 6px 0; overflow-y: auto; }
+.setup > div { padding: 0 2px; }
+.setup > div + div { margin-top: 6px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--line); }
+.setup .set-row { min-height: 38px; padding: 3px 8px 3px 12px; }
+.setup .set-row > div:has(> .switch) { padding-right: 6px; }
+.setup-own { padding: 0 14px 6px 12px; }
+.paper-pages { display: grid; gap: 16px; width: 100%; max-width: 860px; padding: 20px; }
+.paper canvas { display: block; width: 100%; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(38 37 35 / 0.06); }
 .preview-bad { display: grid; justify-items: center; gap: 12px; color: var(--ink-2); }
 
 /* --- Selection bar, slash menu ------------------------------------------------------------------ */
@@ -1838,7 +1873,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .menu.ed-floating { animation: open 160ms var(--ease); }
 .ed-floating { position: absolute; top: 0; left: 0; font: 450 13px/20px var(--sans); }
 .ed-bar { display: flex; align-items: center; gap: 1px; max-width: calc(100vw - 24px); padding: 3px; border-radius: 9px; background: var(--raise); color: var(--ink-2); box-shadow: var(--shadow); animation: open 140ms var(--ease) 80ms both; }
-.ed-bar[data-mode='link'] { animation: none; }
+.ed-bar:is([data-mode='link'], [data-mode='name']) { animation: none; }
 .ed-bar button { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 14px; white-space: nowrap; }
 .ed-bar button:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 .ed-bar button[aria-pressed='true'] { background: var(--press); color: var(--ink); }
@@ -1859,7 +1894,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 
 /* --- Outline ---------------------------------------------------------------------------------------- */
 
-.outline { position: absolute; top: 0; bottom: 0; left: calc((100cqi - min(100cqi, 816px)) / -2 - 48px); display: none; width: 0; pointer-events: none; }
+.outline { position: absolute; top: 0; bottom: 0; left: calc((100cqi - min(100cqi, var(--text) * var(--measure) + 112px)) / -2 - 48px); display: none; width: 0; pointer-events: none; }
 @container page (min-width: 900px) { .outline { display: block; } }
 .outline-in { position: sticky; top: 50dvh; display: grid; align-items: center; width: max-content; translate: 0 -50%; }
 .outline-in > * { grid-area: 1 / 1; }
@@ -2225,6 +2260,14 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* Safari gives its bars the colour of what is fixed over the page, also of what is not seen. So there is none until it opens. */
   .veil { position: fixed; z-index: 55; inset: 0; background: transparent; pointer-events: none; transition: background-color 220ms; }
   .app[data-side] .veil { background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); pointer-events: auto; }
+  @media (max-width: 560px) {
+    /* Where there is no room beside it, it is a page. So nothing darker stands above and below it, where the browser's bars are. */
+    .side { right: 0; width: auto; }
+    .app[data-side] .side { box-shadow: none; }
+    .app[data-side] .veil { background: var(--ground); }
+    .veil .tint { background-color: var(--ground); }
+  }
+  .app:not([data-side]) .veil .tint { background-color: var(--page); }
   /* One sheet of paper from edge to edge, behind the browser's bars too. It scrolls as a whole, so that they draw back. */
   html { background: var(--page); scroll-padding-top: calc(var(--head) + 12px); }
   body { background: var(--page); }
@@ -2270,6 +2313,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* Without room for all of it, only what comes before the comma. The rest is a tap away. */
   .find-in { width: calc(100% - 16px); max-width: none; margin: 8px 8px 0; }
   .find-line input { font-size: 16px; }
+  /* All of it is within reach, however narrow the screen: nothing in it can be scrolled to. */
+  .ed-bar:not([data-mode='link']) { width: 440px; }
+  .ed-bar:not([data-mode='link']) > * { flex: 1 1 0; min-width: 0; }
+  .ed-bar:not([data-mode='link']) > .ed-bar-line { flex: none; margin: 0 2px; }
+  .ed-bar:not([data-mode='link']) button { width: 100%; min-width: 0; padding: 0; }
+  .ed-bar-kind .icon:last-child { display: none; }
   .kept { flex: 0 1 auto; min-width: 0; overflow: hidden; }
   .kept > span { min-width: 0; }
   .kept-word { display: flex; flex-wrap: wrap; height: 1lh; overflow: hidden; white-space: pre; }
@@ -2402,9 +2451,20 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* There is room for one step up. */
   .path > :not(:last-child) { display: none; }
   .sets { gap: 28px; padding: 6px 20px calc(72px + var(--foot)); }
+  /* All of them, on a page of their own. */
+  .sets-all .side-search { height: 42px; margin: -8px 0 -4px; padding: 0 12px; border-radius: 11px; }
+  .sets-all .set-face { width: 44px; height: 44px; }
+  .sets-all .set-tall { min-height: 72px; }
+  .sets-all .set-row { font-size: 15px; }
+  .sets-all > ul { border-radius: 12px; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+  .sets-all > ul > li + li { box-shadow: inset 0 1px 0 var(--line); }
+  .sets-all .side-row { width: 100%; height: 52px; padding: 0 16px; gap: 12px; font-size: 15px; color: var(--ink); }
+  .sets-all .side-row:not(:active) { background: none; }
+  .sets-all .side-none { padding: 15px 16px; }
   .sets h1 { min-height: 44px; margin-bottom: -4px; padding-left: 0; font-size: 28px; font-weight: 650; line-height: 36px; letter-spacing: -.015em; }
   .trash-what { display: grid; }
   .tag-list { padding: 6px 20px calc(72px + var(--foot)); }
+  .kept { padding: 0 20px calc(72px + var(--foot)); }
   .set-row:not(.set-tall, .site-top) { min-height: 56px; }
   .blocks .pics { --in-row: 2; }
   .set-row .button { height: 38px; }
@@ -2467,7 +2527,11 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .prop-name { min-height: 38px; }
   .prop-tall .prop-name { min-height: 26px; }
   .chip { height: 32px; }
-  .ed-bar button { min-width: 40px; height: 40px; }
+  /* All of them in one row on the narrowest phone: each is a little narrower, and what opens a menu goes without its arrow. */
+  .ed-bar button { min-width: min(40px, calc((100vw - 64px) / 11)); height: 40px; padding: 0; }
+  .ed-bar form button { padding: 0 10px; }
+  .ed-bar-kind .icon:last-child { display: none; }
+  .ed-bar-line { margin: 0 2px; }
   /* Nothing hovers here, so what waits for a pointer cannot. */
   .credit .button { opacity: 1; }
   .cover .ed-tools { opacity: 1; visibility: visible; }

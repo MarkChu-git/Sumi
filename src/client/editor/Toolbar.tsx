@@ -7,7 +7,8 @@ import * as React from 'react';
 import { LINED } from '#core/shared/text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '../icons.tsx';
-import { Menu, Pop, useTip } from '../ui/ui.tsx';
+import { Menu, Pop, useTip, type MenuItem } from '../ui/ui.tsx';
+import { alignAt, setAlign, SIDES } from './align.ts';
 import { useFloating } from './floating.ts';
 import { find, type Targets } from './posts.ts';
 import { BOXES, Glyph, kindAt, LISTS, TEXTS, turnInto } from './menu.ts';
@@ -133,7 +134,49 @@ function LinkField({ editor, targets, onDone }: { editor: Editor; targets: Targe
   );
 }
 
-function BarButton({ label, shortcut, on, onClick, children }: { label: string; shortcut: string; on: boolean; onClick: () => void; children: React.ReactNode }) {
+/** What the chosen part is to be kept as. A name that is there already is written over. */
+export interface Keep { name: () => string; isTaken: (name: string) => boolean; keep: (name: string) => void }
+function NameField({ editor, keep, onDone }: { editor: Editor; keep: Keep; onDone: () => void }) {
+  const [name, setName] = React.useState(keep.name);
+  const input = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    input.current?.focus({ preventScroll: true });
+    input.current?.select();
+  }, []);
+  const back = () => { editor.commands.focus(); onDone(); };
+  return (
+    <form
+      className="ed-link"
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) onDone(); }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (name.trim()) keep.keep(name.trim());
+        back();
+      }}
+    >
+      <div className="ed-link-row">
+        <input
+          ref={input}
+          value={name}
+          maxLength={200}
+          placeholder={t('Name of the snippet')}
+          aria-label={t('Name of the snippet')}
+          autoComplete="off" data-1p-ignore=""
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            back();
+          }}
+        />
+        <button type="submit" disabled={!name.trim()}>{keep.isTaken(name) ? t('Replace@snippet') : t('Save')}</button>
+      </div>
+    </form>
+  );
+}
+
+function BarButton({ label, shortcut, on, onClick, children }: { label: string; shortcut?: string; on: boolean; onClick: () => void; children: React.ReactNode }) {
   const { props, tip } = useTip(label, shortcut);
   return <><button type="button" aria-label={label} aria-pressed={on} onClick={onClick} {...props}>{children}</button>{tip}</>;
 }
@@ -141,11 +184,14 @@ function BarButton({ label, shortcut, on, onClick, children }: { label: string; 
 export interface ToolbarHandle {
   /** ⌘K: true when there is something here to link. */
   editLink: () => boolean;
+  /** Asks for a name to keep what is chosen under. */
+  keepSnippet: () => void;
 }
 
-export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor; targets: Targets; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
+/** `quiet`: it only comes for what is asked for: a link, or the name of a snippet. */
+export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { editor: Editor; quiet?: boolean; /** Left out where nothing can be kept. */ keep?: Keep; targets: Targets; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
   const [held, setHeld] = React.useState(false);
-  const [mode, setMode] = React.useState<'marks' | 'link'>('marks');
+  const [mode, setMode] = React.useState<'marks' | 'link' | 'name'>('marks');
   /** Which of the two menus is open. The text has no focus then, and keeps its selection. */
   const [menu, setMenu] = React.useState<'text' | 'list' | null>(null);
   const [dismissed, setDismissed] = React.useState(false);
@@ -161,6 +207,7 @@ export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor;
         from: selection.from,
         to: selection.to,
         kind: kindAt(ed),
+        align: alignAt(ed.state),
         caption: LINED.has(selection.$from.parent.type.name),
         plain: selection.$from.parent.type.spec.marks === '',
         bold: ed.isActive('bold'),
@@ -194,7 +241,6 @@ export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor;
 
   React.useEffect(() => {
     setDismissed(false);
-    setMode((previous) => (previous === 'link' ? previous : 'marks'));
   }, [now.from, now.to]);
 
   React.useImperativeHandle(handle, () => ({
@@ -204,12 +250,14 @@ export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor;
       setMode('link');
       return true;
     },
+    keepSnippet: () => { setDismissed(false); setMode('name'); },
   }), [now.text, now.link]);
 
-  const open = mode === 'link' || (now.text && !now.plain && !held && !dismissed && (now.focused || menu !== null));
+  const asks = mode !== 'marks';
+  const open = asks || (!quiet && now.text && !now.plain && !held && !dismissed && (now.focused || menu !== null));
 
   React.useEffect(() => {
-    if (!open || mode === 'link') return;
+    if (!open || asks) return;
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       // A menu closes on its own; the bar goes with the next one.
@@ -217,7 +265,7 @@ export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor;
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
-  }, [open, mode, menu]);
+  }, [open, asks, menu]);
 
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const bar = useFloating<HTMLDivElement>({
@@ -226,7 +274,7 @@ export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor;
     // On a phone the system's own copy menu takes the space above.
     placement: coarse ? 'bottom' : 'top',
     gap: 8,
-    watch: `${now.from}:${now.to}:${mode === 'link'}`,
+    watch: `${now.from}:${now.to}:${mode}`,
     anchor: () => {
       const { from, to } = editor.state.selection;
       return posToDOMRect(editor.view, from, to);
@@ -239,7 +287,12 @@ export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor;
     <BarButton label={label} shortcut={shortcut} on={now[id]} onClick={() => editor.chain().focus().toggleMark(id).run()}>{face}</BarButton>
   );
 
-  const turns = (name: 'text' | 'list', label: string, face: React.ReactNode, of: (typeof TEXTS)[]) => (
+  const side = SIDES.find(({ align }) => align === now.align);
+  const sides: MenuItem[] = !side ? [] : [{
+    id: 'align', label: t('Align'), icon: side.icon, apart: true,
+    more: SIDES.map(({ id, label, icon, align }) => ({ id, label, icon, checked: align === now.align, run: () => { setAlign(editor, align); editor.view.focus(); } })),
+  }];
+  const turns = (name: 'text' | 'list', label: string, face: React.ReactNode, of: (typeof TEXTS)[], more: MenuItem[] = []) => (
     <Pop
       label={label}
       className="ed-bar-menu"
@@ -250,9 +303,9 @@ export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor;
       {(close) => (
         <Menu
           onDone={close}
-          items={of.flatMap((part, at) => part.map((turn, row) => ({
+          items={[...of.flatMap((part, at) => part.map((turn, row) => ({
             id: turn.id, label: turn.label, icon: turn.icon, hint: turn.hint, checked: turn.id === now.kind, apart: at > 0 && row === 0, run: () => turnInto(editor, turn, now.kind),
-          })))}
+          }))), ...more]}
         />
       )}
     </Pop>
@@ -270,13 +323,13 @@ export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor;
         if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
       }}
     >
-      {mode === 'link' ? (
+      {mode === 'name' && keep ? <NameField editor={editor} keep={keep} onDone={() => setMode('marks')} /> : mode === 'link' ? (
         <LinkField editor={editor} targets={targets} onDone={() => setMode('marks')} />
       ) : (
         <>
           {!now.caption && (
             <>
-              {turns('text', t('Text style'), <Glyph>Aa</Glyph>, [TEXTS, BOXES])}
+              {turns('text', t('Text style'), <Glyph>Aa</Glyph>, [TEXTS, BOXES], sides)}
               {turns('list', t('List'), <Icon name={now.kind === 'ordered' ? 'ordered' : now.kind === 'task' ? 'task' : 'bullet'} />, [LISTS])}
               <i className="ed-bar-line" />
             </>
@@ -290,6 +343,7 @@ export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor;
           <i className="ed-bar-line" />
           <BarButton label={t('Link')} shortcut="⌘K" on={now.link} onClick={() => setMode('link')}><Icon name="link" /></BarButton>
           {onRemark && <BarButton label={t('Comment@margin')} shortcut="⌘⌥M" on={false} onClick={onRemark}><Icon name="comment" /></BarButton>}
+          {keep && !now.caption && <BarButton label={t('Save as snippet')} on={false} onClick={() => setMode('name')}><Icon name="snippet" /></BarButton>}
         </>
       )}
     </div>

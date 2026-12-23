@@ -13,6 +13,7 @@ import { addressOf, go, openPost, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { isNote, lastIn, moveTo, notesIn, openTo, place as put, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
 import { deferItems, stageItems } from './stage.tsx';
+import { keepAsTemplate, newAs } from './templates.ts';
 import { sure } from './ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
 import { canGoBack, goBackHere, remove, undoing } from './undo.ts';
@@ -69,7 +70,7 @@ export async function removePost(world: World, post: Post): Promise<void> {
     }
   }
   const here = openPost() === post.id;
-  if (here) go(post.under ? to.post(post.under) : to.shelf('all', post.space));
+  if (here) go(post.keptAs ? to.templates() : post.under ? to.post(post.under) : to.shelf('all', post.space));
   // The server takes those under it along.
   const along = below(sync.posts, post.id).map(({ id }) => id);
   remove(sync, 'post', post.id, {
@@ -119,20 +120,34 @@ export const takeTitling = (post: string): boolean => {
   return mine;
 };
 
+/** Its title is there already, and is to be written over. */
+export const toName = (post: string): void => { naming = post; };
+
 /** What each of them takes. The others are for whoever can see the post. */
 const TAKES: Record<string, Permission | Ability> = {
-  name: 'write', undo: 'write', redo: 'write', under: 'write', move: 'write', back: 'write', status: 'write', defer: 'write', archive: 'write', pin: 'write', hide: 'write', show: 'write', down: 'publish', delete: 'delete',
+  name: 'write', undo: 'write', redo: 'write', under: 'write', move: 'write', back: 'write', status: 'write', defer: 'write', archive: 'write', pin: 'write', hide: 'write', show: 'write', down: 'publish', delete: 'delete', template: 'write',
 };
 /** What has to do with where it is, which somebody it was shared with alone is not told of. */
 const PLACED = new Set(['under', 'move', 'back', 'defer', 'archive', 'pin', 'hide', 'show', 'copy']);
 type Here = { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void; /** Left out where the text is not in sight. */ onFind?: () => void };
 
+/** Laid out here. Where that cannot be done, or a letter would be missing, the browser prints it. */
+export async function takePdf(post: Post, lang: string): Promise<void> {
+  const hush = say(t('Making the PDF…'), { stays: true });
+  const { makePdf } = await import('./paper/paper.ts');
+  const made = await makePdf(post.id, lang).catch((error: unknown) => { console.error('pdf', error); return null; });
+  hush();
+  if (made && !made.lacks) { save(new Blob([made.pdf], { type: 'application/pdf' }), `${titleOf(post, lang).replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').trim().slice(0, 80) || 'untitled'}.pdf`); return; }
+  say(t('Print to save it as a PDF'), { action: { label: t('Print'), run: () => void window.open(`/api/export/${post.id}?as=pdf&lang=${encodeURIComponent(lang)}`, '_blank') } });
+}
+
 /** As a file, in the language that is in sight. Markdown has all of them. */
 const exportItems = (post: Post, lang = post.lang): MenuItem[] => {
   const as = (kind: string) => `/api/export/${post.id}?as=${kind}&lang=${encodeURIComponent(lang)}`;
   return [
-    { id: 'pdf', label: 'PDF', run: () => void window.open(as('pdf'), '_blank') },
+    { id: 'pdf', label: 'PDF', run: () => void takePdf(post, lang) },
     { id: 'word', label: 'Word', run: () => download(as('word')) },
+    { id: 'typst', label: 'Typst', run: () => download(as('typst')) },
     { id: 'markdown', label: 'Markdown', run: () => download(`/api/export/${post.id}`) },
   ];
 };
@@ -169,6 +184,20 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
   const goes = [...order, ...elsewhere];
   const move: MenuItem[] = !goes.length ? [] : [{ id: 'move', label: order.length ? t('Move') : t('Move to'), icon: 'folder', keys: KEYS.move, apart: true, more: goes }];
   const name: MenuItem = { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: here?.onName ?? (() => { naming = post.id; go(place); }) };
+  if (post.keptAs) {
+    return [
+      ...(here ? [] : [
+        { id: 'edit', label: t('Open'), icon: 'posts', keys: KEYS.open, run: () => go(place) },
+        { id: 'tab', label: t('Open in new tab'), icon: 'apart', keys: KEYS.tab, run: () => void window.open(addressOf(place), '_blank') },
+      ] satisfies MenuItem[]),
+      { ...name, apart: !here },
+      ...(post.keptAs === 'template' && openTo(world).length ? [{ id: 'begin', label: t('New from this'), icon: 'compose', run: () => void newAs(world, post) }] satisfies MenuItem[] : []),
+      ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
+      ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
+      { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removePost(world, post) },
+    ];
+  }
+  const again: MenuItem = { id: 'template', label: t('Save as template'), icon: 'template', run: () => void keepAsTemplate(world, post) };
   if (note) {
     return [
       ...(here ? [] : [
@@ -177,9 +206,10 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
       ] satisfies MenuItem[]),
       { ...name, apart: !here },
       ...under,
-      ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
+      ...(here?.onFind ? [{ id: 'find', label: allows(world, 'write', post) ? t('Find@menu') : t('Find'), icon: 'search', keys: KEYS.find, tile: true, run: here.onFind }] satisfies MenuItem[] : []),
     ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
       { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
+      again,
       ...(steps && !post.archivedAt ? [{ id: 'status', label: t('Status'), icon: 'done', keys: KEYS.status, apart: true, more: stageItems(world, post) }] satisfies MenuItem[] : []),
       ...move,
       post.archivedAt
@@ -197,9 +227,10 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     ...under,
     { id: 'copy', label: t('Copy link'), icon: 'link', keys: KEYS.copy, disabled: !post.slug, run: () => void copyUrl(world, post, here?.lang) },
     ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', keys: KEYS.page, run: () => void window.open(publicUrl(world, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
-    ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
+    ...(here?.onFind ? [{ id: 'find', label: allows(world, 'write', post) ? t('Find@menu') : t('Find'), icon: 'search', keys: KEYS.find, tile: true, run: here.onFind }] satisfies MenuItem[] : []),
     ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
     { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
+    again,
     ...(post.live || post.archivedAt ? [] : [
       ...(steps ? [{ id: 'status', label: t('Status'), icon: 'done', keys: KEYS.status, apart: true, more: stageItems(world, post) }] satisfies MenuItem[] : []),
       { id: 'defer', label: t('Defer'), icon: 'clock', keys: KEYS.defer, apart: !steps, more: deferItems(world, post) },

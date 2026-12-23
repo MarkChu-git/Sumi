@@ -2,6 +2,7 @@ import { Extension } from '@tiptap/core';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 
 import { isShownFirst, openPost, router } from '../route.ts';
+import { alignAt, setAlign } from './align.ts';
 import { moveBlock } from './blocks.ts';
 
 export interface KeysOptions {
@@ -33,7 +34,8 @@ export const Keys = Extension.create<KeysOptions>({
       Backspace: () => {
         const { $from, empty } = this.editor.state.selection;
         if (!empty || $from.parentOffset > 0) return false;
-        // One step at a time: a heading becomes text, a quoted line leaves the quote.
+        // One step at a time: a line goes back to the usual side, a heading becomes text, a quoted line leaves the quote.
+        if (alignAt(this.editor.state) && !this.editor.isActive('table')) return setAlign(this.editor, null);
         if ($from.parent.type.name === 'heading') return this.editor.commands.setParagraph();
         if ($from.depth > 1 && $from.node(-1).type.name === 'blockquote' && $from.index(-1) === 0) {
           return this.editor.commands.lift('blockquote');

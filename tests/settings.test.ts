@@ -52,12 +52,18 @@ async function agent(name: string, leave: object) {
 
 test('only what is known and good is taken in', () => {
   expect(prefsTrouble({ size: 18, leading: 1.4, font: null, accent: '#4c62b8', opens: 'new', author: null })).toBeNull();
-  for (const [name, value] of [['size', 40], ['size', '18'], ['size', Number.NaN], ['leading', 1], ['font', 'comic'], ['accent', 'red'], ['opens', 'settings'], ['dense', 1], ['author', ''], ['colour', 'x'], ['constructor', true]] as const) {
+  for (const [name, value] of [['size', 40], ['size', '18'], ['size', Number.NaN], ['leading', 1], ['font', 'comic'], ['accent', 'red'], ['opens', 'settings'], ['list', 1], ['dense', true], ['author', ''], ['colour', 'x'], ['constructor', true]] as const) {
     expect([name, prefsTrouble({ [name]: value })]).toEqual([name, expect.stringContaining(name)]);
   }
   // Kept by a version that knew other things, or by hand.
-  expect(readPrefs({ size: 20, focus: 'word', gone: 1, dense: true })).toEqual({ ...NEW_PREFS, size: 20, dense: true });
+  expect(readPrefs({ size: 20, focus: 'word', gone: 1 })).toEqual({ ...NEW_PREFS, size: 20 });
+  for (const [before, now] of [
+    [{ dense: true, tags: false }, { list: 'compact' }], [{ covers: false }, { list: 'compact' }], [{ covers: false, openings: false }, { list: 'titles' }], [{ dense: true, list: 'full' }, { list: 'full' }],
+    [{ typewriter: true }, { focus: 'typewriter' }], [{ typewriter: true, focus: 'off' }, { focus: 'typewriter' }], [{ typewriter: true, focus: 'sentence' }, { focus: 'sentence' }], [{ typewriter: false }, {}],
+  ] as const) expect([before, readPrefs(before)]).toEqual([before, { ...NEW_PREFS, ...now }]);
   for (const nothing of [null, undefined, 'x', 3, []]) expect(readPrefs(nothing)).toEqual(NEW_PREFS);
+  expect(prefsTrouble({ hidden: ['drafts', 'demo-notes'], desk: { theme: 'dark', 'width:side': '264' }, touch: {} })).toBeNull();
+  for (const set of [{ hidden: 'drafts' }, { hidden: [1] }, { hidden: [''] }, { desk: [] }, { desk: { folds: 'x' } }, { desk: { theme: 1 } }, { touch: { theme: '<b>' } }]) expect(prefsTrouble(set)).not.toBeNull();
 });
 
 test('each has their own, and every page of theirs hears of it', async () => {
@@ -66,9 +72,9 @@ test('each has their own, and every page of theirs hears of it', async () => {
   expect(one.likes()).toEqual(NEW_PREFS);
   expect((await call('PATCH', 'account/prefs', { size: 19, focus: 'sentence' })).status).toBe(200);
   await until(() => one.likes()!.size === 19 && two.likes()!.size === 19);
-  expect((await call('PATCH', 'account/prefs', { font: 'kai', dense: true }, guest.cookie)).status).toBe(200);
-  await until(() => theirs.likes()!.dense);
-  expect(theirs.likes()).toEqual({ ...NEW_PREFS, font: 'kai', dense: true });
+  expect((await call('PATCH', 'account/prefs', { font: 'kai', list: 'compact' }, guest.cookie)).status).toBe(200);
+  await until(() => theirs.likes()!.list === 'compact');
+  expect(theirs.likes()).toEqual({ ...NEW_PREFS, font: 'kai', list: 'compact' });
   expect(two.likes()).toEqual({ ...NEW_PREFS, size: 19, focus: 'sentence' });
 
   // One wrong thing and none of it is done.
@@ -88,12 +94,13 @@ test('an agent can set it for the owner, with leave and for the whole library', 
   const wren = await agent('Wren', { may: 'publish' });
   const { can_set: properties } = await wren('tools/call', { name: 'read', arguments: { setup: 'preferences' } });
   // Every one of them has a name there.
-  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length);
-  const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, list_covers: false } });
-  expect(now).toMatchObject({ text_size: 17, list_covers: false, focus: 'sentence' });
+  // Without what is remembered by itself: `desk`, `touch`, `folds` and `recent`.
+  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 4);
+  const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, post_list: 'titles' } });
+  expect(now).toMatchObject({ text_size: 17, post_list: 'titles', focus: 'sentence' });
   expect(Object.keys(now).sort()).toEqual(Object.keys(properties).sort());
   const owner = await page();
-  expect(owner.likes()).toMatchObject({ size: 17, covers: false, focus: 'sentence' } satisfies Partial<Prefs>);
+  expect(owner.likes()).toMatchObject({ size: 17, list: 'titles', focus: 'sentence' } satisfies Partial<Prefs>);
   owner.close();
   expect(await wren('tools/call', { name: 'set_preferences', arguments: { line_height: 9 } })).toContain('1.4 to 2.2');
 

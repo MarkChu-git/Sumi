@@ -44,8 +44,23 @@ A post whose address is taken is skipped, so the same file can be brought in aga
 
 A single post: `⇧E`, or **Export** in its menu.
 
-- **PDF** opens the pages in a new tab and asks to print them. Choose Save as PDF as the printer. On an iPhone or iPad, open Share in the print sheet and save it to Files.
+- **PDF** is made in your browser and saved. A text with letters the PDF would lack, such as Arabic or Korean, is offered for printing instead: choose Save as PDF as the printer. On an iPhone or iPad, open Share in the print sheet and save it to Files.
 - **Word** gives a document whose headings, footnotes, tables and formulas can be edited in Word. A film, a recording or a widget becomes a link or words.
+- **Typst** gives the source of the same pages, in a zip with its pictures if there are any. Open `main.typ` in Typst and go on from there.
 - **Markdown** gives a zip with the text in every language, its fields on top and its pictures beside it. This one can be read back in.
 
-The language you are looking at is the one that is exported to PDF and Word. All three need a connection. On Cloudflare, WebP pictures are left out of Word.
+The language you are looking at is the one that is exported to PDF, Word and Typst. All of them need a connection. On Cloudflare, WebP pictures are left out of Word.
+
+## See the pages while you write
+
+Open the preview with `⌘⇧E` and choose **PDF**. The pages stand next to the text and follow what you type. A note has only this preview.
+
+The pages are laid out by [Typst](https://typst.app), in your browser. The first time it fetches about 12 MB, which are kept for the next.
+
+## Set up the pages
+
+The sliders beside **PDF** open **Page setup**: paper size, margins, columns, font, font size, line spacing, numbered headings, a title page, contents, header and footer. It belongs to the text, and Word has it too.
+
+A header or footer of your own can hold `{title}`, `{author}`, `{date}`, `{page}` and `{pages}`. A `|` parts what stands left and right, as in `{author} | {title}`; with two of them there is a middle. The header begins on the second page.
+
+Word fills in the page numbers of the contents when it opens the file and asks to update its fields.
