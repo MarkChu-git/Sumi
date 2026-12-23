@@ -77,7 +77,7 @@ export const Keys = ({ of }: { of: string }) => (
       <React.Fragment key={at}>
         {at > 0 && <span className="caps-then">{t('then')}</span>}
         {keys(step).match(/Ctrl|Shift|Alt|Esc|\S/gu)?.map((key, index) => (
-          <kbd key={index} data-hold={HELD[key]}>{SIGNS[key] ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SIGNS[key]} /></svg><span className="unseen">{key}</span></> : key}</kbd>
+          <kbd key={index} data-hold={HELD[key]} data-word={key.length > 1 && !SIGNS[key] ? '' : undefined}>{SIGNS[key] ? <><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SIGNS[key]} /></svg><span className="unseen">{key}</span></> : key}</kbd>
         ))}
       </React.Fragment>
     ))}
