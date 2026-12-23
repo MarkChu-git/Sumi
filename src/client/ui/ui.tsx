@@ -230,10 +230,10 @@ const edgeOf = (panel: HTMLElement, back: boolean) => {
 const hungOn = new WeakMap<Element, HTMLElement>();
 
 /**
- * What Safari on a phone takes the colour of the bar at the top from: what is fixed there, but for what
- * is seen through, as anything that darkens the page. So this carries the darkened colour, and draws nothing.
+ * What Safari on a phone takes the colour of its bars from: what is fixed at the top and at the bottom, but for
+ * what is seen through, as anything that darkens the page. So these carry the darkened colour, and draw nothing.
  */
-export const Tint = () => <i className="tint" aria-hidden="true" />;
+export const Tint = () => <><i className="tint" aria-hidden="true" /><i className="tint tint-low" aria-hidden="true" /></>;
 
 /** On a phone, what darkens the page under a sheet. */
 function Shade() {

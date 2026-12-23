@@ -2308,10 +2308,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* What opens comes up from below, over the whole width, with a grip to pull it down by. */
   /* The page, darkened. */
   .tint { position: fixed; top: 0; right: 0; left: 0; display: block; height: max(12px, env(safe-area-inset-top)); background-color: light-dark(#d8d8d7, #0e0e0d); background-clip: text; pointer-events: none; }
+  .tint-low { top: auto; bottom: 0; height: 12px; }
+  /* The panel lies there. It is not fixed by itself, so Safari takes its colour from here. */
+  .under .tint-low { z-index: 4; background-color: var(--page); }
   .dialog-history .tint { background-color: var(--page); }
-  /* Behind Safari's own bar too, which it does not count as a part of the screen while there is a keyboard. */
-  .shade { position: fixed; z-index: 69; inset: 0 0 -160px; background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); animation: appear 200ms; }
-  .dialog::backdrop { inset: 0 0 -160px; height: auto; background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); }
+  .shade { position: fixed; z-index: 69; inset: 0; background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); animation: appear 200ms; }
+  .dialog::backdrop { background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); }
   :root[data-keys] .hang { box-shadow: 0 160px 0 var(--sheet, var(--raise)); }
   .hang { z-index: 70; top: auto !important; bottom: var(--low); left: 0 !important; right: 0; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall)); padding: 18px 8px calc(8px + var(--foot)); overflow: hidden auto; overscroll-behavior: none; border-radius: 18px 18px 0 0; box-shadow: none; animation: sheet-in 280ms var(--ease); touch-action: pan-y; }
   /* One that asks something keeps more from its edges than a list of rows. */

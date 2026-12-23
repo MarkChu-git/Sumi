@@ -113,7 +113,9 @@ export function watchKeyboard(): void {
     // Whoever leaves a field for a button must still find it where it was, so nothing moves before the keyboard has gone.
     const keys = there ? had.keys || field !== null || at instanceof HTMLIFrameElement : field !== null && now() < comes;
     const over = hidden > LEAST_PX || (keys && hidden > 1);
-    const by = over ? Math.max(0, seen.offsetTop) : 0;
+    // With the field left, the page goes back at once, and Safari tells of the push until the keyboard has gone.
+    const old = flow && !field && Math.abs(seen.pageTop - window.scrollY) > 1;
+    const by = over && !old ? Math.max(0, seen.offsetTop) : 0;
     if (by !== pushed.by) { pushed = { by, since: now() }; if (flow) window.setTimeout(look, STEADY_MS); }
     const high = flow && by && now() - pushed.since < STEADY_MS - 1 ? had.high : by;
     const fits = over && !flow;
@@ -122,7 +124,6 @@ export function watchKeyboard(): void {
     const [before, room] = [had, next.keys !== had.keys || (keys && next.seen !== had.seen)];
     had = next;
     if (room) window.dispatchEvent(new Event(ROOM));
-    if (before.keys && !keys) redraw();
     page.toggleAttribute('data-keys', keys);
     for (const [name, value] of [['--high', high], ['--low', next.low]] as const) {
       if (over) page.style.setProperty(name, `${value}px`); else page.style.removeProperty(name);
@@ -152,14 +153,8 @@ export function watchKeyboard(): void {
     gone = window.setTimeout(() => { if (!takesLetters(document.activeElement) && seen.scale <= 1.01) rest = seen.height; look(); }, GONE_MS);
   };
 
-  // While there is a keyboard Safari scrolls to the caret and leaves the line at the top undrawn, though it is there,
-  // and once it has gone, what was behind it. Both are drawn again when they move, be it by a pixel.
-  const redraw = () => {
-    if (!isPhoneSafari() || scrollerOf(document.body) !== page) return;
-    const { scrollX: x, scrollY: y } = window;
-    window.scrollTo({ left: x, top: y > 0 ? y - 1 : 1, behavior: 'instant' });
-    requestAnimationFrame(() => window.scrollTo({ left: x, top: y, behavior: 'instant' }));
-  };
+  // While there is a keyboard Safari scrolls to the caret and leaves the line at the top undrawn, though it is there.
+  // It is drawn again when it moves, be it by a pixel.
   const nudge = () => {
     window.clearTimeout(settled);
     if (!had.keys || !flow || !isPhoneSafari()) return;
@@ -170,6 +165,7 @@ export function watchKeyboard(): void {
   };
   window.addEventListener('scroll', () => {
     if (stays !== null && Math.abs(window.scrollY - stays) > 1) window.scrollTo({ top: stays, behavior: 'instant' });
+    if (had.high) soon();
     nudge();
   }, { passive: true });
 

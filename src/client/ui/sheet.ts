@@ -64,7 +64,10 @@ export function usePulled(sheet: React.RefObject<HTMLElement | null>, close: () 
 const PRESS_MS = 600;
 /** The tap beside a sheet closes it, and does nothing to what lies there. */
 export function swallowTap(): void {
-  const stop = (event: Event) => { event.preventDefault(); event.stopPropagation(); };
-  document.addEventListener('click', stop, { capture: true, once: true });
-  window.setTimeout(() => document.removeEventListener('click', stop, { capture: true }), PRESS_MS);
+  const stop = (event: Event) => { event.preventDefault(); event.stopPropagation(); done(); };
+  const done = () => { document.removeEventListener('click', stop, true); document.removeEventListener('pointerdown', done, true); };
+  document.addEventListener('click', stop, true);
+  // The next tap is meant.
+  document.addEventListener('pointerdown', done, true);
+  window.setTimeout(done, PRESS_MS);
 }

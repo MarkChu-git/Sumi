@@ -64,6 +64,13 @@ export const router = createRouter({
   stringifySearch: ({ text }) => text ?? '',
 });
 declare module '@tanstack/react-router' { interface Register { router: typeof router } }
+// Safari on a phone shows the page before under a finger that swipes back, but a blank one where the router alone
+// says how far down it was. Both know, and say the same. The router takes it back when a page is shown again.
+if (globalThis.CSS?.supports('-webkit-touch-callout', 'none')) {
+  const share = () => { history.scrollRestoration = 'auto'; };
+  share();
+  window.addEventListener('pageshow', share);
+}
 
 /** A place in the app, for a link to lead to. */
 export type Place = LinkOptions;
@@ -142,11 +149,13 @@ let listed = Number(globalThis.sessionStorage?.getItem(LISTED) ?? -1);
 /** How many steps into the app this is. A place that took the place of another is no step. */
 const stepsIn = () => router.history.location.state.__TSR_index;
 router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
-  const from = fromLocation?.pathname;
-  const isList = from !== undefined && toLocation.pathname.startsWith('/p/') && !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(from);
-  listed = isList ? fromLocation!.state.__TSR_index : -1;
+  // The first one is told too, with nothing before it.
+  if (!fromLocation) return;
+  const from = fromLocation.pathname;
+  const isList = toLocation.pathname.startsWith('/p/') && !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(from);
+  listed = isList ? fromLocation.state.__TSR_index : -1;
   sessionStorage.setItem(LISTED, String(listed));
-  if (!from || from.startsWith('/docs')) return;
+  if (from.startsWith('/docs')) return;
   before.docs = from;
   if (!from.startsWith('/settings')) before.settings = from;
 });
