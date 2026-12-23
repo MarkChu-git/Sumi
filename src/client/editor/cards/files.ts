@@ -7,7 +7,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { endingOf, PAPERS, titleFrom } from '../../../shared/attachments.ts';
 import { t } from '../../../shared/words.ts';
 import { insertBlock } from '../blocks.ts';
-import { isHeic, whyNot } from '../../sync/files.ts';
+import { isPicture, whyNot } from '../../sync/files.ts';
 
 export interface FilesOptions {
   /** Each takes a file in and gives the attributes to show it by. */
@@ -20,7 +20,7 @@ export interface FilesOptions {
   onTrouble: (message: string) => void;
 }
 
-const kindOf = ({ name, type }: File) => (type.match(/^(image|video|audio)\//u)?.[1] ?? (isHeic({ name, type }) ? 'image' : PAPERS[endingOf(name)] && 'paper')) as 'image' | 'video' | 'audio' | 'paper' | undefined;
+const kindOf = ({ name, type }: File) => (isPicture({ name, type }) ? 'image' : type.match(/^(video|audio)\//u)?.[1] ?? (PAPERS[endingOf(name)] && 'paper')) as 'image' | 'video' | 'audio' | 'paper' | undefined;
 const isCode = ({ name, type }: File) => /\.(?:jsx|tsx|html?)$/iu.test(name) || type === 'text/html';
 const known = (list: FileList | undefined | null) => [...(list ?? [])].filter((file) => kindOf(file) || isCode(file));
 /** A drawing that does something is no picture. */

@@ -37,7 +37,7 @@ const whoIs = ({ person }: Me) => person?.id ?? 'owner';
 /** Opened by an app that wants in. The library stays closed behind it. */
 const asksIn = window.location.pathname === '/authorize';
 
-async function openWorld(library: Library): Promise<World> {
+async function openWorld(library: Library, entered = false): Promise<World> {
   const reader = makeReader(library);
   const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`, mender(reader.schema), library.person?.id);
   sync.onPrefs(hearPrefs);
@@ -46,7 +46,7 @@ async function openWorld(library: Library): Promise<World> {
   // Markup kept from an import becomes blocks as soon as there are blocks for it.
   void import('./outside/turn.ts').then(({ keepTurning }) => keepTurning(world));
   await Promise.all([world.glimpses.ready, writeIn(prefs().font ?? sync.settings.font)]);
-  openFirst(world);
+  await openFirst(world, entered);
   return world;
 }
 
@@ -90,7 +90,7 @@ function Root() {
     if (!answer) return;
     if (!answer.in || isNew(answer)) return stop(answer);
     keep(answer);
-    setWorld(await openWorld(answer as Library));
+    setWorld(await openWorld(answer as Library, true));
     letIn();
   }, []);
   const [broken, setBroken] = React.useState<{ why: unknown } | null>(null);
