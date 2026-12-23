@@ -11,6 +11,7 @@ import type { Offer } from './agents.ts';
 import { TRASH_DAYS } from '../shared/model.ts';
 import { Mistake } from './mistake.ts';
 import { flag, list, string, type Input } from './tool.ts';
+import type { News } from './wants.ts';
 
 /** One operation, as it is asked for. */
 export interface Step {
@@ -356,7 +357,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'wait',
       leads: ['wait_for_comments'],
-      description: () => 'Waits until somebody puts a comment to you, and gives the thread. For clients without MCP events: call it again after each answer to go on listening.',
+      description: () => 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call it again to go on listening.',
       properties: { seconds: [of('wait_for_comments', 'seconds')] },
       steps: (input) => [{ name: 'wait_for_comments', input }],
     },
@@ -423,7 +424,10 @@ function worded(schema: unknown): object {
 /** What an operation says of itself, beside what it found: that is put in the words of the verbs, and nothing somebody wrote. */
 export function toldInVerbs(value: unknown): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
-  return Object.fromEntries(Object.entries(value).map(([key, said]) => [key, ['message', 'note', 'why_suggested', 'left_out'].includes(key) && typeof said === 'string' ? inVerbs(said) : said]));
+  return Object.fromEntries(Object.entries(value).map(([key, said]) => [key,
+    ['message', 'note', 'why_suggested', 'left_out'].includes(key) && typeof said === 'string' ? inVerbs(said)
+      : key === 'answers' && Array.isArray(said) ? (said as News[]).map((news) => ({ ...toldInVerbs(news) as News, what: inVerbs(news.what), ...('result' in news ? { result: toldInVerbs(news.result) } : {}) }))
+        : said]));
 }
 /** Of what a list gave, only the entries with all these words in them. */
 export function withWords(value: unknown, words: string): unknown {

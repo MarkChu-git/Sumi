@@ -19,7 +19,7 @@ const VERSION = '/versions/:version{[0-9]+}';
 const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
 export const posts = (house: House) => {
-  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links } = house;
+  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links, wants } = house;
   /** One they may not see is answered as one that is not there. */
   const where = (need: Permission): MiddlewareHandler<Env, '/:id'> => async (c, next) => {
     const id = c.req.param('id');
@@ -56,8 +56,12 @@ export const posts = (house: House) => {
     .post('/posts/:id/schedule', publishes, out, async (c) => {
       const id = c.req.param('id');
       const { at } = await sent<{ at: string }>(c);
+      const post = store.get('post', id);
       const went = await schedule.set(id, String(at ?? ''), c.get('me').id);
-      if (went && 'at' in went) unread.keep(id);
+      if (went && 'at' in went) {
+        unread.keep(id);
+        if (post?.asked) wants.settled(post.asked.by, 'publish_post', post, 'done', JSON.stringify({ published: false, scheduled: went.at }));
+      }
       return went ? json(went, 'issues' in went ? 422 : 'past' in went ? 400 : 200) : no(404);
     })
     .post('/posts/:id/unschedule', publishes, out, (c) => { schedule.cancel(c.req.param('id'), c.get('me').id); return done(); })
@@ -93,7 +97,13 @@ export const posts = (house: House) => {
     .get('/posts/:id/parts', reads, seen, inside, ({ req }) => json({ parts: unread.parts(req.param('id')) }))
     /** What leads to it, of what they may see. */
     .get('/posts/:id/links', reads, seen, (c) => json({ from: links.from(c.req.param('id')).filter((post) => c.get('sight').post(post.id)).map(({ id }) => id) }))
-    .post('/posts/:id/dismiss', writes, written, inside, (c) => { store.set('post', c.req.param('id'), { asked: null }, c.get('me').id); return done(); })
+    .post('/posts/:id/dismiss', writes, written, inside, (c) => {
+      const id = c.req.param('id');
+      const post = store.get('post', id);
+      store.set('post', id, { asked: null }, c.get('me').id);
+      if (post?.asked) wants.settled(post.asked.by, 'publish_post', post, 'no', null);
+      return done();
+    })
     .post('/releases/:id/retry', publishes, (c) => {
       const id = c.req.param('id');
       return mayIn(c.get('me'), 'publish', store.get('release', id)?.space ?? '') && releases.retry(id) ? done() : no(404);
