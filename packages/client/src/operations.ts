@@ -328,7 +328,7 @@ export interface Operations {
     space?: string;
     /** In a space sorted by hand: the id of its parent. Empty for the top. */
     under?: string;
-    /** In a space sorted by hand: among those beside it, the lowest first. */
+    /** In a space sorted by hand: the lowest first. */
     order?: number;
     /** Where this text first appeared, if elsewhere. */
     canonical?: string;
@@ -938,7 +938,7 @@ export interface Operations {
     space?: string;
     /** In a space sorted by hand: the id of its parent. Empty for the top. */
     under?: string;
-    /** In a space sorted by hand: among those beside it, the lowest first. */
+    /** In a space sorted by hand: the lowest first. */
     order?: number;
     /** Where this text first appeared, if elsewhere. */
     canonical?: string;

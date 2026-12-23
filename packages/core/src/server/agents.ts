@@ -563,7 +563,7 @@ export class Agents {
       published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone.'),
       space: string('Where it is kept: id or name. Moved into a site\'s space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date.'),
       under: string('In a space sorted by hand: the id of its parent. Empty for the top.'),
-      order: { type: 'number', description: 'In a space sorted by hand: among those beside it, the lowest first.' },
+      order: { type: 'number', description: 'In a space sorted by hand: the lowest first.' },
       canonical: string('Where this text first appeared, if elsewhere.'),
       noindex: flag('Ask search engines to leave it out.'),
       translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished.' },
