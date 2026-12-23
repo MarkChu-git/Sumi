@@ -5,7 +5,7 @@ import * as Y from 'yjs';
 import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TRASH_DAYS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { bring, holds, pick, wentOn } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
-import { pastOf, type Past } from '../shared/past.ts';
+import { pastOf, SPELL_MS, type Past } from '../shared/past.ts';
 import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
 import { lostIn, overruledBy, takesAway } from '../shared/text/lost.ts';
 import type { Database } from './db.ts';
@@ -21,8 +21,9 @@ const OPEN = 4;
 /** A post, and what is said beside it. */
 const WITH_POST = "((model = 'post' AND id = ?1) OR (model = 'remark' AND fields ->> 'post' = ?1))";
 const plainly = (name: string) => name.normalize('NFKC').trim().toLowerCase();
-/** One writer's changes this close together are one version. */
-const VERSION_EVERY_MS = 10 * 60_000;
+/** Once they are this old, versions put by only because time had passed are thinned out to one in so long. */
+const FRESH_MS = 24 * 60 * 60_000;
+const THINNED_MS = 10 * 60_000;
 /** Whoever takes out this much at once has a version from just before, however new the last one is. */
 const MUCH = 100;
 /** Two that chose this close together did so at once, whatever their clocks say. */
@@ -804,7 +805,7 @@ export class Store {
   private keepVersion(body: string, post: Post, by: string, now: Date): void {
     const late = this.db.query<{ at: string; before: string }, [string, string]>(
       'SELECT at, before FROM versions WHERE body = ? AND at > ? ORDER BY id DESC LIMIT 50',
-    ).all(body, new Date(now.getTime() - VERSION_EVERY_MS).toISOString());
+    ).all(body, new Date(now.getTime() - SPELL_MS).toISOString());
     // People who write at the same time take turns by the letter, and are one spell each.
     const others = late.findIndex(({ before }) => before !== by && !(isPerson(by) && isPerson(before)));
     if (late.slice(0, others < 0 ? undefined : others).some(({ before }) => before === by)) return;
@@ -812,7 +813,21 @@ export class Store {
     if (!rev) return;
     const lang = body.split(':')[1];
     const title = (lang ? post[`title:${lang}`] : post.title) ?? '';
-    this.db.query('INSERT INTO versions (body, title, state, before, at) VALUES (?, ?, ?, ?, ?)').run(body, title, state, by, now.toISOString());
+    this.db.query('INSERT INTO versions (body, title, state, before, at, timed) VALUES (?, ?, ?, ?, ?, 1)').run(body, title, state, by, now.toISOString());
+    this.thin(body, now);
+  }
+
+  /** Keeps every version of the last day, and of those before it no more than are of use. */
+  private thin(body: string, now: Date): void {
+    const old = this.db.query<{ id: number; before: string; at: string; timed: number | null }, [string, string]>(
+      'SELECT id, before, at, timed FROM versions WHERE body = ? AND at < ? ORDER BY id',
+    ).all(body, new Date(now.getTime() - FRESH_MS).toISOString());
+    let kept: (typeof old)[number] | null = null;
+    for (const version of old) {
+      // Where the writer changes stays, or the words of one would pass for another's.
+      if (version.timed && kept?.before === version.before && Date.parse(version.at) - Date.parse(kept.at) < THINNED_MS) this.db.query('DELETE FROM versions WHERE id = ?').run(version.id);
+      else kept = version;
+    }
   }
 
   /**
@@ -850,7 +865,7 @@ export class Store {
   }
 
   versions(body: string): VersionInfo[] {
-    return this.db.query<VersionInfo, [string]>('SELECT id, title, before, at FROM versions WHERE body = ? ORDER BY id DESC LIMIT 200').all(body);
+    return this.db.query<VersionInfo, [string]>('SELECT id, title, before, at FROM versions WHERE body = ? ORDER BY id DESC LIMIT 400').all(body);
   }
 
   /** What stood in the fields beside a text before each change to them. */

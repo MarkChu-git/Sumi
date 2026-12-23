@@ -17,7 +17,7 @@ const COVER = ['shareImage', 'shareImageAlt', 'shareImageCaption', 'shareImageBy
 const SINGLE = ['tags', 'authors', 'credits', 'slug', 'publishedAt', 'visibility', 'featured', 'comments', 'langs', 'canonical', 'noindex'];
 /** Written letter by letter: one spell of it is one change. */
 const TYPED = /title|excerpt|seo|^own:/iu;
-const SPELL_MS = 10 * 60_000;
+export const SPELL_MS = 2 * 60_000;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** Whether something that was there is not there any more. What was only added to has lost nothing. */
