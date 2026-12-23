@@ -90,8 +90,8 @@ test('an agent can set it for the owner, with leave and for the whole library', 
   const wren = await agent('Wren', { may: 'publish' });
   const { can_set: properties } = await wren('tools/call', { name: 'read', arguments: { setup: 'preferences' } });
   // Every one of them has a name there.
-  // Without `desk` and `touch`: those are what a browser remembers for itself.
-  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 2);
+  // Without what is remembered by itself: `desk`, `touch`, `folds` and `recent`.
+  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 4);
   const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, list_covers: false } });
   expect(now).toMatchObject({ text_size: 17, list_covers: false, focus: 'sentence' });
   expect(Object.keys(now).sort()).toEqual(Object.keys(properties).sort());

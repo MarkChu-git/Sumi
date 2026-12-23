@@ -36,12 +36,13 @@ export function setScale(next: Scale): void {
 export const useScale = () => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, scale);
 
 /** A choice about this screen, remembered on it. */
+export function useKeptAs<Of extends string>(name: string, start: Of, of: readonly Of[]): [Of, (value: Of) => void] {
+  const [value, setValue] = React.useState(() => of.find((one) => one === localStorage.getItem(name)) ?? start);
+  return [value, (next) => { localStorage.setItem(name, next); told(name, next); setValue(next); }];
+}
 export function useKept(name: string, start: boolean): [boolean, (value: boolean) => void] {
-  const [value, setValue] = React.useState(() => {
-    const kept = localStorage.getItem(name);
-    return kept === null ? start : kept === '1';
-  });
-  return [value, (next) => { localStorage.setItem(name, next ? '1' : '0'); told(name, next ? '1' : '0'); setValue(next); }];
+  const [value, setValue] = useKeptAs(name, start ? '1' : '0', ['1', '0']);
+  return [value === '1', (next) => setValue(next ? '1' : '0')];
 }
 
 const system = matchMedia('(prefers-color-scheme: dark)');
