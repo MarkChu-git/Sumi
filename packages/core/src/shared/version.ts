@@ -1,5 +1,5 @@
 /** Where the code of this is, and its releases. */
-export const HOME = 'https://github.com/TuuHub/inkstone';
+export const HOME = 'https://github.com/MarkChu-git/Sumi';
 
 export interface Version {
   /** The one that runs here. */

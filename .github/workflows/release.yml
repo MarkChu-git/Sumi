@@ -22,7 +22,7 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: |
-          image=ghcr.io/tuuhub/inkstone
+          image=ghcr.io/markchu-git/sumi
           version=${GITHUB_REF_NAME#v}
           names=(--tag "$image:$version")
           # A trial version is only for those who ask for it by name.

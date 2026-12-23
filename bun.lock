@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "inkstone",
+      "name": "sumi",
       "dependencies": {
         "@breezystack/lamejs": "1.2.7",
         "@floating-ui/dom": "^1.8.1",

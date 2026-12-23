@@ -2,9 +2,9 @@
 # ORIGIN=https://write.example.com
 services:
   inkstone:
-    image: ghcr.io/tuuhub/inkstone:latest
+    image: ghcr.io/markchu-git/sumi:latest
     # Where there is no image to be had, it is built from the source.
-    build: https://github.com/TuuHub/inkstone.git
+    build: https://github.com/MarkChu-git/Sumi.git
     restart: unless-stopped
     ports: ["${LISTEN:-127.0.0.1:4680}:4680"]
     volumes:

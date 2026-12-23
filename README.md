@@ -1,76 +1,31 @@
-<h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/images/name-dark.webp">
-    <img src=".github/images/name-light.webp" alt="Inkstone" width="320">
-  </picture>
-</h1>
+# Sumi
 
-<p align="center"><b>Keep your site. Change where you write.</b></p>
+Sumi 是一个开源 CMS：写作和管理放在一处，网站可以部署到很多地方，人和 Agent 一起写，中文是一等公民。
 
-<p align="center">TuuHub Inkstone is an open source app for writing posts, papers and notes, together with people and agents, online or offline. Publish to the site you already have, and run it serverless on Cloudflare or on a server of your own.</p>
+> **早期阶段，还不能使用。** 目前的代码和界面基本还是 Inkstone，没有发布过版本。想要现在就能用的写作工具，请用 [Inkstone](https://github.com/TuuHub/inkstone)。
 
-<p align="center">
-  <a href="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://inkstone.tuuhub.com"><img alt="Demo" src="https://img.shields.io/website?url=https%3A%2F%2Finkstone.tuuhub.com&amp;label=demo&amp;up_message=live&amp;down_message=away&amp;labelColor=262523&amp;up_color=6f6a62"></a>
-  <a href="LICENSE"><img alt="TuuHub License" src="https://img.shields.io/badge/license-TuuHub_1.0-6f6a62?labelColor=262523&amp;logoColor=white"></a>
-  <a href="https://bun.sh"><img alt="Bun" src="https://img.shields.io/badge/Bun-1.5-6f6a62?labelColor=262523&amp;logoColor=white&amp;logo=bun"></a>
-  <a href="https://www.typescriptlang.org"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-7-6f6a62?labelColor=262523&amp;logoColor=white&amp;logo=typescript"></a>
-  <a href="https://inkstone.tuuhub.com/docs/install"><img alt="Docker" src="https://img.shields.io/badge/Docker-ready-6f6a62?labelColor=262523&amp;logoColor=white&amp;logo=docker"></a>
-  <a href="https://inkstone.tuuhub.com/docs/install"><img alt="Cloudflare Workers" src="https://img.shields.io/badge/Cloudflare-Workers-6f6a62?labelColor=262523&amp;logoColor=white&amp;logo=cloudflareworkers"></a>
-  <a href="https://inkstone.tuuhub.com/docs/agents"><img alt="MCP" src="https://img.shields.io/badge/agents-MCP-6f6a62?labelColor=262523&amp;logoColor=white&amp;logo=modelcontextprotocol"></a>
-</p>
+*Sumi is an early-stage open source CMS built on [Inkstone](https://github.com/TuuHub/inkstone). It is not ready for use.*
 
-<p align="center">
-  <a href="https://inkstone.tuuhub.com"><b>Try it</b></a> &nbsp;·&nbsp;
-  <a href="https://inkstone.tuuhub.com/docs/install">Install</a> &nbsp;·&nbsp;
-  <a href="https://inkstone.tuuhub.com/docs">Docs</a> &nbsp;·&nbsp;
-  <a href="https://inkstone.tuuhub.com/docs/zh/start">中文文档</a>
-</p>
+## 从哪里来
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/images/dark.webp">
-  <img src=".github/images/light.webp" alt="A post open in Inkstone, with the library beside it">
-</picture>
+Sumi 是 [TuuHub Inkstone](https://github.com/TuuHub/inkstone) 的修改版，于 2026-12-23 从 [`5601683`](https://github.com/TuuHub/inkstone/commit/560168388514156dec1cd190058f10e323ca1a15) 分出，保留了完整的提交历史，并会继续合并上游的改动。Sumi 由独立的维护者开发，不是 TuuHub 的产品。
 
-## What it does
+为什么选它做底座，以及 Sumi 打算做成什么样，见[调研报告](docs/research/README.md)。
 
-- **Publishes to the site you have.** Next.js, Astro, Hugo, Hexo, or anything that can read JSON. It watches the page until the post is really live. No site yet? Use the pages that come with it.
-- **Shows what readers get.** Pictures, galleries, tables, footnotes and blocks of your own look on the page as they will on your site.
-- **Works offline.** Your whole library is in the browser too. Without a network you can open any post and keep writing, and it syncs once you are back.
-- **Works with others.** Write in the same text with people, or let Claude and ChatGPT in over MCP. What an agent changes is marked, and can be taken back.
-- **Keeps your notes.** Notes live beside your posts and never go out by accident.
-- **Needs no server.** It runs serverless on Cloudflare Workers, in your own account. Or take one Docker container on a machine of yours.
-- **Stays yours.** Bring posts from WordPress, Ghost or Markdown, and take everything with you as files.
+## 运行
 
-## Run it
-
-You need Docker. To go without a server, [put it on Cloudflare](https://inkstone.tuuhub.com/docs/install#on-cloudflare).
+需要 [Bun](https://bun.sh) 1.5 或更高版本。
 
 ```sh
-mkdir inkstone && cd inkstone
-curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
-docker compose up -d
-docker compose exec inkstone bun build/server/link.js
+bun install
+bun run dev     # 应用在 :4681，服务器在 :4680
+bun run demo    # 同上，带示例内容
 ```
 
-The last line prints a link that signs you in. [Installing Inkstone](https://inkstone.tuuhub.com/docs/install) covers a real server with HTTPS.
+其余开发说明见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-## Connect it
+## 许可证
 
-| | |
-| --- | --- |
-| **Your site** | [Next.js](https://inkstone.tuuhub.com/docs/nextjs) · [Astro](https://inkstone.tuuhub.com/docs/astro) · [Hugo](https://inkstone.tuuhub.com/docs/hugo) · [Hexo](https://inkstone.tuuhub.com/docs/hexo) · [any other](https://inkstone.tuuhub.com/docs/api) |
-| **An agent** | [Claude, ChatGPT and others, over MCP](https://inkstone.tuuhub.com/docs/agents) |
-| **A script** | [Every operation over HTTP](https://inkstone.tuuhub.com/docs/agents#from-a-script), with [a typed client](packages/client) |
-| **An interface of your own** | [The core](packages/core): all of Inkstone but the app |
-| **Your own content** | [Blocks and widgets](https://inkstone.tuuhub.com/docs/blocks) |
+目前整个仓库沿用 [TuuHub License](LICENSE)：可以自由使用、修改和分享，但未经 TuuHub 许可不能商用。`packages/astro`、`packages/client` 和 `packages/site` 是 MIT。他人的作品列在 [THIRD_PARTY.md](THIRD_PARTY.md)。
 
-## Contribute
-
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to run it from source and where things are. Report a security problem [in private](SECURITY.md).
-
-## Licence
-
-Inkstone is open source under the [TuuHub License](LICENSE). Use it, change it and share it freely, also for your own site or that of your company. What it does not allow without permission is commercial use: selling it, hosting it for a fee, or putting it into a commercial product.
-
-What goes into other people's sites and scripts is [MIT](packages/site/LICENSE): the packages for [sites](packages/site), for [Astro](packages/astro) and the [client](packages/client). Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+计划在取得 TuuHub 的书面授权后，把核心改为 AGPL-3.0，SDK 和主题工具用 MIT。**在那之前，以 LICENSE 文件为准。**
