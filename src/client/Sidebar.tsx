@@ -16,6 +16,7 @@ import { useWants } from './Wants.tsx';
 import { byDay, Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
+import { forgetPlaces } from './places.ts';
 import { forgetPrefs } from './prefs.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor } from './settings.ts';
@@ -330,6 +331,7 @@ function OwnCopy({ hours }: { hours: number }) {
     await api.dropDemo().then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
       forgetPrefs();
+      forgetPlaces();
       window.location.assign('/');
     }, () => say(t('That did not work, try again'), { bad: true }));
   };

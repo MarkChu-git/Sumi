@@ -53,6 +53,7 @@ import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
 import { drawAgain, Pieces, type PieceHost } from './Pieces.ts';
+import { followPlace, returnTo } from './place.ts';
 import { NO_TARGETS, targetItems, targetsIn } from './posts.ts';
 import { References } from './References.tsx';
 import { Remarker } from './Remarker.tsx';
@@ -81,6 +82,8 @@ export interface WritingProps {
   edit?: number;
   /** What to write in it, where that is not anybody's own idea. */
   hint?: string;
+  /** Whether the caret goes back to where this text was last written in. */
+  goesOn?: () => boolean;
   onTop?: () => void;
   onSave?: () => void;
   onCredit?: () => void;
@@ -108,7 +111,7 @@ const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, '
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, bare = false, space, before = null, edit, hint, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, editable = true, scroller, bare = false, space, before = null, edit, hint, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -218,6 +221,14 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
 
   // Whatever wants to put something into the text finds it here.
   React.useEffect(() => (editor && editable && ready ? holdHere({ editor, lang, items: () => itemsNow.current }) : undefined), [editor, editable, ready, lang]);
+
+  React.useEffect(() => (editor && editable && ready && !bare ? followPlace(editor, body) : undefined), [editor, editable, ready, bare, body]);
+  const returned = React.useRef(false);
+  React.useEffect(() => {
+    if (returned.current || !ready || !editable || !scroller || !goesOn) return;
+    returned.current = true;
+    return goesOn() ? returnTo(editor, body, scroller) : undefined;
+  }, [editor, ready, editable, scroller, goesOn, body]);
 
   // A file may have arrived before the text spoke of it, or an undo may bring its first name back.
   React.useEffect(() => {

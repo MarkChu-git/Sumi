@@ -22,12 +22,22 @@ const key = new PluginKey<DecorationSet>('carets');
 interface Shared { doc: Y.Doc; type: Y.XmlFragment; binding?: { mapping: Parameters<typeof relativePositionToAbsolutePosition>[3] } }
 const sharedOf = (state: EditorState) => ySyncPluginKey.getState(state) as Shared | undefined;
 
-function caretOf(state: EditorState): Caret | undefined {
+/** A place in the text that stays with the words around it, whoever writes before them. */
+export function toPlace(state: EditorState, pos: number): string | null {
   const shared = sharedOf(state);
-  if (!shared?.binding) return undefined;
-  const { mapping } = shared.binding;
-  const place = (pos: number) => toBase64(Y.encodeRelativePosition(absolutePositionToRelativePosition(pos, shared.type, mapping) as Y.RelativePosition));
-  return [place(state.selection.anchor), place(state.selection.head)];
+  if (!shared?.binding) return null;
+  return toBase64(Y.encodeRelativePosition(absolutePositionToRelativePosition(pos, shared.type, shared.binding.mapping) as Y.RelativePosition));
+}
+/** Nothing where the words are gone, or for what is no place in this text. */
+export function fromPlace(state: EditorState, place: string): number | null {
+  const shared = sharedOf(state);
+  if (!shared?.binding) return null;
+  try { return relativePositionToAbsolutePosition(shared.doc, shared.type, Y.decodeRelativePosition(fromBase64(place)), shared.binding.mapping); } catch { return null; }
+}
+
+function caretOf(state: EditorState): Caret | undefined {
+  const [anchor, head] = [toPlace(state, state.selection.anchor), toPlace(state, state.selection.head)];
+  return anchor && head ? [anchor, head] : undefined;
 }
 
 function flag({ name, hue }: Shown): HTMLElement {
@@ -43,24 +53,17 @@ function flag({ name, hue }: Shown): HTMLElement {
 }
 
 function draw(state: EditorState, shown: Shown[]): DecorationSet {
-  const shared = sharedOf(state);
-  if (!shared?.binding || !shown.length) return DecorationSet.empty;
-  const { mapping } = shared.binding;
+  if (!shown.length) return DecorationSet.empty;
   const most = state.doc.content.size;
   const all = shown.flatMap((one) => {
-    try {
-      const [anchor, head] = one.caret.map((place) => relativePositionToAbsolutePosition(shared.doc, shared.type, Y.decodeRelativePosition(fromBase64(place)), mapping));
-      if (anchor == null || head == null) return [];
-      const [from, to, at] = [Math.min(anchor, head, most), Math.min(Math.max(anchor, head), most), Math.min(head, most)];
-      return [
-        // Moving makes it anew, which shows the name again for a moment.
-        Decoration.widget(at, () => flag(one), { key: `${one.line}:${one.moves}`, side: 10, ignoreSelection: true }),
-        ...(to > from ? [Decoration.inline(from, to, { class: 'ed-picked', style: `--hue: ${one.hue}` })] : []),
-      ];
-    } catch {
-      // Whatever came is not a place in this text.
-      return [];
-    }
+    const [anchor, head] = one.caret.map((place) => fromPlace(state, place));
+    if (anchor == null || head == null) return [];
+    const [from, to, at] = [Math.min(anchor, head, most), Math.min(Math.max(anchor, head), most), Math.min(head, most)];
+    return [
+      // Moving makes it anew, which shows the name again for a moment.
+      Decoration.widget(at, () => flag(one), { key: `${one.line}:${one.moves}`, side: 10, ignoreSelection: true }),
+      ...(to > from ? [Decoration.inline(from, to, { class: 'ed-picked', style: `--hue: ${one.hue}` })] : []),
+    ];
   });
   return DecorationSet.create(state.doc, all);
 }
