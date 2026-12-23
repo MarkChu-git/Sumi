@@ -308,6 +308,8 @@ test('what is read out is ticked in one menu', async ({ inside: page }) => {
   await expect(range).toHaveText('Text and 3 more');
   await tick('Title');
   await page.keyboard.press('Escape');
+  // Seen at once, and sent one after another: a page read again before the last has gone would not have it.
+  await expect.poll(() => page.evaluate(() => fetch('/api/speech').then((answer) => answer.json()).then(({ choice }) => choice.reads.title))).toBe(false);
   await page.reload();
   await expect(range).toHaveText('Text, captions, and tables');
 });
