@@ -12,7 +12,7 @@ Inkstone 自带[一个主题](https://github.com/TuuHub/inkstone/tree/main/packa
 npm create astro@latest blog -- --template TuuHub/inkstone/packages/theme
 ```
 
-名字、头像和语言在 `src/blog.ts` 里改。把 `.env.example` 复制成 `.env`，按[开始之前](#开始之前)拿到密钥，填好那两行，就可以直接[放到网上](#放到网上)。其余部分写给用别的主题的人。
+它有三种样式：`blog` 是博客，`photos` 以照片为主，`essays` 适合长文章。样式、名字、头像和语言都在 `src/blog.ts` 里改。把 `.env.example` 复制成 `.env`，按[开始之前](#开始之前)拿到密钥，填好那两行，就可以直接[放到网上](#放到网上)。其余部分写给用别的主题的人。
 
 ## 开始之前
 

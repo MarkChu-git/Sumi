@@ -418,8 +418,8 @@ const CALLED: Record<string, string> = {
   edit_speech: 'speak', make_speech: 'speak',
 };
 const NAMES = new RegExp(`\\b(?:${Object.keys(CALLED).join('|')})\\b`, 'gu');
-/** Something this server says about its operations, in the words of the verbs. What one takes is not among it: list_tags is also how a list looks. */
-export const inVerbs = (text: string): string => { const [said, ...takes] = text.split(/(?=It takes: )/u); return said!.replace(NAMES, (name) => CALLED[name]!) + takes.join(''); };
+/** Something this server says about its operations, in the words of the verbs. */
+export const inVerbs = (text: string): string => text.replace(NAMES, (name) => CALLED[name]!);
 /** The same for all the descriptions in a schema. */
 function worded(schema: unknown): object {
   if (Array.isArray(schema)) return schema.map((one) => (typeof one === 'object' && one ? worded(one) : one));

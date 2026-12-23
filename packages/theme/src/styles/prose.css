@@ -102,6 +102,7 @@
 .prose .ink-poem .poem-poem.poem-center { margin-inline-start: -20px; }
 .prose .math > .math-box { display: block; overflow-x: auto; overflow-y: hidden; }
 .prose .references { font-size: .9em; line-height: 1.7; }
+.prose .references em { font-style: italic; text-emphasis: none; }
 
 /* Sound, drawn as it is heard. */
 .sound { display: flex; align-items: center; gap: 16px; min-height: 54px; margin-block: 34px; padding: 5px 18px 5px 6px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); font: var(--small)/24px var(--type); }
