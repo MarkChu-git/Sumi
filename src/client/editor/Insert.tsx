@@ -34,7 +34,7 @@ function blockAt(editor: Editor, y: number): number | null {
 }
 
 /** `bare`: without the buttons. The menu of a block is still there. */
-export function Insert({ editor, items, host, scroller, bare }: { editor: Editor; bare?: boolean; items: SlashItem[]; host: React.RefObject<HTMLElement | null>; scroller: HTMLElement | null }) {
+export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor: Editor; bare?: boolean; onKeep?: () => void; items: SlashItem[]; host: React.RefObject<HTMLElement | null>; scroller: HTMLElement | null }) {
   const [place, setPlace] = React.useState<Place | null>(null);
   const [open, setOpen] = React.useState(false);
   const [held, setHeld] = React.useState<MenuItem[] | null>(null);
@@ -70,7 +70,7 @@ export function Insert({ editor, items, host, scroller, bare }: { editor: Editor
     const menu = (event: MouseEvent) => {
       const pos = blockAt(editor, event.clientY);
       const node = pos === null ? null : editor.state.doc.nodeAt(pos);
-      if (node && !isTexty(node) && !(event.target as Element).closest('input, textarea, a[href]') && (editor.state.selection.empty || editor.state.selection instanceof NodeSelection)) openMenu(event, blockMenu(editor, pos!));
+      if (node && !isTexty(node) && !(event.target as Element).closest('input, textarea, a[href]') && (editor.state.selection.empty || editor.state.selection instanceof NodeSelection)) openMenu(event, blockMenu(editor, pos!, onKeep));
     };
     element.addEventListener('contextmenu', menu);
     field.addEventListener('pointerleave', away);
@@ -141,7 +141,7 @@ export function Insert({ editor, items, host, scroller, bare }: { editor: Editor
       <Pop
         label={t('Block')}
         open={held !== null}
-        onOpen={(next) => { setHeld(next && place ? blockMenu(editor, place.pos) : null); if (!next) requestAnimationFrame(look); }}
+        onOpen={(next) => { setHeld(next && place ? blockMenu(editor, place.pos, onKeep) : null); if (!next) requestAnimationFrame(look); }}
         button={(props) => (
           <Button
             icon="grip"

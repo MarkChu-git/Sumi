@@ -1,7 +1,7 @@
 // Posts that are files: Markdown with a few lines about itself on top (Hugo,
 // Hexo, Jekyll, Obsidian, Notion), or pages of HTML (Medium).
 
-import { ID, isDeferral, slugify, STAGES } from '#core/shared/model.ts';
+import { ID, isDeferral, KEPT_AS, slugify, STAGES } from '#core/shared/model.ts';
 import { BLANK, dateOf, type Incoming } from './shelf.ts';
 import { CODE, spelled } from './spelled.ts';
 
@@ -99,6 +99,7 @@ export function readMarkdown(path: string, text: string): Incoming {
   const draft = about.draft === true || about.published === false || /^(?:draft|private)$/iu.test(say('status'));
   const stage = STAGES.find((known) => known === say('stage'));
   const deferred = say('deferred');
+  const keptAs = KEPT_AS.find((known) => known === say('kept_as'));
   const [lang] = say('lang', 'language', 'locale').toLowerCase().split('-');
   return {
     ...BLANK,
@@ -130,6 +131,7 @@ export function readMarkdown(path: string, text: string): Incoming {
     archived: /^archived$/iu.test(say('status')),
     ...(stage ? { stage } : {}),
     ...(isDeferral(deferred) ? { deferred } : {}),
+    ...(keptAs ? { keptAs } : {}),
     ...(lang ? { lang } : {}),
     ...(translates && lang ? { translates: { lang, slug: translates } } : {}),
   };
