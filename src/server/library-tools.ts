@@ -297,7 +297,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       name: 'share_note',
       description: 'Lets whoever has the link read a note, or a whole space in an order of its own, without signing in, or takes that back. Shared again it gets another link.',
       needs: 'publish',
-      properties: { post: string('The note: its id.'), space: string('Instead of a note: the space, by its id or name. All that is in it, also what comes later.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.'), below: flag('Whether every page under it comes along, also those made later. Only the note itself when left out.'), code: flag('Whether the link asks for a short access code. The answer has it: hand it over with the link.') },
+      properties: { post: string('The note: its id.'), space: string('Instead of a note: the space, by its id or name. All that is in it, also what comes later, but no conventions.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.'), below: flag('Whether every page under it comes along, also those made later. Only the note itself when left out.'), code: flag('Whether the link asks for a short access code. The answer has it: hand it over with the link.') },
       required: ['open'],
       run: (input) => {
         if ((input.post === undefined) === (input.space === undefined)) throw new Mistake('Say which: a post or a space.');
