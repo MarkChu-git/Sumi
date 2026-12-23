@@ -4,13 +4,14 @@
 import * as React from 'react';
 
 import type { Font } from '#core/shared/model.ts';
-import { LEADINGS, SIZES, type Prefs } from '#core/shared/prefs.ts';
+import { LEADINGS, SIZES, textSize, type Prefs } from '#core/shared/prefs.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { allows, languageName, ownName, useSettings, useWorld } from '../library.tsx';
 import { FONT_NAMES, loadFace } from '../look.ts';
 import { Choose, Group, SetRow as Row, Tabs } from '../parts.tsx';
-import { prefer, usePrefs } from '../prefs.ts';
+import { prefer, setTextSize, usePrefs } from '../prefs.ts';
+import { KIND } from '../screen.ts';
 import { Button, Picker, Pop } from '../ui/ui.tsx';
 import { Pic, Pics, Slide, SwitchRow } from './parts.tsx';
 
@@ -139,7 +140,7 @@ export function Write() {
         {FONT_NAMES.map(([id, name]) => <Pic key={id} name={name} on={font === id} onPick={() => prefer({ font: id })}><b className="pic-face" data-id={id}>{t('Aa')}</b></Pic>)}
       </Pics>
       <Group name={t('Typesetting')}>
-        <Row name={t('Font size')} icon="text"><Slide label={t('Font size')} value={prefs.size} {...SIZES} onChange={(size) => prefer({ size })} /></Row>
+        <Row name={t('Font size')} icon="text"><Slide label={t('Font size')} value={textSize(prefs, KIND)} {...SIZES} onChange={setTextSize} /></Row>
         <Row name={t('Line height')} icon="leading"><Slide label={t('Line height')} value={prefs.leading} {...LEADINGS} onChange={(leading) => prefer({ leading })} /></Row>
         <Row name={t('Line width')} icon="measure"><Tabs label={t('Line width')} value={prefs.width} options={WIDTHS} onChange={(width) => prefer({ width })} /></Row>
         <SwitchRow name={t('First-line indent')} icon="indent" on={prefs.indent} onChange={(indent) => prefer({ indent })} />
