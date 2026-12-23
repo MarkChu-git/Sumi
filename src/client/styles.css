@@ -381,6 +381,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 }
 .button:hover, .button:active { transition-duration: 0ms; }
 .button-icon { width: 28px; padding: 0; }
+.button[data-early][aria-busy] { opacity: 0.5; }
 .button:hover:not(:disabled), .button[aria-expanded='true'], .button[aria-pressed='true'] { background: var(--hover); color: var(--ink); }
 .button:active:not(:disabled) { background: var(--press); }
 .button-plain { background: var(--hover); color: var(--ink); }

@@ -6,6 +6,17 @@ import { expect, test } from './page.ts';
 
 const pages = readdirSync('src/manual/en').map((file) => file.replace('.md', ''));
 
+test('Edit pressed before the code is there is not lost', async ({ page }) => {
+  let come = () => undefined as void;
+  const held = new Promise<void>((resolve) => { come = resolve; });
+  await page.route('**/assets/reader-*.js', async (route) => { await held; await route.continue(); });
+  await page.goto('/docs/en/write', { waitUntil: 'commit' });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.locator('.ProseMirror')).toHaveCount(0);
+  come();
+  await expect(page.locator('.ProseMirror')).toBeFocused();
+});
+
 for (const [tongue, edit] of [['en', 'Edit'], ['zh', '编辑']] as const) {
   test.describe(tongue, () => {
     test.use({ locale: tongue === 'zh' ? 'zh-CN' : 'en-US' });
