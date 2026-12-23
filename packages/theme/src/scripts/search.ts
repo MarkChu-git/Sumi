@@ -81,6 +81,8 @@ export async function open(dialog: HTMLDialogElement): Promise<void> {
       if (event.isComposing) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); choose(now + (event.key === 'ArrowDown' ? 1 : -1)); }
       if (event.key === 'Enter') { event.preventDefault(); rows()[now]?.querySelector('a')?.click(); }
+      // A search field would only empty itself first.
+      if (event.key === 'Escape') { event.preventDefault(); dialog.close(); }
     });
     dialog.querySelector('[data-close]')!.addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => { input.value = ''; });

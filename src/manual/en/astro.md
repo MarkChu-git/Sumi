@@ -12,7 +12,7 @@ Inkstone has [a theme of its own](https://github.com/TuuHub/inkstone/tree/main/p
 npm create astro@latest blog -- --template TuuHub/inkstone/packages/theme
 ```
 
-The name, picture and languages are in `src/blog.ts`. Copy `.env.example` to `.env`, fill in the two lines with the key from [Before you begin](#before-you-begin), and go on with [Put it online](#put-it-online). The rest is for any other theme.
+It comes in three kinds: `blog`, `photos` for pictures first, and `essays` for long texts. The kind, name, picture and languages are in `src/blog.ts`. Copy `.env.example` to `.env`, fill in the two lines with the key from [Before you begin](#before-you-begin), and go on with [Put it online](#put-it-online). The rest is for any other theme.
 
 ## Before you begin
 

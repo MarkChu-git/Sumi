@@ -15,6 +15,8 @@ const lengthOf = (html: string) => {
   const signs = text.match(CJK)?.length ?? 0;
   return { signs, words: text.replace(CJK, ' ').match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)?.length ?? 0 };
 };
+/** How much there is to read, in words, or in signs where a language has no spaces. */
+export const sizeOf = (html: string): number => { const { signs, words } = lengthOf(html); return signs + words; };
 export const minutesOf = (html: string): number => { const { signs, words } = lengthOf(html); return Math.max(1, Math.round(signs / 350 + words / 220)); };
 
 /** Whether it can be read where it stands in a list. */
@@ -71,3 +73,37 @@ export function withNotes(html: string, words: { notes: string; note: string; ba
 /** Smaller sizes of a picture that Inkstone keeps. */
 export const sizesOf = (address: string): string | undefined => (/\/media\/[a-f0-9]{32}\.(?:webp|png|jpg)$/u.test(address)
   ? [480, 800, 1320].map((width) => `${address}?w=${width} ${width}w`).join(', ') : undefined);
+
+export interface Picture { src: string; alt: string; width: number; height: number }
+const said = (tag: string, name: string) => new RegExp(` ${name}="([^"]*)"`, 'u').exec(tag)?.[1] ?? '';
+/** The pictures a post is about: not the faces in a conversation, nor what stands in a line. */
+export const picturesIn = (html: string): Picture[] => [...html.matchAll(/(?:<figure class="[^"]*\bkg-image-card\b[^"]*">(?:<a [^>]*>)?|<div class="kg-gallery-image"[^>]*>(?:<a [^>]*>)?|<p>)(<img [^>]*>)/gu)]
+  .map(([, tag]) => ({ src: said(tag!, 'src').replace(/&amp;/gu, '&'), alt: said(tag!, 'alt'), width: Number(said(tag!, 'width')), height: Number(said(tag!, 'height')) }));
+
+/** What is said before the first picture, and everything from there on. */
+export function opened(html: string): { words: string; rest: string } {
+  const start = html.search(/(?:<div>\s*<style>(?:(?!<\/style>)[\s\S])*<\/style>\s*<\/div>\s*)?(?:<figure class="[^"]*\bkg-(?:image|gallery|video)-card\b|<p><img )/u);
+  return start < 0 ? { words: html, rest: '' } : { words: html.slice(0, start).trim(), rest: html.slice(start) };
+}
+
+/** Two upright pictures, one after the other, stand side by side. */
+export function paired(html: string): string {
+  const parts = html.split(/(<figure class="[^"]*\bkg-image-card\b[^"]*">[\s\S]*?<\/figure>)/u);
+  const upright = (part = '') => /^<figure /u.test(part) && picturesIn(part).some(({ width, height }) => height > width);
+  let made = '';
+  for (let index = 0; index < parts.length; index++) {
+    if (upright(parts[index]) && !parts[index + 1]?.trim() && upright(parts[index + 2])) made += `<div class="two">${parts[index]}${parts[index += 2]}</div>`;
+    else made += parts[index];
+  }
+  return made;
+}
+
+/** Pictures in rows of one height, about as many to a row as make it `wide` times as wide as high. */
+export function rowsOf<One extends { ratio: number }>(all: One[], wide = 2.1): { list: One[]; left: number }[] {
+  const rows: { list: One[]; left: number }[] = [];
+  for (const one of all) {
+    const row = rows.at(-1);
+    if (row && row.left > 0) { row.list.push(one); row.left -= one.ratio; } else rows.push({ list: [one], left: wide - one.ratio });
+  }
+  return rows.map(({ list, left }) => ({ list, left: Math.max(0, left) }));
+}
