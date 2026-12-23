@@ -68,6 +68,27 @@ test('Ghost: every card it has becomes a block', () => {
   ]);
 });
 
+test('code is its lines and its language, however a page shows it', () => {
+  const codes = (html: string) => {
+    const said: string[] = [];
+    read(html).forEach(({ type, attrs, textContent }) => said.push(`${type.name} ${attrs.language ?? '-'} ${JSON.stringify(textContent)}`));
+    return said;
+  };
+  // Docusaurus and others with a box for each line, an empty one among them.
+  expect(codes('<div class="language-js codeBlockContainer"><pre class="prism-code"><code><div class="token-line"><span>let</span> a;</div><div class="token-line">\n</div><div class="token-line">  b();</div></code><button>Copy</button></pre></div>')).toEqual(['codeBlock js "let a;\\n\\n  b();"']);
+  expect(codes('<pre><code class="language-ts"><span class="token-line" style="display:block">a<br></span><span class="token-line" style="display:block">b<br></span></code></pre>')).toEqual(['codeBlock ts "a\\nb"']);
+  expect(codes('<pre><code><div>a</div><div></div><div>b</div>\nc</code></pre>')).toEqual(['codeBlock - "a\\n\\nb\\nc"']);
+  // Hexo, and Jekyll with its numbers.
+  expect(codes('<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">a = 1</span><br><span class="line">b</span><br></pre></td></tr></table></figure>')).toEqual(['codeBlock python "a = 1\\nb"']);
+  expect(codes('<figure class="highlight json"><table><tr><td class="code"><pre>{}</pre></td></tr></table></figure>')).toEqual(['codeBlock json "{}"']);
+  expect(codes('<div class="language-ruby highlighter-rouge"><div class="highlight"><pre class="highlight"><code><table class="rouge-table"><tbody><tr><td class="gutter gl"><pre class="lineno">1\n2\n</pre></td><td class="code"><pre>puts 1\nputs 2\n</pre></td></tr></tbody></table></code></pre></div></div>')).toEqual(['codeBlock ruby "puts 1\\nputs 2"']);
+  expect(codes('<div class="highlight highlight-source-shell"><pre><span class="lineno">1 </span>ls</pre></div>')).toEqual(['codeBlock shell "ls"']);
+  // As it always was, and a table of numbers that is one.
+  expect(codes('<pre><code class="language-js">a\n  b</code></pre><pre>c<br>d</pre>')).toEqual(['codeBlock js "a\\n  b"', 'codeBlock - "c\\nd"']);
+  expect(codes('<div class="lang-zh"><pre>e</pre></div>')).toEqual(['codeBlock - "e"']);
+  expect(codes('<table><tr><td>1</td><td>two</td></tr></table>')).toEqual(['table - "1two"']);
+});
+
 test('WordPress: blocks, and the shortcodes of older posts', () => {
   expect(outline(read('<p>a <a href="https://c.d/"><img src="https://a.b/1.jpg"></a><br><em>under</em><br>b</p><p><img src="https://a.b/2.jpg"></p>'))).toEqual(['paragraph a', 'figure https://a.b/1.jpg under', 'paragraph b', 'figure https://a.b/2.jpg']);
   expect(outline(read(readWordPressText(`<!-- wp:gallery {"ids":[1,2]} -->
