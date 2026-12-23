@@ -4,6 +4,7 @@ build
 data
 .git
 .claude
+.specify
 **/.env*
 *.log
 tests
