@@ -232,6 +232,18 @@ test('what an agent did can be taken back without touching what the owner wrote'
   expect((await post(`/api/posts/${id}/take-back`)).status).toBe(200);
   expect(app.texts.toMarkdown(app.texts.read(app.store.doc(id)))).toBe('【我】第一段。\n\n第二段。');
   expect(app.store.get('post', id)).toMatchObject({ title: '六只手', excerpt: '', unread: null });
+
+  // What waits for its time waits until all of an agent's is looked over, not only what it did for one matter.
+  app.store.set('post', id, { due: { at: '2099-01-01T00:00:00Z', by: 'owner', held: ['Quill'], trouble: null } }, 'owner');
+  await tool('read_post', { post: 'two-hands' });
+  await tool('set_post', { post: 'two-hands', excerpt: '摘要', why: '补摘要' });
+  await tool('set_post', { post: 'two-hands', title: '八只手' });
+  for (const [why, held] of [['补摘要', ['Quill']], ['', []]] as const) {
+    expect((await post(`/api/posts/${id}/keep`, { by: 'Quill', why })).status).toBe(200);
+    expect(app.store.get('post', id)!.due!.held).toEqual([...held]);
+  }
+  expect(app.store.get('post', id)).toMatchObject({ title: '八只手', excerpt: '摘要', unread: null });
+  app.store.set('post', id, { due: null, title: '六只手', excerpt: '' }, 'owner');
   watcher.socket.close();
 });
 
