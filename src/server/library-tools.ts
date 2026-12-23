@@ -463,7 +463,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       properties: { url: string('The page.') },
       required: ['url'],
       run: async (input) => {
-        const face: LinkFace | null = await faceOf(String(input.url));
+        const face: LinkFace | null = await faceOf(String(input.url), store.settings.languages);
         if (!face) throw new Mistake('That page does not say anything about itself. A plain link will do.');
         return { markdown: texts.blockMarkdown({ type: 'bookmark', attrs: { url: String(input.url), ...face } }) };
       },
