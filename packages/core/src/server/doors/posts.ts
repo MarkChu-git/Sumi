@@ -57,7 +57,7 @@ export const posts = (house: House) => {
       const id = c.req.param('id');
       const { at } = await sent<{ at: string }>(c);
       const post = store.get('post', id);
-      const went = await schedule.set(id, String(at ?? ''), c.get('me').id);
+      const went = schedule.set(id, String(at ?? ''), c.get('me').id);
       if (went && 'at' in went) {
         unread.keep(id);
         if (post?.asked) wants.settled(post.asked.by, 'publish_post', post, 'done', JSON.stringify({ published: false, scheduled: went.at }));

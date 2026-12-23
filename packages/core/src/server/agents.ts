@@ -871,7 +871,7 @@ export class Agents {
             if (!input.at) { this.schedule.cancel(post.id, agent.name); return { published: false, scheduled: null }; }
             const at = String(input.at);
             if (!/T.*(?:Z|[+-]\d{2}:?\d{2})$/u.test(at) || Number.isNaN(Date.parse(at))) throw new Mistake('Not a time. Give it with its offset, such as 2026-05-01T09:00:00+08:00.');
-            const set = await this.schedule.set(post.id, at, agent.name);
+            const set = this.schedule.set(post.id, at, agent.name);
             if (!set) throw new Mistake('It is not in the space of a site any more.');
             if ('past' in set) throw new Mistake('That time is over. Leave it out to publish now.');
             return 'issues' in set ? { published: false, issues: set.issues } : { published: false, scheduled: set.at, message: 'It goes out by itself then, as it stands by then.' };

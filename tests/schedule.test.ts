@@ -38,7 +38,7 @@ const isOut = (id: string) => releases.publishedAs(id, MAIN);
 
 test('it goes out at its time, as it stands by then', async () => {
   draft('post-early');
-  expect(await schedule.set('post-early', soon(), 'owner')).toHaveProperty('at');
+  expect(schedule.set('post-early', soon(), 'owner')).toHaveProperty('at');
   expect(schedule.next).toBe(Date.parse(due('post-early')!.at));
   say('post-early', 'Better words.');
   await schedule.run(Date.now() + HOUR - 60_000);
@@ -49,14 +49,14 @@ test('it goes out at its time, as it stands by then', async () => {
   expect(schedule.next).toBeNull();
   // Changes can have their time too.
   say('post-early', 'Newer words.');
-  await schedule.set('post-early', soon(), 'owner');
+  schedule.set('post-early', soon(), 'owner');
   await schedule.run(later() + 3 * 60_000);
   expect(isOut('post-early')!.texts.en!.markdown).toBe('Newer words.');
 });
 
 test('half a sentence is waited for, but not for ever', async () => {
   draft('post-typed');
-  await schedule.set('post-typed', soon(), 'owner');
+  schedule.set('post-typed', soon(), 'owner');
   await schedule.run(later());
   expect(isOut('post-typed')).toBeNull();
   expect(schedule.next).toBeLessThanOrEqual(later() + 5_000);
@@ -66,7 +66,7 @@ test('half a sentence is waited for, but not for ever', async () => {
 
 test('who may not publish gets nothing out by changing what waits', async () => {
   draft('post-held');
-  await schedule.set('post-held', soon(), 'owner');
+  schedule.set('post-held', soon(), 'owner');
   apply('post-held', { stage: 'ready' }, 'Quill');
   expect(due('post-held')!.held).toEqual([]);
   apply('post-held', { title: 'Buy this' }, 'Quill');
@@ -77,7 +77,7 @@ test('who may not publish gets nothing out by changing what waits', async () => 
   expect(due('post-held')!.trouble).toBe('changed');
   expect(schedule.next).toBeNull();
   // Choosing the time again is agreeing.
-  await schedule.set('post-held', soon(), 'owner');
+  schedule.set('post-held', soon(), 'owner');
   apply('post-held', { title: 'Mine again' }, 'Press');
   expect(due('post-held')).toMatchObject({ held: [], trouble: null });
   apply('post-held', { title: 'Buy this' }, 'Quill');
@@ -86,15 +86,108 @@ test('who may not publish gets nothing out by changing what waits', async () => 
   expect(isOut('post-held')).not.toBeNull();
 });
 
+/** Both are due. By the time this returns the first is on its way and the second has yet to be looked at. */
+async function bothGoing(first: string, second: string): Promise<{ over: Promise<void> }> {
+  const at = soon();
+  for (const id of [first, second]) {
+    draft(id);
+    schedule.set(id, at, 'owner');
+  }
+  return { over: schedule.run(later() + 3 * 60_000) };
+}
+
+test('what is changed while others go out is looked at again before it does', async () => {
+  const { over } = await bothGoing('queue-one', 'queue-two');
+  say('queue-one', 'Buy this first.', 'Quill');
+  say('queue-two', 'Buy this now.', 'Quill');
+  await over;
+  // The first had left as it was seen. What came after is news, and stays in.
+  expect(isOut('queue-one')!.texts.en!.markdown).toBe('Words.');
+  expect(isOut('queue-two')).toBeNull();
+  expect(due('queue-two')!.trouble).toBe('changed');
+});
+
+test('what is taken back while it goes out stays in, and so does what waits behind it', async () => {
+  const { over } = await bothGoing('back-one', 'back-two');
+  schedule.cancel('back-one', 'owner');
+  schedule.cancel('back-two', 'owner');
+  await over;
+  for (const id of ['back-one', 'back-two']) {
+    expect(isOut(id)).toBeNull();
+    expect(due(id)).toBeNull();
+  }
+  expect(schedule.next).toBeNull();
+});
+
+test('another time chosen while it goes out is the one that counts', async () => {
+  const { over } = await bothGoing('move-one', 'move-two');
+  const at = new Date(Date.now() + 5 * HOUR).toISOString();
+  schedule.set('move-one', at, 'owner');
+  await over;
+  expect(isOut('move-one')).toBeNull();
+  expect(due('move-one')).toMatchObject({ at, trouble: null });
+  expect(isOut('move-two')).not.toBeNull();
+  expect(schedule.next).toBe(Date.parse(at));
+  schedule.cancel('move-one');
+});
+
+test('a right that is lost while it goes out keeps it in', async () => {
+  draft('right-one');
+  schedule.set('right-one', soon(), 'Press');
+  const over = schedule.run(later() + 3 * 60_000);
+  app.auth.allowAgent(press.agent.id, { may: 'write' });
+  await over;
+  expect(isOut('right-one')).toBeNull();
+  await schedule.run(later() + 3 * 60_000);
+  app.auth.allowAgent(press.agent.id, { may: 'publish' });
+  expect(due('right-one')!.trouble).toBe('right');
+});
+
+test('what is in the way of one that was taken back brings nothing back', async () => {
+  draft('stuck-one');
+  schedule.set('stuck-one', soon(), 'owner');
+  apply('stuck-one', { title: '' });
+  const over = schedule.run(later() + 3 * 60_000);
+  schedule.cancel('stuck-one', 'owner');
+  await over;
+  expect(due('stuck-one')).toBeNull();
+});
+
+test('choosing a time is done at once, and what comes after it is after it', async () => {
+  draft('pick-one');
+  schedule.set('pick-one', soon(), 'owner');
+  say('pick-one', 'Buy this now.', 'Quill');
+  expect(due('pick-one')!.held).toEqual(['Quill']);
+  schedule.set('pick-one', soon(), 'owner');
+  schedule.cancel('pick-one', 'owner');
+  expect(due('pick-one')).toBeNull();
+});
+
+test('a tag that somebody else renames holds what it is on', async () => {
+  const tag = (id: string, op: 'create' | 'update', set: Record<string, unknown>, by: string) => store.apply({ id: `change-${made += 1}`, model: 'tag', record: id, op, set, at: new Date().toISOString() }, by);
+  tag('tag-worn', 'create', { name: 'Weather', slug: 'weather' }, 'owner');
+  tag('tag-else', 'create', { name: 'Garden', slug: 'garden' }, 'owner');
+  draft('post-tagged');
+  apply('post-tagged', { tags: ['tag-worn'] });
+  schedule.set('post-tagged', soon(), 'owner');
+  tag('tag-else', 'update', { name: 'Buy that' }, 'Quill');
+  tag('tag-worn', 'update', { name: 'Climate' }, 'owner');
+  expect(due('post-tagged')!.held).toEqual([]);
+  tag('tag-worn', 'update', { 'name:zh': 'Buy this' }, 'Quill');
+  expect(due('post-tagged')!.held).toEqual(['Quill']);
+  await schedule.run(later() + 3 * 60_000);
+  expect(isOut('post-tagged')).toBeNull();
+});
+
 test('it stays in when something is in the way, and when whoever chose the time may not any more', async () => {
   draft('post-empty');
-  await schedule.set('post-empty', soon(), 'owner');
+  schedule.set('post-empty', soon(), 'owner');
   apply('post-empty', { title: '' });
   await schedule.run(later() + 3 * 60_000);
   expect(due('post-empty')!.trouble).toBe('issues');
-  expect(await schedule.set('post-empty', soon(), 'owner')).toHaveProperty('issues');
+  expect(schedule.set('post-empty', soon(), 'owner')).toHaveProperty('issues');
   draft('post-gone');
-  await schedule.set('post-gone', soon(), 'Press');
+  schedule.set('post-gone', soon(), 'Press');
   app.auth.allowAgent(press.agent.id, { may: 'write' });
   await schedule.run(later() + 3 * 60_000);
   app.auth.allowAgent(press.agent.id, { may: 'publish' });
@@ -104,12 +197,12 @@ test('it stays in when something is in the way, and when whoever chose the time 
 
 test('putting it away takes the time back, and a time that is over is none', async () => {
   draft('post-away');
-  await schedule.set('post-away', soon(), 'owner');
+  schedule.set('post-away', soon(), 'owner');
   apply('post-away', { archivedAt: new Date().toISOString() });
   expect(due('post-away')).toBeNull();
   apply('post-away', { archivedAt: null });
-  expect(await schedule.set('post-away', '2020-01-01T00:00:00Z', 'owner')).toEqual({ past: true });
-  expect(await schedule.set('post-away', 'tomorrow', 'owner')).toEqual({ past: true });
+  expect(schedule.set('post-away', '2020-01-01T00:00:00Z', 'owner')).toEqual({ past: true });
+  expect(schedule.set('post-away', 'tomorrow', 'owner')).toEqual({ past: true });
   // Nobody sets it as if it were a field.
   apply('post-away', { due: { at: soon(), by: 'owner', held: [], trouble: null } });
   expect(due('post-away')).toBeNull();

@@ -27,6 +27,10 @@ export class Schedule {
         if (post.archivedAt || store.kindOf(post) !== 'site') this.cancel(record);
         else if (Object.keys(set).some((field) => field in outward(post))) this.touched(post, by);
       }
+      // Its tags go out with a post, by the names they have then.
+      for (const { model, record, by } of actions) {
+        if (model === 'tag') for (const post of this.waiting()) if (post.tags.includes(record)) this.touched(post, by);
+      }
       if (mine.some(({ op, set }) => op === 'delete' || 'due' in set)) this.count();
     });
     store.onBody(({ body, by }) => {
@@ -50,15 +54,13 @@ export class Schedule {
     this.store.set('post', id, { due: { ...due, held: [...due.held, by] } });
   }
 
-  /** Null for what never goes out. */
-  async set(id: string, at: string, by: string): Promise<{ at: string } | { issues: Issue[] } | { past: true } | null> {
-    const before = this.store.get('post', id);
-    const time = Date.parse(at);
-    if (!before) return null;
-    if (!(time > Date.now()) || time > Date.UTC(9999, 0)) return { past: true };
-    await this.releases.ready(before);
+  /** Null for what never goes out. It waits for nothing, or whoever changed it meanwhile would count as agreed with. */
+  set(id: string, at: string, by: string): { at: string } | { issues: Issue[] } | { past: true } | null {
     const post = this.store.get('post', id);
-    if (!post || post.archivedAt || this.store.kindOf(post) !== 'site') return null;
+    const time = Date.parse(at);
+    if (!post) return null;
+    if (!(time > Date.now()) || time > Date.UTC(9999, 0)) return { past: true };
+    if (post.archivedAt || this.store.kindOf(post) !== 'site') return null;
     const issues = this.releases.check(post).filter(({ level }) => level === 'stop');
     if (issues.length) return { issues };
     const due = { at: new Date(time).toISOString(), by, held: [], trouble: null };
@@ -82,9 +84,9 @@ export class Schedule {
     this.running = true;
     let soonest = 0;
     try {
-      for (const post of this.waiting().sort((a, b) => a.due.at.localeCompare(b.due.at))) {
-        if (Date.parse(post.due.at) > now) break;
-        const wait = await this.send(post, now);
+      const due = this.waiting().filter((post) => Date.parse(post.due.at) <= now).sort((a, b) => a.due.at.localeCompare(b.due.at));
+      for (const { id } of due) {
+        const wait = await this.send(id, now);
         if (wait) soonest = now + wait;
       }
     } finally {
@@ -93,16 +95,29 @@ export class Schedule {
     }
   }
 
-  /** How long until it should be tried again, or 0. */
-  private async send({ id, space, due }: Post & { due: NonNullable<Post['due']> }, now: number): Promise<number> {
-    const fail = (trouble: 'changed' | 'issues' | 'right') => { this.store.set('post', id, { due: { ...due, trouble } }); return 0; };
-    if (!this.lets(due.by, space)) return fail('right');
+  /**
+   * How long until it should be tried again, or 0. Everybody goes on writing while
+   * others are asked, so what was read before a wait is read again after it.
+   */
+  private async send(id: string, now: number): Promise<number> {
+    const post = this.store.get('post', id);
+    const due = post?.due;
+    if (!due || due.trouble || Date.parse(due.at) > now) return 0;
+    const fail = (trouble: 'changed' | 'issues' | 'right') => { this.store.set('post', id, { due: { ...this.store.get('post', id)!.due!, trouble } }); return 0; };
+    if (!this.lets(due.by, post.space)) return fail('right');
     if (due.held.length) return fail('changed');
     if (this.store.busy(id, '') && now - Date.parse(due.at) < PATIENCE_MS) return SOON_MS;
+    const isMeant = () => {
+      const then = this.store.get('post', id);
+      return then?.due?.at === due.at && then.due.by === due.by && then.space === post.space && this.lets(due.by, post.space);
+    };
     try {
-      const went = await this.releases.publish(id, due.by);
-      if (!went) this.cancel(id);
-      else if ('issues' in went) return fail('issues');
+      const went = await this.releases.publish(id, due.by, {}, isMeant);
+      if (went && 'release' in went) return 0;
+      // Whoever took it back, or chose another time, has the last word.
+      if (!isMeant()) return 0;
+      if (went) return fail('issues');
+      this.cancel(id);
       return 0;
     } catch (error) {
       console.error('schedule', id, error);

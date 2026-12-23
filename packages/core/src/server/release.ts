@@ -178,8 +178,9 @@ export class Releases {
    * What goes out is what whoever asked for it had before them, and not the
    * half of a sentence somebody else is at. Null for a note: those stay in.
    * `behind`: what they had is too old to be told, so they have to look again.
+   * `isMeant`: asked right before it goes out, and null if it is not any more.
    */
-  async publish(id: string, by: string, seen: Sighting = {}): Promise<{ release: string } | { issues: Issue[] } | { behind: true } | null> {
+  async publish(id: string, by: string, seen: Sighting = {}, isMeant = () => true): Promise<{ release: string } | { issues: Issue[] } | { behind: true } | null> {
     const now = this.outgoing(id);
     const post = now && seen.fields ? { ...now, ...Object.fromEntries(Object.entries(seen.fields).filter(([key]) => isField('post', key))) }
       : now && seen.sync !== undefined ? this.store.then('post', id, seen.sync) : now;
@@ -188,7 +189,7 @@ export class Releases {
     if (texts.some(({ gone }) => gone)) return { behind: true };
     await this.ready(post, texts);
     // While others were asked it may have been moved to where nothing goes out from.
-    if (!this.outgoing(id)) return null;
+    if (!this.outgoing(id) || !isMeant()) return null;
     const issues = checkPost(post, texts, this.shelf.now.grammar, this.fields(post)).filter((issue) => issue.level === 'stop');
     if (issues.length) return { issues };
     const before = isListed(now);
