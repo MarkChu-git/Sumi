@@ -25,7 +25,7 @@ import { Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { go, Link, to } from '../route.ts';
 import { patternOf, readFeed } from '../outside/feed.ts';
 import { nameTrouble, spaceName, useSpaces } from '../spaces.tsx';
-import { keepPicture, whyNotSent } from '../sync/files.ts';
+import { isPicture, keepPicture, PICTURES, whyNotSent } from '../sync/files.ts';
 import { sure } from '../ui/Over.tsx';
 import { Button, Menu, Pop, say, Switch, Unfold } from '../ui/ui.tsx';
 import { remove } from '../undo.ts';
@@ -72,7 +72,7 @@ function LogoRow() {
   const files = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = React.useState(false);
   const take = (file: File | undefined) => {
-    if (!file?.type.startsWith('image/')) return;
+    if (!file || !isPicture(file)) return;
     setBusy(true);
     Promise.all([keepPicture(file), isInk(file)]).then(([src, logoInk]) => sync.set({ logo: src, logoInk }), (error: unknown) => say(whyNotSent(error), { bad: true })).finally(() => setBusy(false));
   };
@@ -80,7 +80,7 @@ function LogoRow() {
     <Row name={t('Icon')} icon="image">
       {logo && <Button onClick={() => sync.set({ logo: '', logoInk: false })}>{t('Remove')}</Button>}
       <Button kind="plain" disabled={busy} onClick={() => files.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); take(event.dataTransfer.files[0]); }}>{t('Change@icon')}</Button>
-      <input ref={files} type="file" accept="image/*" hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />
+      <input ref={files} type="file" accept={PICTURES} hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />
     </Row>
   );
 }
