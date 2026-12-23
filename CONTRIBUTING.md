@@ -18,6 +18,7 @@ Before you send a change:
 bun run check
 bun test
 bun run build
+bun run test:browser   # the built demo in Chromium; `bunx playwright install chromium` once
 ```
 
 `bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. Run it after a change to sync.
