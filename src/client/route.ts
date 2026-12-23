@@ -136,14 +136,17 @@ export const useHash = (): string => useLocation({ select: ({ hash }) => hash })
 /** Where the settings and the manual were opened from. */
 const before = { settings: '/', docs: '/' };
 /** The post that is open was opened from a list, which is one step back, as far down as it was. */
-let listed = false;
+let listed = -1;
+/** How many steps into the app this is. A place that took the place of another is no step. */
+const stepsIn = () => router.history.location.state.__TSR_index;
 router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
   const from = fromLocation?.pathname;
-  listed = from !== undefined && toLocation.pathname.startsWith('/p/') && !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(from);
+  const isList = from !== undefined && toLocation.pathname.startsWith('/p/') && !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(from);
+  listed = isList ? fromLocation!.state.__TSR_index : -1;
   if (!from || from.startsWith('/docs')) return;
   before.docs = from;
   if (!from.startsWith('/settings')) before.settings = from;
 });
 export const leaveSettings = () => void router.navigate({ href: before.settings });
-export const leavePost = (list: Place) => { if (listed) router.history.back(); else go(list); };
+export const leavePost = (list: Place) => { if (listed >= 0 && stepsIn() === listed + 1) router.history.back(); else go(list); };
 export const leaveDocs = () => void router.navigate({ href: before.docs });
