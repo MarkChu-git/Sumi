@@ -104,8 +104,7 @@ Add a language to a post with `⌘K`, and write the two side by side. Which lang
 
 Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. There is also:
 
-- **Focus mode**: all but the sentence or the paragraph you are in steps back.
-- **Typewriter scrolling**: the line you write stays at the same height.
+- **Focus mode**: the line you write stays at the same height. By **Sentence** or **Paragraph**, everything around it steps back too.
 - **Smart punctuation**: straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
 - **Floating tools**: the bar over selected words, and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
 

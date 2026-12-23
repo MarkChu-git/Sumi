@@ -130,7 +130,7 @@ function Rest({ post, tags, glimpse, steps, needs, narrow, diary }: Told) {
 }
 
 /** What of each post is in the list, as whoever is here likes it: styles.css leaves the rest out. */
-export const howListed = ({ dense, covers, openings, tags }: Prefs) => ({ 'data-dense': dense || undefined, 'data-no-covers': !covers || undefined, 'data-no-openings': !openings || undefined, 'data-no-tags': !tags || undefined });
+export const howListed = ({ list }: Prefs) => ({ 'data-list': list });
 
 /** Posts one under the other, by year once they are out. `space` and `shelf`: which part of it this is, when it is one. */
 export function Entries({ posts, space, shelf, named = false }: { posts: Post[]; space?: Space; shelf?: Shelf; /** There is more than posts in it. */ named?: boolean }) {

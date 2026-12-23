@@ -947,14 +947,8 @@ export interface Operations {
     help_buttons?: boolean;
     /** What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space. */
     sidebar_hides?: string[];
-    /** Posts lie closer together in the list. */
-    list_is_dense?: boolean;
-    /** Their covers. */
-    list_covers?: boolean;
-    /** How each begins. */
-    list_excerpts?: boolean;
-    /** Their tags. */
-    list_tags?: boolean;
+    /** How much of each post the list says. */
+    post_list?: 'full' | 'compact' | 'titles';
     /** What the owner writes in, or null for the one of the library. */
     font?: 'sans' | 'serif' | 'kai' | 'mono' | null;
     /** In px, 14 to 22. */
@@ -967,10 +961,8 @@ export interface Operations {
     indent?: boolean;
     /** A little air between Han characters and Latin letters. Nothing is put into the text. */
     space_between_scripts?: boolean;
-    /** What stays dark while the rest of the text steps back. */
-    focus?: 'off' | 'sentence' | 'paragraph';
-    /** The line that is written stays at the same height. */
-    typewriter?: boolean;
+    /** Keeps the line that is written at one height. With sentence or paragraph, all but that steps back. */
+    focus?: 'off' | 'typewriter' | 'sentence' | 'paragraph';
     /** How long the text is, over it. */
     length?: boolean;
     /** Marks words the browser does not know. */
@@ -986,18 +978,14 @@ export interface Operations {
     opens: 'all' | 'last' | 'new' | 'waiting';
     help_buttons: boolean;
     sidebar_hides: string[];
-    list_is_dense: boolean;
-    list_covers: boolean;
-    list_excerpts: boolean;
-    list_tags: boolean;
+    post_list: 'compact' | 'full' | 'titles';
     font: 'kai' | 'mono' | 'sans' | 'serif' | null;
     text_size: number;
     line_height: number;
     line_width: 'narrow' | 'regular' | 'wide';
     indent: boolean;
     space_between_scripts: boolean;
-    focus: 'off' | 'paragraph' | 'sentence';
-    typewriter: boolean;
+    focus: 'off' | 'paragraph' | 'sentence' | 'typewriter';
     length: boolean;
     spelling: boolean;
     smart_punctuation: boolean;

@@ -781,8 +781,8 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .entry-cover { --round: 9px; --soft: 4px; grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
 @media (hover: hover) { .entry:hover .entry-cover { scale: 1.03; } }
 .entry-more { top: 14px; right: -8px; }
-.entries:not([data-no-covers]) .entry-cover + .entry-more { right: 137px; }
-.entries[data-dense]:not([data-no-covers]) .entry-cover + .entry-more { right: 94px; }
+.entries:not([data-list='titles']) .entry-cover + .entry-more { right: 137px; }
+.entries[data-list='compact'] .entry-cover + .entry-more { right: 94px; }
 
 /* What somebody puts in order: its number, and what it belongs to by how far in it stands. */
 .contents { margin: 0; padding: 0; list-style: none; }
@@ -941,17 +941,26 @@ button.set-row:hover { background: var(--hover); }
 .pic-app + .pic-app { clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%); }
 
 /* What of each post is in the list. */
-.entries[data-no-covers] .entry-cover, .entries[data-no-openings] .entry-opening, .entries[data-no-tags] .entry-tags { display: none; }
-.entries[data-dense] .entry:not(.chapter) { padding: 10px 0; row-gap: 4px; }
-.entries[data-dense] .entry[data-far] { contain-intrinsic-height: auto max(calc(24px + var(--one) + var(--two) * 0.8), var(--three) * 0.667); }
-.entries[data-no-openings] .entry[data-far] { --one: 0px; }
-.entries[data-no-tags] .entry[data-far] { --two: 0px; }
-.entries[data-no-covers] .entry[data-far] { --three: 0px; }
-.entries[data-dense] .entry:not(.chapter) .entry-title { font-size: 15.5px; line-height: 24px; }
-.entries[data-dense] .entry-date b { font-size: 19px; line-height: 22px; }
-.entries[data-dense] .entry-cover { width: 84px; height: 56px; }
-.entries[data-dense] .chapter { min-height: 34px; }
-.entries[data-dense] .entry:not(.chapter) .entry-more { top: 8px; }
+.entries[data-list='titles'] :is(.entry-cover, .entry-opening, .entry-tags) { display: none; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry:not(.chapter) { padding: 10px 0; row-gap: 4px; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry[data-far] { contain-intrinsic-height: auto max(calc(24px + var(--one) + var(--two) * 0.8), var(--three) * 0.667); }
+.entries[data-list='titles'] .entry[data-far] { --one: 0px; --two: 0px; --three: 0px; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry:not(.chapter) .entry-title { font-size: 15.5px; line-height: 24px; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry-date b { font-size: 19px; line-height: 22px; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry-cover { width: 84px; height: 56px; }
+.entries:is([data-list='compact'], [data-list='titles']) .chapter { min-height: 34px; }
+.entries:is([data-list='compact'], [data-list='titles']) .entry:not(.chapter) .entry-more { top: 8px; }
+/* Only titles: one line for each, with how it stands at the end of it. */
+@media (min-width: 861px) {
+  .entries[data-list='titles'] .entry:not(.chapter) { grid-template: 'date text tags' / 76px minmax(0, 1fr) auto; align-items: center; gap: 0 20px; padding: 6px 0; }
+  .entries[data-list='titles'] .entry[data-far] { contain-intrinsic-height: auto 24px; }
+  .entries[data-list='titles'] .entry-date { flex-direction: row; align-items: baseline; gap: 6px; padding: 0; }
+  .entries[data-list='titles'] .entry-date b { min-width: 18px; font-size: 14px; font-weight: 450; letter-spacing: 0; }
+  .entries[data-list='titles'] .entry:not(.chapter) .entry-more { top: 3px; }
+  /* It makes room for the button. */
+  .entries[data-list='titles'] .entry:not(.chapter) .entry-foot { transition: translate 160ms var(--ease); }
+  .entries[data-list='titles'] .entry:not(.chapter):is(:hover, :focus-within, :has(> .entry-more [aria-expanded='true'])) .entry-foot { translate: -30px; }
+}
 
 /* What an agent would do, for the owner to say yes or no to. */
 .wants { margin-top: 12px; border-radius: 12px; background: var(--raise); box-shadow: 0 0 0 1px var(--line), 0 1px 2px light-dark(rgb(38 37 35 / 0.03), rgb(0 0 0 / 0.2)); }
@@ -1488,7 +1497,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-dropcursor { border-radius: 2px; background: var(--accent); }
 .ed-rest { min-height: max(160px, 30vh); cursor: text; }
 /* The last line has to come up to where the others stand. */
-:root[data-typewriter] .ed-rest { min-height: 56vh; }
+:root[data-focus]:not([data-focus='off']) .ed-rest { min-height: 56vh; }
 
 .ed-lint { position: relative; }
 .ed-lint-text { text-decoration: underline wavy color-mix(in oklab, var(--danger) 70%, transparent) 1px; text-underline-offset: 0.3em; }
