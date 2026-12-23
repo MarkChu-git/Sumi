@@ -141,7 +141,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
     const { en, ...others } = post.others;
     if (!en) return post;
     const { instead, ...front } = en.front;
-    const alone = instead || SPACES[post.folder]?.set.kind === 'notes';
+    const alone = instead || post.front.keptAs || SPACES[post.folder]?.set.kind === 'notes';
     if (spoken !== 'en') return alone ? { ...post, others } : post;
     // One whose translation is not finished stays as it is.
     if (!front.title) return post;
@@ -172,7 +172,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
   for (const { slug, folder, front, text, others } of posts.sort((a, b) => depth(a) - depth(b))) {
     const { id, cover, coverAlt, coverCaption, tags = [], authors = [], open, unfilled = [], deferFor, deleted: _, at: begun, ...fields } = front;
     const by = cover ? CREDITS[cover] : undefined;
-    const site = SPACES[folder]?.set.kind !== 'notes';
+    const site = !front.keptAs && SPACES[folder]?.set.kind !== 'notes';
     const at = begun ?? fields.publishedAt ?? '2026-06-20T09:00:00+08:00';
     const langs = Object.keys(others);
     put('post', id!, {

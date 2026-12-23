@@ -11,6 +11,7 @@ away and makes it again; it comes out the same for everybody.
 - **样样都坏了一点** is a draft in which something is wrong with every block.
 - Drafts stand at every stage. One is put off for some weeks, one without a day,
   and one was put off until today.
+- **手记** is a template and **怎么量的** and **落款** are snippets, in `posts/kept`.
 - One was deleted by an agent, and a note with the page under it by the owner. They
   are in the trash.
 - The site of **The Gauge** says itself that it wants two numbers of each week, and

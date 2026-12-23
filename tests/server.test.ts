@@ -793,6 +793,14 @@ test('an agent can do whatever the owner does here, except to let others in', as
   expect((await tool('set_post', { post: note.id, stage: 'revising', deferred: '2999-01-01' })).data).toMatchObject({ status: 'deferred', stage: 'revising', deferred: '2999-01-01' });
   expect([await inShelf('deferred'), await inShelf('draft'), await inShelf('draft', { stage: 'revising' })]).toEqual([true, false, false]);
   expect((await tool('export_post', { post: note.id })).data.markdown).toContain('stage: "revising"\ndeferred: "2999-01-01"');
+  // Its pages: what is left out stays.
+  for (const sheet of [{}, { paper: 'a0' }, { size: 'big' }]) expect((await tool('set_post', { post: note.id, sheet })).error).toContain('paper: a4, a5');
+  await tool('set_post', { post: note.id, sheet: { size: 12, header: '{author}' } });
+  await tool('set_post', { post: note.id, sheet: { header: null, columns: 2 } });
+  expect((await tool('read_post', { post: note.id })).data.sheet).toEqual({ size: 12, columns: 2 });
+  expect((await tool('export_post', { post: note.id })).data.markdown).toContain('sheet: {"size":12,"columns":2}');
+  await tool('set_post', { post: note.id, sheet: null });
+  expect((await tool('read_post', { post: note.id })).data).not.toHaveProperty('sheet');
   const { data: back } = await tool('set_post', { post: note.id, deferred: '' });
   expect(back).toMatchObject({ status: 'draft', stage: 'revising' });
   expect(back).not.toHaveProperty('deferred');

@@ -163,6 +163,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-row[aria-current] { background: var(--press); color: var(--ink); font-weight: 550; }
 .side-count { flex: none; color: var(--ink-3); font-weight: 450; font-variant-numeric: tabular-nums; }
 .side-none { padding: 6px 8px; color: var(--ink-3); }
+.side-row > small { flex: none; font-size: 12px; color: var(--ink-3); }
 .side-group { margin-bottom: 4px; }
 .side-more { margin-top: 14px; }
 .side-new, .side-others { color: var(--ink-3); }
@@ -807,6 +808,10 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 [data-found] { animation: named 1.8s var(--ease); }
 @keyframes named { from, 60% { background-color: var(--accent-soft); } }
 
+.kept { max-width: 960px; margin: 0 auto; padding: 0 32px 96px; }
+.kept h2 { padding: 20px 0 6px; font-size: 13px; font-weight: 550; line-height: 20px; color: var(--ink-3); }
+.kept .tag-list { max-width: none; padding: 0; }
+
 /* What was deleted: only names, so nothing in a row leads anywhere. */
 .trash-list li { height: auto; min-height: 48px; }
 .trash-what { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-width: 0; padding: 8px 0; }
@@ -851,11 +856,12 @@ form.set-row > input.field + div { flex: none; }
 .set-who small { overflow: hidden; font-size: 13px; line-height: 19px; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .set-face { display: grid; flex: none; place-items: center; width: 34px; height: 34px; }
 .set-face > .mark { width: 34px; height: 34px; font-size: 14px; }
-button.set-row { transition: background-color var(--quick); }
-button.set-row:hover { background: var(--hover); }
-.set-box > :is(button, li):first-child, .set-box > li:first-child > button:first-child { border-radius: 12px 12px 0 0; }
-.set-box > :is(button, li):last-child, .set-box > li:last-child:not([data-open]) > button:first-child { border-radius: 0 0 12px 12px; }
-.set-box > :is(button, li):only-child:not([data-open]), .set-box > li:only-child:not([data-open]) > button { border-radius: 12px; }
+:is(button, a).set-row { transition: background-color var(--quick); }
+@media (hover: hover) { :is(button, a).set-row:hover { background: var(--hover); } }
+:is(button, a).set-row:active { background: var(--press); }
+.set-box > :is(button, a, li):first-child, .set-box > li:first-child > button:first-child { border-radius: 12px 12px 0 0; }
+.set-box > :is(button, a, li):last-child, .set-box > li:last-child:not([data-open]) > button:first-child { border-radius: 0 0 12px 12px; }
+.set-box > :is(button, a, li):only-child:not([data-open]), .set-box > li:only-child:not([data-open]) > button { border-radius: 12px; }
 :is(.set-row, .agent-top) > .icon:last-child { transition: rotate 180ms var(--ease); }
 :is(.set-row, .agent-top)[aria-expanded='true'] > .icon:last-child { rotate: 180deg; }
 .set-note { padding: 14px 16px; color: var(--ink-3); }
@@ -1083,6 +1089,7 @@ button.agent-top:hover { background: var(--hover); }
 .block-page > header .wish > .code-bad { grid-column: 1 / -1; padding-bottom: 8px; }
 @media (max-width: 640px) { .block-page > header .wish { display: block; } .block-page > header .wish > .area { min-height: 40px; padding-bottom: 0; } }
 .block-page > header .line { margin-left: -10px; }
+@media (max-width: 640px) { .block-page > header .line { flex: 1 0 100%; } }
 .block-page > header .line input { height: 44px; padding: 0 10px; border-radius: 9px; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
 .block-page > header .line input:is(:hover, :focus) { background: var(--hover); }
 .block-in { display: grid; grid-area: 2 / 1; grid-template-columns: minmax(0, 1fr); gap: 32px; }
@@ -1819,6 +1826,12 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .preview[data-view='phone'] iframe { width: min(390px, 100%); height: min(844px, 100%); border-radius: 28px; box-shadow: var(--shadow); }
 .paper { place-items: start center; overflow-y: auto; outline: none; scrollbar-gutter: stable; }
 .paper > :is(.spinner, .preview-bad) { place-self: center; }
+.setup { width: 300px; max-height: var(--room, none); padding: 6px 0; overflow-y: auto; }
+.setup > div { padding: 0 2px; }
+.setup > div + div { margin-top: 6px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--line); }
+.setup .set-row { min-height: 38px; padding: 3px 8px 3px 12px; }
+.setup .set-row > div:has(> .switch) { padding-right: 6px; }
+.setup-own { padding: 0 14px 6px 12px; }
 .paper-pages { display: grid; gap: 16px; width: 100%; max-width: 860px; padding: 20px; }
 .paper canvas { display: block; width: 100%; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(38 37 35 / 0.06); }
 .preview-bad { display: grid; justify-items: center; gap: 12px; color: var(--ink-2); }
@@ -1828,7 +1841,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .menu.ed-floating { animation: open 160ms var(--ease); }
 .ed-floating { position: absolute; top: 0; left: 0; font: 450 13px/20px var(--sans); }
 .ed-bar { display: flex; align-items: center; gap: 1px; max-width: calc(100vw - 24px); padding: 3px; border-radius: 9px; background: var(--raise); color: var(--ink-2); box-shadow: var(--shadow); animation: open 140ms var(--ease) 80ms both; }
-.ed-bar[data-mode='link'] { animation: none; }
+.ed-bar:is([data-mode='link'], [data-mode='name']) { animation: none; }
 .ed-bar button { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 14px; white-space: nowrap; }
 .ed-bar button:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 .ed-bar button[aria-pressed='true'] { background: var(--press); color: var(--ink); }
@@ -2215,6 +2228,14 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* Safari gives its bars the colour of what is fixed over the page, also of what is not seen. So there is none until it opens. */
   .veil { position: fixed; z-index: 55; inset: 0; background: transparent; pointer-events: none; transition: background-color 220ms; }
   .app[data-side] .veil { background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); pointer-events: auto; }
+  @media (max-width: 560px) {
+    /* Where there is no room beside it, it is a page. So nothing darker stands above and below it, where the browser's bars are. */
+    .side { right: 0; width: auto; }
+    .app[data-side] .side { box-shadow: none; }
+    .app[data-side] .veil { background: var(--ground); }
+    .veil .tint { background-color: var(--ground); }
+  }
+  .app:not([data-side]) .veil .tint { background-color: var(--page); }
   /* One sheet of paper from edge to edge, behind the browser's bars too. It scrolls as a whole, so that they draw back. */
   html { background: var(--page); scroll-padding-top: calc(var(--head) + 12px); }
   body { background: var(--page); }
@@ -2398,9 +2419,20 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* There is room for one step up. */
   .path > :not(:last-child) { display: none; }
   .sets { gap: 28px; padding: 6px 20px calc(72px + var(--foot)); }
+  /* All of them, on a page of their own. */
+  .sets-all .side-search { height: 42px; margin: -8px 0 -4px; padding: 0 12px; border-radius: 11px; }
+  .sets-all .set-face { width: 44px; height: 44px; }
+  .sets-all .set-tall { min-height: 72px; }
+  .sets-all .set-row { font-size: 15px; }
+  .sets-all > ul { border-radius: 12px; background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+  .sets-all > ul > li + li { box-shadow: inset 0 1px 0 var(--line); }
+  .sets-all .side-row { width: 100%; height: 52px; padding: 0 16px; gap: 12px; font-size: 15px; color: var(--ink); }
+  .sets-all .side-row:not(:active) { background: none; }
+  .sets-all .side-none { padding: 15px 16px; }
   .sets h1 { min-height: 44px; margin-bottom: -4px; padding-left: 0; font-size: 28px; font-weight: 650; line-height: 36px; letter-spacing: -.015em; }
   .trash-what { display: grid; }
   .tag-list { padding: 6px 20px calc(72px + var(--foot)); }
+  .kept { padding: 0 20px calc(72px + var(--foot)); }
   .set-row:not(.set-tall, .site-top) { min-height: 56px; }
   .blocks .pics { --in-row: 2; }
   .set-row .button { height: 38px; }
@@ -2463,7 +2495,11 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .prop-name { min-height: 38px; }
   .prop-tall .prop-name { min-height: 26px; }
   .chip { height: 32px; }
-  .ed-bar button { min-width: 40px; height: 40px; }
+  /* All of them in one row on the narrowest phone: each is a little narrower, and what opens a menu goes without its arrow. */
+  .ed-bar button { min-width: min(40px, calc((100vw - 64px) / 11)); height: 40px; padding: 0; }
+  .ed-bar form button { padding: 0 10px; }
+  .ed-bar-kind .icon:last-child { display: none; }
+  .ed-bar-line { margin: 0 2px; }
   /* Nothing hovers here, so what waits for a pointer cannot. */
   .credit .button { opacity: 1; }
   .cover .ed-tools { opacity: 1; visibility: visible; }

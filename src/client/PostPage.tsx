@@ -14,7 +14,7 @@ import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from './icons.tsx';
 import {
-  isMe, languageName, nameOf, ownName, titleOf, useAllows, usePost, usePosts, usePresence, useReading, useRoom, useSettings, useStatus, useKnows, useOthers, useText, useWorld, type Reading,
+  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKeptPosts, usePost, usePosts, usePresence, useReading, useRoom, useSettings, useStatus, useKnows, useOthers, useText, useWorld, type Reading,
 } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
@@ -26,6 +26,7 @@ import { KeptAt, toldOf } from './Kept.tsx';
 import { Area, Face, lengthOf } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
 import { Paper } from './paper/Paper.tsx';
+import { Setup } from './paper/Setup.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
@@ -36,6 +37,7 @@ import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
+import { beginAs, iconOf, templatesOf, titleIn } from './templates.ts';
 import { NoPost } from './Trash.tsx';
 import type { Seeing } from './Waiting.tsx';
 import { useKept, useKeptAs } from './theme.ts';
@@ -109,6 +111,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   /** As it was last looked at, where there is room for that. A note is on no site, so what there is to see is how it lies on paper. */
   const usual: View = note ? 'paper' : narrow || (last === 'beside' && !wide) ? 'page' : last;
   const speaksFor = useSpeaksFor(post);
+  /** Where it is listed. */
+  const list = post.keptAs ? to.templates() : to.shelf('all', post.space);
   const panelOpen = narrow ? sheet === 'panel' : side === 'panel';
   const speechOpen = writes && (narrow ? sheet === 'speech' : side === 'speech');
   const marginOpen = !narrow && side === 'margin';
@@ -179,9 +183,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       { id: 'preview', label: t('Preview'), keys: KEYS.preview, run: () => setView(view ? null : usual) },
     ]),
     { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openPanel },
-    ...(writes ? [{ id: 'speech', label: t('Speech'), run: openSpeech }] : []),
+    ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), run: openSpeech }] : []),
     { id: 'write', label: t('Writing'), keys: KEYS.write, run: () => editor?.view.focus() },
-    { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : go(to.shelf('all', post.space))) },
+    { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : go(list)) },
   ]);
 
   // --- The margin ---
@@ -235,12 +239,13 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const info = reading.texts[lang];
+  const begins = writes && main && !post.keptAs && !post.live && !post.archivedAt && !speaksFor.length && Boolean(info?.empty) && Boolean(opens);
   // On a phone it stands over the text, and not on it.
   const changes = { post, lang, editor, called, onLook: setLooking, seeing };
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
   return (
     <>
-      <Head sideOpen={sideOpen} back={narrow ? to.shelf('all', post.space) : undefined}>
+      <Head sideOpen={sideOpen} back={narrow ? list : undefined}>
         {/* There is room for its name, and small under it how it is kept and who else is here. */}
         {narrow ? (
           <div className="head-post" data-named={scrolled || undefined}>
@@ -250,7 +255,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         ) : (
           <>
             {(note || (post.under && isByHand(room))) && <Path post={post} />}
-            {!note && <Languages post={post} lang={lang} reading={reading} narrow={false} />}
+            {(!note || post.keptAs) && <Languages post={post} lang={lang} reading={reading} narrow={false} />}
             {writes && <KeptAt onHistory={() => setHistory(true)} />}
             <span className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled}><span>{titleOf(post, lang)}</span></span>
             <Around post={post} narrow={false} />
@@ -260,20 +265,20 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
         {writes && (!narrow || view) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
         {!narrow && here.onFind && <Button icon="search" label={t('Find and replace')} shortcut={KEYS.find} onClick={here.onFind} />}
-        {!narrow && <Share post={post} />}
+        {!narrow && !post.keptAs && <Share post={post} />}
         {!note && publishes && <Publish post={post} reading={reading} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />}
         <More post={post} here={here} narrow={narrow} first={[
           { id: 'panel', label: t('Properties'), icon: 'panel', tile: true, keys: KEYS.properties, run: openPanel },
           ...(writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
-          ...(writes ? [{ id: 'speech', label: t('Speech'), icon: 'wave', apart: true, run: openSpeech }] satisfies MenuItem[] : []),
+          ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), icon: 'wave', apart: true, run: openSpeech }] satisfies MenuItem[] : []),
           ...(threads.length > 0 ? [{ id: 'comments', label: `${t('Comments@margin')} ${threads.length}`, icon: 'comment', tile: true, run: () => { if (!docked) openMargin(); } }] satisfies MenuItem[] : []),
         ]} />
         {!narrow && <Button icon="comment" label={t('Comments@margin')} aria-pressed={marginOpen} onClick={openMargin}>{threads.length || undefined}</Button>}
-        {writes && !narrow && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
+        {writes && !narrow && !post.keptAs && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
         {!narrow && <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />}
       </Head>
       {writes && narrow && <Changes {...changes} />}
-      {view && !narrow && <Views view={view} wide={wide} note={note} onView={(next) => { if (next && !note) setLast(next); setView(next); }} onOpen={() => openPreview(post, lang)} onTake={() => void takePdf(post, lang)} />}
+      {view && !narrow && <Views post={post} view={view} wide={wide} note={note} onView={(next) => { if (next && !note) setLast(next); setView(next); }} onOpen={() => openPreview(post, lang)} onTake={() => void takePdf(post, lang)} />}
       <div className="desk" data-side={narrow ? undefined : split ? 'none' : side} data-beside={(besideOpen && !split) || undefined} data-view={view === 'paper' ? (split ? 'beside' : 'page') : view ?? undefined}>
         {besideOpen && !split && <Original post={post} />}
         <div ref={setScroller} className="scroll spread">
@@ -296,7 +301,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               }}
             /></h1>
             <p className="meta">
-              {!note && narrow && <Languages post={post} lang={lang} reading={reading} narrow />}
+              {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} narrow />}
               {!note && <Byline post={post} fixed={!writes || (!post.authors.length && isLent(post.space))} />}
               {!post.live && tellsState(room) && <StageWord post={post} fixed={!writes || Boolean(post.archivedAt)} className="meta-state" />}
               {count && <span>{lengthOf(info?.words ?? 0, lang)}</span>}
@@ -304,6 +309,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               {!narrow && <Saved post={post} onHistory={() => setHistory(true)} />}
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
               {!note && writes && !post.shareImage && <button type="button" onClick={() => setPicking(true)}><Icon name="image" size={14} />{t('Add cover')}</button>}
+              {begins && <Begin post={post} editor={editor} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
+              {post.keptAs && <span className="meta-for">{t('{date} and {author} are filled in when used')}</span>}
             </p>
             {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
             {text && !opens && <p className="blank">{t('This text needs a newer version of the page')}</p>}
@@ -368,10 +375,35 @@ function Sheet({ of, label, onClose, children }: { of: string; label: string; on
   );
 }
 
+/** While nothing is written in it, it can still begin as something. */
+function Begin({ post, editor, onBegun }: { post: Post; editor: Editor | null; onBegun: () => void }) {
+  const world = useWorld();
+  useKeptPosts('template');
+  const templates = templatesOf(world);
+  const own = templates.filter((template) => 'keptAs' in template).length;
+  return (
+    <Pop label={t('Template')} button={(props) => <button type="button" {...props}><Icon name="template" size={14} />{t('Template')}</button>}>
+      {(close) => (
+        <Menu
+          onDone={close}
+          items={[
+            ...templates.map((template, index): MenuItem => ({
+              id: template.id, label: titleIn(template), icon: iconOf(template), apart: index > 0 && index === own,
+              run: () => void beginAs(world, post, template, editor).then(onBegun),
+            })),
+            { id: 'manage', label: t('Manage'), icon: 'gear', apart: true, run: () => go(to.templates()) },
+          ]}
+        />
+      )}
+    </Pop>
+  );
+}
+
 /** What it lies under, up to its space. */
 function Path({ post }: { post: Post }) {
   const posts = usePosts();
   const space = useSpaces().find(({ id }) => id === post.space);
+  if (post.keptAs) return <nav className="path" aria-label={t('Where it is')}><Link to={to.templates()}>{t('Templates')}</Link></nav>;
   const over: Post[] = [];
   for (let up = posts.find(({ id }) => id === post.under); up && !over.includes(up); up = posts.find(({ id }) => id === up!.under)) over.unshift(up);
   if (!space) return null;
@@ -407,7 +439,7 @@ function Saved({ post, onHistory }: { post: Post; onHistory: () => void }) {
 }
 
 /** How wide to look at it, and where. */
-function Views({ view, wide, note, onView, onOpen, onTake }: { view: View; wide: boolean; note: boolean; onView: (view: View | null) => void; onOpen: () => void; onTake: () => void }) {
+function Views({ post, view, wide, note, onView, onOpen, onTake }: { post: Post; view: View; wide: boolean; note: boolean; onView: (view: View | null) => void; onOpen: () => void; onTake: () => void }) {
   return (
     <div className="views">
       {!note && <div className="tabs" role="group" aria-label={t('Preview')}>
@@ -416,6 +448,7 @@ function Views({ view, wide, note, onView, onOpen, onTake }: { view: View; wide:
         {wide && <button type="button" aria-pressed={view === 'beside'} onClick={() => onView('beside')}><Icon name="split" />{t('Side by side')}</button>}
         <button type="button" aria-pressed={view === 'paper'} onClick={() => onView('paper')}><Icon name="file" />PDF</button>
       </div>}
+      {view === 'paper' && <Setup post={post} />}
       {view === 'paper' ? <Button icon="down-tray" label={t('Download')} onClick={onTake} /> : <Button icon="out" label={t('Open in new tab')} onClick={onOpen} />}
       <Button icon="close" label={t('Back to writing')} onClick={() => onView(null)} />
     </div>

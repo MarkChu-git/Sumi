@@ -24,6 +24,7 @@ import { Sharing } from './Share.tsx';
 import { Awaited, Guide, turnShortcuts } from './Shortcuts.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { TagPage, Tags } from './Tags.tsx';
+import { Templates } from './Templates.tsx';
 import { Trash } from './Trash.tsx';
 import { openTo, useSpaces } from './spaces.tsx';
 import { Tab } from './Tab.tsx';
@@ -54,6 +55,13 @@ export function App() {
   const route = useRoute();
   const narrow = useMedia(NARROW);
   const [drawer, setDrawer] = React.useState(false);
+  // Safari keeps the last colour it took from the strips behind its bars. So they stay for a moment after the sidebar closes, in the colour of the page.
+  const [tinted, setTinted] = React.useState(false);
+  React.useEffect(() => {
+    if (drawer) { setTinted(true); return; }
+    const gone = window.setTimeout(() => setTinted(false), 400);
+    return () => window.clearTimeout(gone);
+  }, [drawer]);
   const [side, setSide] = useKept('side', true);
   const [width, setWidth] = useWidth('side', SIDE);
   const [peek, setPeek] = React.useState(false);
@@ -93,7 +101,7 @@ export function App() {
     const [only, more] = sync.posts;
     go(only && !more && isLent(only.space) ? to.post(only.id) : to.shelf('all', spaces[0]!.id), 'replace');
   }, [lost, spaces]);
-  const shut = route.page === 'settings' && !opensTo(world, route.section);
+  const shut = route.page === 'settings' && route.section !== null && !opensTo(world, route.section);
   React.useEffect(() => { if (shut) go(to.settings(), 'replace'); }, [shut]);
 
   const at = route.page === 'posts' ? route.space : route.page === 'post' ? sync.posts.find(({ id }) => id === route.id)?.space : undefined;
@@ -149,11 +157,13 @@ export function App() {
       <Tab />
       <button type="button" className="button button-main skip" onClick={() => (sheet.current!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? sheet.current!).focus()}>{t('Skip to content')}</button>
       <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
-        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{drawer && <Tint />}</div>}
+        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{(drawer || tinted) && <Tint />}</div>}
         {!narrow && !side && !peek && <Peek onPeek={() => setPeek(true)} />}
         <div
           className="side"
           inert={!sideOpen && !peek}
+          // On a phone it covers the page: whatever leads somewhere shows it, also when that is where one was.
+          onClick={(event) => { if (narrow && (event.target as Element).closest('a')) setDrawer(false); }}
           onPointerLeave={(event) => { if (peek && !(event.relatedTarget instanceof Element && event.relatedTarget.closest('.hang'))) setPeek(false); }}
         >
           <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
@@ -192,6 +202,7 @@ pages.tag.update({
     return <TagPage key={id} id={id} sideOpen={useSide()} />;
   },
 });
+pages.templates.update({ component: () => <Templates sideOpen={useSide()} /> });
 pages.trash.update({ component: () => <Trash sideOpen={useSide()} /> });
 pages.docs.update({ component: () => <DocsPage {...pages.docs.useParams()} sideOpen={useSide()} /> });
 pages.told.update({ component: () => <DocsPage doc={pages.told.useParams().doc} sideOpen={useSide()} /> });

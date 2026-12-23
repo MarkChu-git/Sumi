@@ -8,6 +8,7 @@
 import { CARD_SERVICE, readCard } from './card.ts';
 import { BLOCK_CHECKS, FIELD_KEY, NEW_BLOCK, type BlockField, type BlockFields } from './blocks/define.ts';
 import { placesOf, type Says } from './says.ts';
+import { isSetup, type PageSetup } from './sheet.ts';
 
 export interface Credit {
   /** `provider/model`. */
@@ -104,6 +105,10 @@ export type Stage = (typeof STAGES)[number];
 
 export const VISIBILITIES = ['public', 'page', 'unlisted'] as const;
 
+/** What a text can be kept as, to be used again. */
+export const KEPT_AS = ['template', 'snippet'] as const;
+export type KeptAs = (typeof KEPT_AS)[number];
+
 export interface PostFields {
   /** The space it is kept in. */
   space: string;
@@ -146,10 +151,14 @@ export interface PostFields {
   comments: 'open' | 'verified' | 'closed';
   publishedAt: string | null;
   archivedAt: string | null;
+  /** How it lies on paper, where that is not as usual. */
+  sheet: PageSetup | null;
   title: string;
   excerpt: string;
   seoTitle: string;
   seoDescription: string;
+  /** Kept to be used again, and no post: a template that others begin as, or a snippet that is put into them. Missing for all others, and never changed later. */
+  keptAs?: KeptAs;
   [byLanguage: `${ByLanguage}:${string}`]: string;
   /** The answer to a field its site has, one for every language. */
   [own: `own:${string}`]: string;
@@ -326,7 +335,7 @@ export const isWritable = (model: string): model is Writable => Object.hasOwn(CH
 export const NEW_POST: PostFields = {
   space: MAIN, under: '', order: 0,
   slug: '', status: 'draft', stage: 'writing', deferred: '', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], credits: [],
-  shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null,
+  shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null, sheet: null,
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
 
@@ -378,7 +387,7 @@ export const TRASH_DAYS = 30;
 
 /** The pages right under one, or at the top of a space, as somebody put them in order. */
 export const notesIn = (posts: readonly Post[], space: string, under = ''): Post[] =>
-  posts.filter((post) => post.space === space && post.under === under && !post.archivedAt).sort(byPlace);
+  posts.filter((post) => post.space === space && post.under === under && !post.archivedAt && !post.keptAs).sort(byPlace);
 
 /** Everything that lies under a note, however deep. */
 export function below(posts: readonly Post[], id: string): Post[] {
@@ -481,10 +490,12 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     comments: oneOf('open', 'verified', 'closed'),
     publishedAt: date,
     archivedAt: date,
+    sheet: isSetup,
     title: text(500),
     excerpt: text(2000),
     seoTitle: text(500),
     seoDescription: text(2000),
+    keptAs: oneOf(...KEPT_AS),
     own: text(5000),
   },
   tag: { slug, name: text(80) },
@@ -562,7 +573,7 @@ export function said(post: Post, lang: string, opening = '') {
 
 /** The fields a reader can notice. */
 export function outward(post: Post): Partial<PostFields> {
-  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, ...fields } = post;
+  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, sheet: _t, keptAs: _k, ...fields } = post;
   return fields;
 }
 
