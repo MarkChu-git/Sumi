@@ -2418,8 +2418,11 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* English words are longer. What does not fit beside its name goes under it. */
   .set-row .segments button { padding-inline: 5px; }
   .set-row .segments:lang(zh) button { padding-inline: 11px; }
-  .set-row:has(> div > .segments) { flex-wrap: wrap; }
-  .set-row > div:has(> .segments) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
+  .set-row:has(> div > :is(.segments, .swatches, .button + .button)) { flex-wrap: wrap; }
+  .set-row > div:has(> :is(.segments, .swatches, .button + .button)) { flex-shrink: 0; max-width: 100%; margin-left: auto; }
+  /* A name stays whole, what it may do takes a second line. */
+  button.set-tall > .set-who { flex: 1 0 auto; max-width: calc(100% - 150px); }
+  button.set-tall > .set-aside { flex: 0 1 auto; white-space: normal; text-align: end; text-wrap: balance; }
   .wish > div { flex-wrap: wrap; row-gap: 4px; }
   .wish > div > .button-main { margin-left: auto; }
   /* Three words side by side go under what they are about. */
@@ -2489,6 +2492,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .tag-count + .button { margin-right: -8px; }
   .prose[contenteditable='true'] .song { padding-right: 76px; }
 }
+
+@media (max-width: 380px) { .swatches { gap: 8px; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
