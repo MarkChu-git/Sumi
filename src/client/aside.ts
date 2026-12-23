@@ -12,7 +12,7 @@ import { prefer, prefs } from './prefs.ts';
 import { SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
 
-const LINKS: Record<string, string> = { tags: t('Tags'), trash: t('Trash'), site: t('View site'), github: 'GitHub' };
+const LINKS: Record<string, string> = { tags: t('Tags'), templates: t('Templates'), trash: t('Trash'), site: t('View site'), github: 'GitHub' };
 
 function hide(id: string, hidden = true): void {
   const without = prefs().hidden.filter((other) => other !== id);

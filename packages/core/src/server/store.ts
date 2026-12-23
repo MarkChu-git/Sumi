@@ -155,8 +155,9 @@ export class Store {
     return this.db.query('SELECT 1 FROM records WHERE model = ? AND id = ?').get(model, id) !== null;
   }
 
-  /** What a post is there for. One whose space is nowhere to be found stays in. */
-  kindOf(post: Pick<Post, 'space'>): Space['kind'] {
+  /** What a post is there for. One whose space is nowhere to be found stays in, and so does what is kept to be used again. */
+  kindOf(post: Pick<Post, 'space' | 'keptAs'>): Space['kind'] {
+    if (post.keptAs) return 'notes';
     return post.space === LENT.site ? 'site' : this.get('space', post.space)?.kind ?? 'notes';
   }
 
@@ -542,24 +543,28 @@ export class Store {
   private canLieUnder(id: string, under: string, space: string): boolean {
     if (!under) return true;
     const above = this.get('post', under);
+    if (above?.keptAs) return false;
     return this.isByHand(space) && above?.space === space && under !== id && !below(this.list('post'), id).some((post) => post.id === under);
   }
 
   /** One begun offline is taken in even if the place it was meant for is gone. */
   private house(id: string, post: Post): void {
     if (!this.get('space', post.space)) post.space = MAIN;
-    if (!this.canLieUnder(id, post.under, post.space)) post.under = '';
+    if (post.keptAs || !this.canLieUnder(id, post.under, post.space)) post.under = '';
   }
 
   /** Adds to `set` what a move brings with it, and moves what lies under the post. */
   private move(post: Post, set: Fields, by: string): { refused: string } | { along: SyncAction[] } {
     const space = String(set.space ?? post.space);
+    // What it is was said when it was begun: a post that others lie under or readers have cannot turn into something else.
+    if ('keptAs' in set && set.keptAs !== post.keptAs) return { refused: 'keptAs' };
+    if (post.keptAs && set.under) return { refused: 'under' };
     if (space === post.space) return 'under' in set && !this.canLieUnder(post.id, String(set.under), space) ? { refused: 'under' } : { along: [] };
     if (!this.get('space', space)) return { refused: 'space' };
     const inside = this.isByHand(space) ? below(this.list('post'), post.id) : [];
     if ([post, ...inside].some(({ live }) => live)) return { refused: 'live' };
     if (!('under' in set) || !this.canLieUnder(post.id, String(set.under), space)) set.under = '';
-    const goesOut = this.kindOf({ space }) === 'site';
+    const goesOut = this.kindOf({ ...post, space }) === 'site';
     const slug = goesOut ? this.slugsFor(space) : () => ({});
     Object.assign(set, settle(post, goesOut), slug({ ...post, ...set } as Post));
     if (this.isByHand(space)) return { along: inside.map((one) => this.change('post', one.id, { space, ...settle(one, goesOut), ...slug(one) }, by, null)) };

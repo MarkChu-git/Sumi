@@ -31,7 +31,7 @@ export function keepPlace(): void {
 /** Nothing was ever written in it. */
 const isBlank = ({ glimpses }: World, post: Post) => {
   const { opening, picture } = glimpses.seen[bodyId(post, post.lang)] ?? {};
-  return post.space === MAIN && !post.live && !post.archivedAt && !post.title && !post.shareImage && !opening && !picture;
+  return post.space === MAIN && !post.keptAs && !post.live && !post.archivedAt && !post.title && !post.shareImage && !opening && !picture;
 };
 
 /** The server has answered, or cannot be reached. */

@@ -63,6 +63,22 @@ Formulas are written in LaTeX and drawn as you type. Click one to change it. An 
 
 Browsers draw the formulas themselves, so a page needs no script for them.
 
+## Begin with a template
+
+On a new post, press **Template** under the title: homework, a lab report, meeting notes, or one of your own. It can be undone with `⌘Z`.
+
+To make your own, write a post the way you want the next ones to begin and choose **Save as template** in its `⋯` menu. It keeps the text, the tags and the other details, and the post itself stays what it is. Or press **New** under **Templates**, from where the ones that come along can be changed too.
+
+`{date}` and `{author}` in a template are replaced by the day and the name when it is used.
+
+## Snippets
+
+Something you put in again and again, such as a sign-off or a notice, can be kept as a snippet. Select it, press the bookmark at the end of the toolbar and give it a name. For a whole block, click its handle.
+
+To put it in, press `/` and type its name. What was put in is a copy: changing it changes nothing else, and changing the snippet leaves the posts as they are. Saved under a name that is taken, it replaces the one that was there.
+
+Templates and snippets are never published and are in no list of posts. An agent can use and make them too.
+
 ## Move things around
 
 Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on the handle turns it into something else, copies it or deletes it.

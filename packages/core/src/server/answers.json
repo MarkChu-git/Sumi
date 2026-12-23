@@ -408,6 +408,15 @@
       ]
      }
     },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "note",
+      "post",
+      "snippet",
+      "template"
+     ]
+    },
     "stage": {
      "type": "string",
      "enum": [
@@ -428,13 +437,6 @@
     },
     "notes_under": {
      "type": "number"
-    },
-    "kind": {
-     "type": "string",
-     "enum": [
-      "note",
-      "post"
-     ]
     },
     "status": {
      "type": "string",
