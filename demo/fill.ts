@@ -9,11 +9,11 @@ import { parse } from 'yaml';
 import type { App } from '../src/server/app.ts';
 import { OWNER } from '../src/server/auth.ts';
 import { takeBlock } from '../src/shared/blocks/file.ts';
-import { bodyId, dayOf, MAIN, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
+import { bodyId, dayOf, MAIN, NEW_REMARK, SETTINGS, type Post, type Writable } from '../src/shared/model.ts';
 import type { Picture } from '../src/shared/text/cards.ts';
 import { findWords, makePlace } from '../src/shared/text/places.ts';
 import { linkTo } from '../src/shared/text/posts.ts';
-import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, CONVENTIONS, fortyDays, GAUGE_SAYS, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS } from './library.ts';
+import { AGENT, AGENT_ASKS, AGENT_DOES, ANSWERS, CONVENTIONS, fortyDays, FRIEND, GAUGE_SAYS, GUEST, LISTENER, MORE_AGENTS, OWNER_HERE, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS } from './library.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
 
@@ -64,7 +64,7 @@ export function demoPosts(): DemoPost[] {
 
 /** Gives where each file from `media` is found in it. */
 export async function fill(app: App): Promise<Map<string, string>> {
-  const { store, texts, files, releases, auth, agents, speech, notices, config } = app;
+  const { store, texts, files, releases, auth, people, agents, speech, notices, config } = app;
   if (store.list('post').length) throw new Error('There are posts in it already');
 
   const put = (model: Writable, record: string, set: Record<string, unknown>, op: 'create' | 'update' = 'create', at = new Date().toISOString()) => {
@@ -197,12 +197,15 @@ export async function fill(app: App): Promise<Map<string, string>> {
     const first = store.list('remark').find((remark) => remark.post === post && remark.quote === quote)!;
     put('remark', `${first.id}-answer`, { post, body: first.body, parent: first.id, text });
   }
-  const doc = store.doc(GUEST.post);
-  const node = texts.read(doc);
-  store.add('remark', 'demo-guest-remark', {
-    post: GUEST.post, body: GUEST.post, parent: null, ...makePlace(texts.fragment(doc), node, findWords(node, GUEST.on)!), quote: GUEST.on,
-    text: GUEST.text, edit: null, closed: null, by: 'guest', guest: { id: 'demo-guest', name: GUEST.name },
-  }, 'guest');
+  const beside = ({ post, on, text }: typeof GUEST) => {
+    const doc = store.doc(post);
+    const node = texts.read(doc);
+    return { ...NEW_REMARK, post, body: post, ...makePlace(texts.fragment(doc), node, findWords(node, on)!), quote: on, text };
+  };
+  store.add('remark', 'demo-guest-remark', { ...beside(GUEST), by: 'guest', guest: { id: 'demo-guest', name: GUEST.name } }, 'guest');
+  const friend = people.share(MAIN, FRIEND.name, 'suggest');
+  if ('wrong' in friend) throw new Error(`${FRIEND.name}: ${friend.wrong}`);
+  store.add('remark', 'demo-friend-remark', { ...beside(FRIEND), asks: OWNER, by: friend.id }, friend.id);
   for (const { front: { id, under, deleted } } of posts) if (deleted && !posts.some(({ front }) => front.deleted && front.id === under)) {
     const done = store.apply({ id: crypto.randomUUID(), model: 'post', record: id!, op: 'delete', set: {}, at: new Date().toISOString() }, deleted);
     if ('refused' in done) throw new Error(`Deleting ${id}: ${done.refused}`);

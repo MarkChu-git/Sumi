@@ -104,6 +104,8 @@ export const AGENT_ASKS = [
   { name: 'delete', arguments: { post: 'demo-archived' } },
 ];
 export const ANSWERS = [{ post: 'demo-asked', quote: 'petrichor', text: 'Half a sentence, yes. Not more.' }];
+/** Somebody who may comment on the site's posts, and asks its owner something. */
+export const FRIEND = { name: '小满', post: 'demo-ready', on: '第二把其实没有丢，是借出去了。', text: '在我这儿。上周这边难得下了一场雨，我撑着它出去走了一圈。要还给你吗？' };
 export const GUEST = { post: 'demo-note-lines', name: '路过的人', on: '伞是一小块可以带走的屋檐', text: '这句可以用。' };
 
 /** Something long, to scroll through: forty days, a heading each. */
