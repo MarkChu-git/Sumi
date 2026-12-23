@@ -18,10 +18,13 @@ Before you send a change:
 bun run check
 bun test
 bun run build
+bun run test:models    # what may happen in any order, and proof that a mistake is found
 bun run test:browser   # the built demo in Chromium; `bunx playwright install chromium` once
 ```
 
 `bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. Run it after a change to sync.
+
+What goes wrong only in one order out of many has a model in `tests/model`: `*.tla.ts` says the rules and visits every state, `*.tear.ts` takes the code itself on random journeys. A new one also gets a mistake in `tests/models.ts` that it has to find.
 
 ## A release
 
