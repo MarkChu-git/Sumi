@@ -652,7 +652,7 @@ orderedList start=1
     paragraph: x
 paragraph: <bold>Term</>: What it means
 paragraph: <bold>Other</>: again
-figure src=https://ink.example/media/along.png label=fig:cup: A cup, *full* of “tea”
+figure src=https://ink.example/media/along.png label=fig:cup: A cup, full of “tea”
 table caption=Costs label=tbl:t
   tableRow
     tableHeader colspan=1 rowspan=1

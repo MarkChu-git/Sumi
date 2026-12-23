@@ -793,7 +793,7 @@ class Reader {
   private figure({ rest, named }: Args): Words {
     const caption = oneLine(this.shown(named.get('caption') ?? null).md);
     const body = this.apart(rest).md.trim();
-    if (/^!\[[^\n]*\)$/u.test(body)) return block(caption ? body.replace(/\)$/u, () => ` "${caption.replace(/["\\]/gu, '\\$&').replace(/\\\\(?=[\p{P}\p{S}])/gu, '\\')}")`) : body);
+    if (/^!\[[^\n]*\)$/u.test(body)) return block(caption ? body.replace(/\)$/u, () => ` "${plain(caption).replace(/["\\]/gu, '\\$&').replace(/\\\\(?=[\p{P}\p{S}])/gu, '\\')}")`) : body);
     const pictures = body.split('\n\n');
     if (pictures.length > 1 && pictures.every((one) => /^!\[[^\n]*\)$/u.test(one))) return block(`:::gallery\n${pictures.join('\n')}${caption ? `\n\n${caption}` : ''}\n:::`);
     if (body.startsWith('|')) return block(caption ? `${body}\n\n: ${caption}` : body);
