@@ -11,6 +11,7 @@ import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import type { LinkFace } from '../shared/text/cards.ts';
 import { LEADINGS, SIZES, type Prefs } from '../shared/prefs.ts';
 import { drawsWith, fieldsWith, placesOf, SAID, SAYS_AT } from '../shared/says.ts';
+import type { Version } from '../shared/version.ts';
 import type { Agent } from './auth.ts';
 import type { Backups, Plan } from './backup.ts';
 import type { Config } from './config.ts';
@@ -39,6 +40,7 @@ export interface Own {
   likes: () => Prefs;
   /** Says what is wrong with it, or nothing. */
   prefer: (set: Record<string, unknown>) => string | null;
+  version: () => Promise<Version | null>;
   backups?: Backups;
 }
 
@@ -117,7 +119,7 @@ const readSettings = ({ settings, db }: Store) => {
 /** Where a note that is handed out can be read. */
 export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
 
-export function libraryTools({ store, sites, outlets, notices, files, texts, config, songs: shop, post, posts, share, own: { wear, likes, prefer, backups }, change }: Desk, agent: Agent): Tool[] {
+export function libraryTools({ store, sites, outlets, notices, files, texts, config, songs: shop, post, posts, share, own: { wear, likes, prefer, version, backups }, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
@@ -332,7 +334,10 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       description: 'How all of this is set up: its name and mark, colours, languages, authors, and which extras are on.',
       needs: 'read',
       properties: {},
-      run: () => readSettings(store),
+      run: async () => {
+        const runs = await version();
+        return { ...readSettings(store), ...(runs && { version: runs.now, ...(runs.newer && { newer_version: runs.newer }) }) };
+      },
     },
     {
       name: 'set_settings',
