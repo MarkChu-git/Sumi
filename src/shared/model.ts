@@ -287,7 +287,11 @@ export interface Unread {
   /** The texts and the fields they touched. */
   bodies: string[];
   fields: string[];
+  /** What it was all for, each once. */
+  jobs?: Job[];
 }
+/** What an agent was at, which may go through many posts. `why`: in its own words, or empty. */
+export interface Job { by: string; why: string; at: string }
 /** What one of them did, with how each field was and what they made of it. */
 export interface Part { by: string; at: string; bodies: string[]; fields: Record<string, { from: unknown; to: unknown }> }
 export type Post = PostFields & Dated & {

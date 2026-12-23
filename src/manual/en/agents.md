@@ -30,6 +30,12 @@ What it would do stands at the top of **For you**, in plain words and with all i
 
 Asking to publish a post is said at that post, where you can read it first.
 
+## When it changes many posts
+
+What an agent changes is there at once, and the post stays in **For you** until you keep or revert it. What it did for one matter in several posts is also a single row at the top, in its own words, such as “Search descriptions for the drafts”. **Keep all** and **Revert all** settle every one of them. What you wrote since then stays either way.
+
+You can also tell the agent to take it back. It finds what it did for that matter, and nothing else.
+
 ## Writing conventions
 
 A page can say how things are written in a space: the tone, how tags are used, what to avoid. Press **Add** beside the space under **Writing conventions**, on the same settings page, and write. An agent is given that page before it writes in the space, and again once you change it.
