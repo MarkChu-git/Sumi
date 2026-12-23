@@ -18,17 +18,9 @@ cd blog
 
 ## Put in the package
 
-It is not on npm yet, so make it from Inkstone itself. That takes [Bun](https://bun.sh), and `~/blog` is where your site is:
-
 ```sh
-git clone https://github.com/TuuHub/inkstone
-cd inkstone/packages/astro
-bun install && bun run build
-mkdir -p ~/blog/vendor && bun pm pack --destination ~/blog/vendor
-cd ~/blog && npm install ./vendor/inkstone-astro-0.1.0.tgz
+npm install inkstone-astro
 ```
-
-Commit the `vendor` folder too, so that your host finds the package when it builds.
 
 ## Say where Inkstone is
 
