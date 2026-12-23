@@ -1456,20 +1456,21 @@ textarea.title::placeholder { opacity: 0.45; }
 .ed-code-name { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; font: inherit; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-code-name::placeholder { color: var(--ink-3); }
 .ed-code-top { position: absolute; z-index: 1; top: 6px; right: 6px; display: flex; align-items: center; border-radius: 8px; font-family: var(--sans); }
-.ed-code-top .button { opacity: 0; color: var(--ink-3); }
-.ed-code-kind { height: 28px; padding: 0 8px; border-radius: 7px; background: var(--code-back); font-size: 12px; line-height: 28px; color: var(--ink-3); transition: opacity var(--quick), translate 160ms var(--ease); translate: 28px 0; }
-.ed-code-kind:has(+ .button + .button) { translate: 56px 0; }
+.ed-code-top .button { opacity: 0; color: var(--ink-3); pointer-events: none; }
+.ed-code-kind { height: 28px; padding: 0 8px; border-radius: 7px; background: var(--code-back); font-size: 12px; line-height: 28px; color: var(--ink-3); transition: opacity var(--quick); }
 /* Level with the first line of the code. */
 .ed-code:not(:has(> .ed-code-head)) > .ed-code-top { top: 11px; }
 /* A long first line goes out softly before it, and does not come up again behind it. */
-.ed-code-kind::before, .ed-code-kind::after, .ed-code-top::after { content: ''; position: absolute; top: 0; bottom: 0; pointer-events: none; }
-.ed-code-kind::before { right: 100%; width: 24px; background: linear-gradient(to right, transparent, var(--code-back)); }
-:is(.ed-code-kind, .ed-code-top)::after { left: 100%; bottom: -4px; width: 6px; background: var(--code-back); }
+.ed-code-kind::before, .ed-code-top::before, .ed-code-top::after { content: ''; position: absolute; top: 0; bottom: 0; pointer-events: none; }
+:is(.ed-code-kind, .ed-code-top)::before { right: 100%; width: 24px; background: linear-gradient(to right, transparent, var(--code-back)); }
+.ed-code-top::after { left: 100%; bottom: -4px; width: 6px; background: var(--code-back); }
 .ed-code-kind { position: relative; }
 .ed-code-kind[data-none] { opacity: 0; }
-.ed-code:is(:hover, :focus-within, [data-selected]) > .ed-code-top > .ed-code-kind, .ed-code-top > .ed-code-kind[aria-expanded='true'] { opacity: 1; translate: 0; }
+.ed-code:is(:hover, :focus-within, [data-selected]) > .ed-code-top > .ed-code-kind, .ed-code-top > .ed-code-kind[aria-expanded='true'] { opacity: 1; }
 .ed-code:is(:hover, :focus-within, [data-selected]) .ed-code-top { background: var(--code-back); }
-.ed-code:is(:hover, :focus-within, [data-selected]) .ed-code-top .button { opacity: 1; }
+.ed-code:is(:hover, :focus-within, [data-selected]) .ed-code-top .button { opacity: 1; pointer-events: auto; }
+/* Each fades the line where it begins: the name by itself, and the row once there are buttons before the name. */
+.ed-code:not(:hover, :focus-within, [data-selected]) .ed-code-top::before, .ed-code:is(:hover, :focus-within, [data-selected]) .ed-code-kind::before { content: none; }
 button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 /* On a phone the name would lie on the first line, so it waits until the block is touched. */
 @media (max-width: 760px) { .ed-code:not(:focus-within, [data-selected]) .ed-code-kind:not([aria-expanded='true']) { opacity: 0; pointer-events: none; } }
