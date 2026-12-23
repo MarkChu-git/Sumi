@@ -2558,6 +2558,15 @@
       "waiting"
      ]
     },
+    "help_buttons": {
+     "type": "boolean"
+    },
+    "sidebar_hides": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
     "list_is_dense": {
      "type": "boolean"
     },
@@ -2623,6 +2632,9 @@
     "smart_punctuation": {
      "type": "boolean"
     },
+    "floating_tools": {
+     "type": "boolean"
+    },
     "author": {
      "type": [
       "string",
@@ -2633,6 +2645,8 @@
    "required": [
     "accent",
     "opens",
+    "help_buttons",
+    "sidebar_hides",
     "list_is_dense",
     "list_covers",
     "list_excerpts",
@@ -2648,6 +2662,7 @@
     "length",
     "spelling",
     "smart_punctuation",
+    "floating_tools",
     "author"
    ]
   },

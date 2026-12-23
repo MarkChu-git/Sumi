@@ -58,6 +58,8 @@ test('only what is known and good is taken in', () => {
   // Kept by a version that knew other things, or by hand.
   expect(readPrefs({ size: 20, focus: 'word', gone: 1, dense: true })).toEqual({ ...NEW_PREFS, size: 20, dense: true });
   for (const nothing of [null, undefined, 'x', 3, []]) expect(readPrefs(nothing)).toEqual(NEW_PREFS);
+  expect(prefsTrouble({ hidden: ['drafts', 'demo-notes'], desk: { theme: 'dark', 'width:side': '264' }, touch: {} })).toBeNull();
+  for (const set of [{ hidden: 'drafts' }, { hidden: [1] }, { hidden: [''] }, { desk: [] }, { desk: { folds: 'x' } }, { desk: { theme: 1 } }, { touch: { theme: '<b>' } }]) expect(prefsTrouble(set)).not.toBeNull();
 });
 
 test('each has their own, and every page of theirs hears of it', async () => {
@@ -88,7 +90,8 @@ test('an agent can set it for the owner, with leave and for the whole library', 
   const wren = await agent('Wren', { may: 'publish' });
   const { can_set: properties } = await wren('tools/call', { name: 'read', arguments: { setup: 'preferences' } });
   // Every one of them has a name there.
-  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length);
+  // Without what is remembered by itself: `desk`, `touch`, `folds` and `recent`.
+  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 4);
   const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, list_covers: false } });
   expect(now).toMatchObject({ text_size: 17, list_covers: false, focus: 'sentence' });
   expect(Object.keys(now).sort()).toEqual(Object.keys(properties).sort());

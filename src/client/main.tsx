@@ -15,7 +15,8 @@ import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx'
 import { watchKeyboard } from './keyboard.ts';
 import { isNew, Login } from './Login.tsx';
 import { catchStray } from './outside/folder.ts';
-import { forgetPrefs, hearPrefs, prefs } from './prefs.ts';
+import { forgetPrefs, hearPrefs, prefer, prefs, turn } from './prefs.ts';
+import { KIND, onChosen, remember } from './screen.ts';
 import { root, router, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
 import { startFiles } from './sync/files.ts';
@@ -36,6 +37,11 @@ const RENEWS_MS = 4000;
 const whoIs = ({ person }: Me) => person?.id ?? 'owner';
 /** Opened by an app that wants in. The library stays closed behind it. */
 const asksIn = window.location.pathname === '/authorize';
+
+onChosen((name, value) => prefer({ [KIND]: { ...prefs()[KIND], [name]: value } }));
+// Up to version 0.1 this lay in the browser alone.
+const folds = localStorage.getItem('folds');
+if (folds) { turn(JSON.parse(folds) as string[], true); localStorage.removeItem('folds'); }
 
 async function openWorld(library: Library, entered = false): Promise<World> {
   const reader = makeReader(library);
@@ -90,6 +96,12 @@ function Root() {
     if (!answer) return;
     if (!answer.in || isNew(answer)) return stop(answer);
     keep(answer);
+    // This browser knows nothing of them yet. Without an answer it begins as it does for everybody.
+    const likes = await Promise.race([api.prefs().catch(() => null), new Promise<null>((late) => window.setTimeout(late, RENEWS_MS, null))]);
+    if (likes) {
+      hearPrefs(likes);
+      if (remember(likes)) return window.location.reload();
+    }
     setWorld(await openWorld(answer as Library, true));
     letIn();
   }, []);

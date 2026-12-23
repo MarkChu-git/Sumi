@@ -1863,7 +1863,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 
 /* --- Outline ---------------------------------------------------------------------------------------- */
 
-.outline { position: absolute; top: 0; bottom: 0; left: calc((100cqi - min(100cqi, 816px)) / -2 - 48px); display: none; width: 0; pointer-events: none; }
+.outline { position: absolute; top: 0; bottom: 0; left: calc((100cqi - min(100cqi, var(--text) * var(--measure) + 112px)) / -2 - 48px); display: none; width: 0; pointer-events: none; }
 @container page (min-width: 900px) { .outline { display: block; } }
 .outline-in { position: sticky; top: 50dvh; display: grid; align-items: center; width: max-content; translate: 0 -50%; }
 .outline-in > * { grid-area: 1 / 1; }

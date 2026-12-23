@@ -19,10 +19,10 @@ import { t } from '#core/shared/words.ts';
 import { isNarrow } from '../ui/sheet.ts';
 import { api } from '../api.ts';
 import { useShell } from '../shell.ts';
-import { useDraws, useKeptAs, useSettings, useWorld } from '../library.tsx';
+import { useDraws, useKeptPosts, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
-import { usePrefs } from '../prefs.ts';
+import { used, usePrefs } from '../prefs.ts';
 import { hasArrived, keep, keepNow, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
 import { keepSnippet, keepsIn, snippetCalled } from '../templates.ts';
 import { say, useLatest } from '../ui/ui.tsx';
@@ -61,7 +61,7 @@ import { References } from './References.tsx';
 import { Remarker } from './Remarker.tsx';
 import { Heard } from './heard.ts';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
-import { Slash, SlashMenu, slashItems, type SlashItem, type SlashOptions } from './Slash.tsx';
+import { Slash, SlashMenu, slashItems, usedFirst, type SlashItem, type SlashOptions } from './Slash.tsx';
 import { nameFor, picked, snippetItems } from './snippets.ts';
 import { Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
 
@@ -146,7 +146,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   const named = React.useCallback((ed: Editor) => citeItems(ed, targetItems(targets)), [targets]);
   const leadsTo = useLatest((address: string) => targets.at(address));
   const { music, credits } = useSettings();
-  const { spell } = usePrefs();
+  const likes = usePrefs();
+  const { spell } = likes;
   const takesSongs = useLatest(() => music);
   const files = React.useMemo(() => ({
     picture: bare ? refuse : (file: File) => takePicture(file, body),
@@ -262,7 +263,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
 
   // What was kept to be put in again, and what is to be.
   const own = body.split(':')[0]!;
-  const snippets = useKeptAs('snippet');
+  const snippets = useKeptPosts('snippet');
   const mine = React.useMemo(() => (bare ? [] : snippetItems(world, snippets, own, lang)), [bare, world, snippets, own, lang]);
   const keepsHere = !bare && editable && keepsIn(world, space ?? MAIN) !== null;
   const keepIt = React.useMemo<Keep | undefined>(() => (keepsHere ? {
@@ -276,9 +277,14 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   } : undefined), [keepsHere, editor, world, sync, own]);
   const askName = React.useCallback(() => toolbar.current?.keepSnippet(), []);
 
-  const items = React.useMemo(
+  const every = React.useMemo(
     () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits))).toSpliced(-1, 0, ...mine),
     [credit, openHelp, blocks, music, credits, bare, mine],
+  );
+  // The manual is written in by whoever reads it, and nothing of theirs is kept.
+  const items = React.useMemo(
+    () => (bare ? every : usedFirst(every, likes.recent).map((item) => (item.id === 'help' ? item : { ...item, run: (on: Editor) => { used(item.id); item.run(on); } }))),
+    [every, bare, likes.recent],
   );
 
   React.useLayoutEffect(() => { itemsNow.current = items; });
@@ -316,11 +322,11 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       {editable && <div className="ed-rest" aria-hidden="true" onMouseDown={goOn} />}
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
-      {ready && editable && <Toolbar editor={editor} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
+      {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
       {ready && editable && <Formula editor={editor} />}
-      {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} onKeep={keepIt && askName} />}
+      {ready && editable && <Insert editor={editor} bare={!likes.tools} items={items} host={host} scroller={scroller} onKeep={keepIt && askName} />}
       {ready && editable && <Tables editor={editor} host={host} />}
       {ready && editable && <Fill editor={editor} blocks={blocks} />}
       {picking && (

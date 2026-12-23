@@ -130,21 +130,6 @@ export async function moveTo(world: World, post: Post, space: Space): Promise<vo
   say(t('Moved to {name}', { name: roomName(space) }), alone ? { action: { label: t('Undo'), run: () => sync.update('post', post.id, { space: from, under, order }) } } : {});
 }
 
-// --- What is folded ---------------------------------------------------------------
-
-const KEY = 'folds';
-let folds = new Set<string>(JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]);
-const listeners = new Set<() => void>();
-/** Those turned from how they begin: a space is open, and a note or a list of posts closed, until somebody says so. */
-export const useFolds = () => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => folds);
-export function turn(ids: string[], on?: boolean): void {
-  if (!ids.length || (on !== undefined && ids.every((id) => folds.has(id) === on))) return;
-  folds = new Set(folds);
-  for (const id of ids) if (on ?? !folds.has(id)) folds.add(id); else folds.delete(id);
-  localStorage.setItem(KEY, JSON.stringify([...folds]));
-  for (const listener of listeners) listener();
-}
-
 // --- Dragging ----------------------------------------------------------------------
 
 /** The browser hides what is dragged until it is dropped, so it is kept here. */

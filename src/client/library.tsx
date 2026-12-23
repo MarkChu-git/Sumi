@@ -111,7 +111,7 @@ export function postsOf(all: Post[], as: KeptAs | 'posts' = 'posts'): Post[] {
 }
 export const usePosts = (): Post[] => postsOf(useAllPosts());
 /** What is kept to be used again, by name. It is in no list of posts. */
-export const useKeptAs = (as: KeptAs): Post[] => postsOf(useAllPosts(), as);
+export const useKeptPosts = (as: KeptAs): Post[] => postsOf(useAllPosts(), as);
 export const useTags = (): Tag[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.tags); };
 export const useSpaces = (): Space[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.spaces); };
 export const useBlocks = (): Block[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.blocks); };

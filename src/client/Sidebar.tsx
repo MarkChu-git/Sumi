@@ -5,11 +5,12 @@ import { HOME } from '#core/shared/version.ts';
 import { t } from '#core/shared/words.ts';
 import { newPost, postMenu } from './actions.ts';
 import { api } from './api.ts';
+import { hideItems } from './aside.ts';
 import { useShell } from './shell.ts';
 import { DocsList } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { allows, homeUrl, titleOf, useKeptAs, usePosts, useSettings, useToday, useWorld } from './library.tsx';
+import { allows, homeUrl, titleOf, useKeptPosts, usePosts, useSettings, useToday, useWorld, type World } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { inShort, useNeeds } from './Waiting.tsx';
 import { useWants } from './Wants.tsx';
@@ -17,15 +18,18 @@ import { byDay, Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx
 import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { forgetPlaces } from './places.ts';
-import { forgetPrefs } from './prefs.ts';
+import { forgetPrefs, turn, usePrefs, useTurned } from './prefs.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor } from './settings.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
-import { byHeight, drag, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, turn, useDrop, useFolds, useNamed, useSpaces } from './spaces.tsx';
+import { byHeight, drag, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, useDrop, useNamed, useSpaces } from './spaces.tsx';
 import { useTrash } from './Trash.tsx';
 import { Emojis } from './ui/Emojis.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
 import { Button, composing, Keys, Menu, Pop, say, Unfold, useTip } from './ui/ui.tsx';
+
+/** What opens on a row that is only a way to somewhere. */
+const byRow = (world: World, id: string, name: string) => ({ onContextMenu: (event: React.MouseEvent) => openMenu(event, hideItems(world, id), name) });
 
 const Row = ({ to: place, icon, name, count, current }: { to: Place; icon?: IconName; name: string; count?: number; current?: boolean }) => (
   <Link to={place} className="side-row" aria-current={current ? 'page' : undefined}>
@@ -59,10 +63,10 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
 function List({ space, shelf, posts, more = 0, current }: { space: Space; shelf: Shelf; posts: Post[]; /** Of what is no post. */ more?: number; current: boolean }) {
   const world = useWorld();
   const key = `${space.id}:${shelf}`;
-  const open = useFolds().has(key) && posts.length > 0;
+  const open = useTurned(key) && posts.length > 0;
   return (
     <li>
-      <div className="side-list">
+      <div className="side-list" {...byRow(world, shelf, SHELF_NAMES[shelf])}>
         <Row to={to.shelf(shelf, space.id)} name={SHELF_NAMES[shelf]} count={posts.length + more} current={current} />
         {posts.length > 0 && <Fold open={open} always onTurn={() => turn([key])} />}
       </div>
@@ -97,7 +101,7 @@ function Tree({ space, under = '' }: { space: Space; under?: string }) {
 function Branch({ post, space }: { post: Post; space: Space }) {
   const world = useWorld();
   const posts = usePosts();
-  const open = useFolds().has(post.id);
+  const open = useTurned(post.id);
   const inside = posts.some((other) => other.under === post.id && !other.archivedAt);
   const drop = useDrop((id, where) => { void place(world, id, post, where); if (where === 'in') turn([post.id], true); }, byHeight);
   return (
@@ -142,14 +146,15 @@ function Group({ space }: { space: Space }) {
   const posts = usePosts();
   const needs = useNeeds();
   const wants = useWants(space.id);
-  const folded = useFolds().has(space.id);
+  const folded = useTurned(space.id);
   const naming = useNamed() === space.id;
   const mine = posts.filter((post) => post.space === space.id);
   const today = useToday();
   const at = route.page === 'posts' && route.space === space.id ? route.shelf : null;
   const within = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) : inShelf(shelf, post, today)));
   // The rare ones only where there is something in them.
-  const shelves = shelvesOf(space).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length > 0 || (shelf === 'waiting' && wants.length > 0));
+  const { hidden } = usePrefs();
+  const shelves = shelvesOf(space).filter((shelf) => !hidden.includes(shelf)).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length > 0 || (shelf === 'waiting' && wants.length > 0));
   const items = spaceMenu(world, space, { left: at !== null });
   const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) void moveTo(world, post, space); }, () => 'in');
   const titles = isByHand(space) ? <Tree space={space} /> : space.kind === 'notes' && <Latest space={space} posts={mine} />;
@@ -177,7 +182,7 @@ function Group({ space }: { space: Space }) {
 /** What was shared one by one, by itself: whoever sees it is not told where it is kept. */
 function Shared({ posts }: { posts: Post[] }) {
   const route = useRoute();
-  const folded = useFolds().has(LENT.notes);
+  const folded = useTurned(LENT.notes);
   const at = posts[0]!.space;
   const spaces = useSpaces();
   return (
@@ -257,7 +262,7 @@ function Library({ onHide }: { onHide: () => void }) {
   const { openCommand, openHelp } = useShell();
   const route = useRoute();
   const trash = useTrash();
-  const [templates, snippets] = [useKeptAs('template'), useKeptAs('snippet')];
+  const [templates, snippets] = [useKeptPosts('template'), useKeptPosts('snippet')];
   const settings = useSettings();
   const spaces = useSpaces();
   // The way to the one that is open is open too.
@@ -269,6 +274,8 @@ function Library({ onHide }: { onHide: () => void }) {
     // Only when another is opened, or has just arrived: it can be folded again after that.
   }, [open, posts.some(({ id }) => id === open)]);
   const [first] = authorsOf({ authors: [] }, settings);
+  const { hidden } = usePrefs();
+  const shows = (id: string) => !hidden.includes(id);
   const whole = spaces.filter(({ id }) => !isLent(id));
   const lent = posts.filter((post) => isLent(post.space) && spaces.some(({ id }) => id === post.space));
   const { person } = library;
@@ -283,7 +290,7 @@ function Library({ onHide }: { onHide: () => void }) {
       <div className="side-scroll">
         <ul>
           {lent.length > 0 && <Shared posts={lent} />}
-          {whole.map((space) => <Group key={space.id} space={space} />)}
+          {whole.filter(({ id }) => shows(id)).map((space) => <Group key={space.id} space={space} />)}
           {allows(world, 'manage', 'all') && <li>
             <Pop label={t('New space')} placement="bottom-start" button={(props) => <button type="button" className="side-row side-new" {...props}><Icon name="plus" /><span className="row-label">{t('New space')}</span></button>}>
               {(close) => (
@@ -296,16 +303,16 @@ function Library({ onHide }: { onHide: () => void }) {
           </li>}
         </ul>
         <ul className="side-more">
-          {whole.length > 0 && <li><Row to={to.tags()} icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>}
-          {(templates.length + snippets.length > 0 || route.page === 'templates') && <li><Row to={to.templates()} icon="template" name={t('Templates')} current={route.page === 'templates'} /></li>}
-          {(trash.length > 0 || route.page === 'trash') && <li><Row to={to.trash()} icon="trash" name={t('Trash')} current={route.page === 'trash'} /></li>}
-          <li><a href={homeUrl(library, spaces.find(({ id }) => id === MAIN))} target="_blank" rel="noopener" className="side-row"><Icon name="globe" /><span className="row-label">{t('View site')}</span></a></li>
+          {whole.length > 0 && shows('tags') && <li {...byRow(world, 'tags', t('Tags'))}><Row to={to.tags()} icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>}
+          {(templates.length + snippets.length > 0 || route.page === 'templates') && shows('templates') && <li {...byRow(world, 'templates', t('Templates'))}><Row to={to.templates()} icon="template" name={t('Templates')} current={route.page === 'templates'} /></li>}
+          {(trash.length > 0 || route.page === 'trash') && shows('trash') && <li {...byRow(world, 'trash', t('Trash'))}><Row to={to.trash()} icon="trash" name={t('Trash')} current={route.page === 'trash'} /></li>}
+          {shows('site') && <li {...byRow(world, 'site', t('View site'))}><a href={homeUrl(library, spaces.find(({ id }) => id === MAIN))} target="_blank" rel="noopener" className="side-row"><Icon name="globe" /><span className="row-label">{t('View site')}</span></a></li>}
         </ul>
       </div>
       {library.demo && <OwnCopy hours={library.demo.hours} />}
       <div className="side-foot">
         {me && <Link to={to.settings('account')} className="side-row side-me">{person ? <Portrait look={library.faces?.[person.id] ?? person.avatar} size={22} /> : <Face of={first!} size={22} />}<span className="row-label">{me.name}</span></Link>}
-        <Button icon="github" label="GitHub" onClick={() => void window.open(HOME, '_blank', 'noopener')} />
+        {shows('github') && <Button icon="github" label="GitHub" onClick={() => void window.open(HOME, '_blank', 'noopener')} {...byRow(world, 'github', 'GitHub')} />}
         <Pop label={t('Help')} placement="top-end" button={(props) => <Button icon="help" label={t('Help')} {...props} />}>
           {(close) => (
             <Menu

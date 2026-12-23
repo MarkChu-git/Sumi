@@ -32,6 +32,8 @@ export interface SlashItem {
   own?: boolean;
   /** One of so many that it is only there for whoever asks for it. */
   rest?: boolean;
+  /** The first after those used last. */
+  apart?: boolean;
 }
 
 export const icon = (name: IconName) => <Icon name={name} />;
@@ -172,6 +174,15 @@ export function matchItems(items: SlashItem[], raw: string): SlashItem[] {
     .filter((entry) => entry.rank < 3)
     .sort((a, b) => a.rank - b.rank || Number(b.item.own ?? false) - Number(a.item.own ?? false) || a.index - b.index)
     .map((entry) => entry.item);
+}
+
+/** Those used last come first, in the order they always have: they would change places with every use otherwise. */
+export function usedFirst(items: SlashItem[], recent: readonly string[]): SlashItem[] {
+  const near = items.filter(({ id }) => recent.includes(id)).map((item) => ({ ...item, rest: false }));
+  if (!near.length) return items;
+  const others = items.filter(({ id }) => !recent.includes(id));
+  const first = others.find(({ rest }) => !rest);
+  return [...near, ...others.map((item) => (item === first ? { ...item, apart: true } : item))];
 }
 
 type KeyHandler = (event: KeyboardEvent) => boolean;
@@ -335,6 +346,7 @@ export function SlashMenu({ editor, items: given, onKey, of: key = SLASH, ask }:
           role="option"
           aria-selected={index === active}
           className="row"
+          data-apart={(item.apart && !state.query) || undefined}
           // pointermove, not enter: a menu that opens under a resting mouse
           // must not take its highlight from it.
           onPointerMove={() => setActive(index)}

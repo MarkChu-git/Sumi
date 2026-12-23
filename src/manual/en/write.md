@@ -4,7 +4,7 @@ The page shows what you write: the text, its title, its cover and its authors. T
 
 ## Put something in
 
-Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. Type after the slash to narrow it down.
+Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. Type after the slash to narrow it down. The three you used last come first.
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
@@ -107,6 +107,7 @@ Under **Settings, Writing** you choose the font, size, line height and width of 
 - **Focus mode**: all but the sentence or the paragraph you are in steps back.
 - **Typewriter scrolling**: the line you write stays at the same height.
 - **Smart punctuation**: straight quotes become curly ones, `--` a dash and `...` an ellipsis. `⌘Z` right after brings back what you typed.
+- **Floating tools**: the bar over selected words, and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
 

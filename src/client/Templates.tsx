@@ -7,7 +7,7 @@ import { t } from '#core/shared/words.ts';
 import { postMenu } from './actions.ts';
 import { Icon } from './icons.tsx';
 import { Head } from './Head.tsx';
-import { titleOf, useGlimpses, useKeptAs, useSettings, useStatus, useWorld } from './library.tsx';
+import { titleOf, useGlimpses, useKeptPosts, useSettings, useStatus, useWorld } from './library.tsx';
 import { Link, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
 import { keepsIn, newKept } from './templates.ts';
@@ -19,7 +19,7 @@ export function Templates({ sideOpen }: { sideOpen: boolean }) {
   const narrow = useMedia(NARROW);
   const status = useStatus();
   const { languages } = useSettings();
-  const [templates, snippets] = [useKeptAs('template'), useKeptAs('snippet')];
+  const [templates, snippets] = [useKeptPosts('template'), useKeptPosts('snippet')];
   const items = (): MenuItem[] => [
     { id: 'template', label: t('Blank template'), icon: 'template', run: () => void newKept(world, 'template') },
     ...builtIns(languages[0]!).map((like): MenuItem => ({ id: like.id, label: like.title, icon: like.icon as 'book', run: () => void newKept(world, 'template', like) })),

@@ -7,7 +7,7 @@ import { useShell } from './shell.ts';
 import { DOCS } from './Docs.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { openTo } from './spaces.tsx';
-import { allows, languageName, titleOf, useKeptAs, usePosts, useSettings, useWorld } from './library.tsx';
+import { allows, languageName, titleOf, useKeptPosts, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
 import { prefer, prefs } from './prefs.ts';
@@ -28,7 +28,7 @@ export function Command({ onClose }: { onClose: () => void }) {
   const settings = useSettings();
   const route = useRoute();
   const posts = usePosts();
-  const kept = [...useKeptAs('template'), ...useKeptAs('snippet')];
+  const kept = [...useKeptPosts('template'), ...useKeptPosts('snippet')];
   const [query, setQuery] = React.useState('');
   const here = route.page === 'post' ? posts.find((post) => post.id === route.id) : undefined;
   const words = query.trim().toLowerCase();

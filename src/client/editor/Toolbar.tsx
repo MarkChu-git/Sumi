@@ -187,7 +187,8 @@ export interface ToolbarHandle {
   keepSnippet: () => void;
 }
 
-export function Toolbar({ editor, handle, targets, onRemark, keep }: { editor: Editor; /** Left out where nothing can be kept. */ keep?: Keep; targets: Targets; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
+/** `quiet`: it only comes for what is asked for: a link, or the name of a snippet. */
+export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { editor: Editor; quiet?: boolean; /** Left out where nothing can be kept. */ keep?: Keep; targets: Targets; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
   const [held, setHeld] = React.useState(false);
   const [mode, setMode] = React.useState<'marks' | 'link' | 'name'>('marks');
   /** Which of the two menus is open. The text has no focus then, and keeps its selection. */
@@ -251,7 +252,7 @@ export function Toolbar({ editor, handle, targets, onRemark, keep }: { editor: E
   }), [now.text, now.link]);
 
   const asks = mode !== 'marks';
-  const open = asks || (now.text && !now.plain && !held && !dismissed && (now.focused || menu !== null));
+  const open = asks || (!quiet && now.text && !now.plain && !held && !dismissed && (now.focused || menu !== null));
 
   React.useEffect(() => {
     if (!open || asks) return;
