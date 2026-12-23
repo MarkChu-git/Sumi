@@ -186,7 +186,7 @@ export const api = {
   dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),
   /** A copy of the demo for this visitor alone. */
-  makeDemo: (said: { site: string; name: string; avatar: string }) => post('demo', said),
+  makeDemo: (said: { site: string; name: string; avatar: string; lang: string }) => post('demo', said),
   dropDemo: () => ask('DELETE', 'demo'),
   passkeyOptions: () => post<never>('passkey/options'),
   addPasskey: (answer: unknown) => post('passkey/register', answer),
