@@ -958,7 +958,7 @@ export class Agents {
         required: ['post'],
         run: (input) => {
           const post = this.post(input, agent);
-          const versions = this.store.versions(bodyId(post, this.lang(input, post))).slice(0, 30).map(({ id, at, before }) => ({ version: id, at, then_changed_by: this.nameOf(before) }));
+          const versions = this.store.versions(bodyId(post, this.lang(input, post))).slice(0, 60).map(({ id, at, before }) => ({ version: id, at, then_changed_by: this.nameOf(before) }));
           // Read as what somebody made of it, a version is the wrong one by one.
           const fields = this.store.past(bodyId(post, this.lang(input, post))).slice(0, 30).map(({ at, by, was }) => ({ at, changed_by: this.nameOf(by), was: this.spoken(was) }));
           return { versions, ...(fields.length ? { fields, fields_note: 'What stood beside the text before changed_by changed it. To bring one back, write what is in was.' } : {}), note: versions.length ? `Each is the text from just before then_changed_by changed it. Version ${versions[0]!.version} is how it was before ${versions[0]!.then_changed_by} did. How it is now is not among them.` : 'No earlier text is kept.' };

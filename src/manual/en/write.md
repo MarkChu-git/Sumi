@@ -98,7 +98,7 @@ Open a post again and the caret is where you last edited it, with the page scrol
 
 ## Go back to an earlier version
 
-`⌘Z` takes a step back, `⌘⇧Z` takes it again: in the text, and also for the cover, tags, properties, spaces, settings and what was deleted, in the order you did it. On a phone, **Undo** is in the menu at the top. To go further back, open **Version history** by clicking the time of the last edit under the title: Inkstone keeps the text as it was before each spell of writing, and before anybody else changed it. It also lists covers, titles, tags and other properties that were removed or changed. Compare any version with the current one, and restore it if you like.
+`⌘Z` takes a step back, `⌘⇧Z` takes it again: in the text, and also for the cover, tags, properties, spaces, settings and what was deleted, in the order you did it. On a phone, **Undo** is in the menu at the top. To go further back, open **Version history** by clicking the time of the last edit under the title: Inkstone keeps a version every two minutes while you write, and one before anybody else changes the text or much of it is deleted. After a day, those made every two minutes are thinned out to one in ten. It also lists covers, titles, tags and other properties that were removed or changed. Compare any version with the current one, and restore it if you like.
 
 ## Bring back what you deleted
 

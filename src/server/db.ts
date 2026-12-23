@@ -431,6 +431,8 @@ const SINCE: Record<string, Record<string, string>> = {
   // The keys that open, for a while also those before the last one.
   // And a repository, its key, and how pages in it are written.
   sites: { ring: 'TEXT', outlet: 'TEXT' },
+  /** 1 when it was put by only because time had passed, so that it may be thinned out later. */
+  versions: { timed: 'INTEGER' },
 };
 
 /** Makes what is not there yet. */
