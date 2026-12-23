@@ -26,6 +26,16 @@ export const scaled: Plugin = {
     : undefined),
 };
 
+/** All of it by name, for a device that is to work without a network (`src/client/sync/offline.ts`). */
+const files: Plugin = {
+  name: 'files',
+  // After what is empty has been left out.
+  generateBundle: { order: 'post', handler(_, bundle) {
+    const names = Object.keys(bundle).filter((name) => name.startsWith('assets/')).map((name) => `/${name}`);
+    this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify([...names, '/theme.js', '/icon.svg', '/icon-180.png', '/icon-512.png', '/app.webmanifest']) });
+  } },
+};
+
 /** The face of every page is asked for with it: words that change their face after they are there jump. */
 const face: Plugin = {
   name: 'face',
@@ -35,7 +45,7 @@ const face: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), later, scaled, face],
+  plugins: [react(), later, files, scaled, face],
   build: {
     target: 'es2023', cssTarget: ['chrome125', 'safari18', 'firefox128'], assetsInlineLimit: 0, chunkSizeWarningLimit: 900,
     rollupOptions: {
