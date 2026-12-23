@@ -5,6 +5,8 @@
 
 import { createHash } from 'node:crypto';
 
+import { clean } from 'unheic/clean';
+
 import { PAPERS } from '../shared/attachments.ts';
 import type { Part } from '../shared/crop.ts';
 import type { Database } from './db.ts';
@@ -22,6 +24,8 @@ const OWN: Record<string, string> = { 'text/jsx': 'jsx', 'text/html': 'html', 't
 /** A phone's film of a few minutes. */
 export const MEDIA_LIMIT = 500 * 1024 * 1024;
 export const PREVIEW_LIMIT = 4096;
+/** A picture is looked through as a whole. A larger one is kept unread. */
+const PICTURE_LIMIT = 64 * 1024 * 1024;
 /** How wide the smaller ones of a picture are, for whoever has a small screen. */
 export const WIDTHS = [480, 800, 1320];
 /** What each kind starts with. No SVG: that one can be drawn small as it is. */
@@ -68,6 +72,18 @@ export interface Ground {
   /** As Word can show it: JPEG or PNG, upright, and no larger than a page needs. Null for one that cannot be opened. */
   forWord?(picture: Uint8Array<ArrayBuffer>): Promise<Uint8Array | null>;
   cut?(picture: Uint8Array<ArrayBuffer>, choose: (w: number, h: number) => Part): Promise<{ picture: Response; w: number; h: number } | null>;
+}
+
+/** All of it, or nothing when there is more than that. */
+async function upTo(body: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array<ArrayBuffer> | null> {
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for await (const part of body) {
+    size += part.length;
+    if (size > limit) return null;
+    parts.push(part);
+  }
+  return new Uint8Array(await new Blob(parts as BlobPart[]).arrayBuffer());
 }
 
 interface FileRow { name: string; size: number; place: string }
@@ -193,7 +209,13 @@ export class Files {
     const type = headers.get('content-type')?.split(';')[0]?.trim() ?? '';
     const ending = TYPES[type];
     if (!ending) return { error: 'type', status: 415 };
-    return this.store(type, ending, headers, body, limit);
+    if (!body || !type.startsWith('image/') || headers.has('content-encoding') || Number(headers.get('content-length')) > PICTURE_LIMIT) return this.store(type, ending, headers, body, limit);
+    // A picture is on a public page before long. Where it was taken stays out of it, whoever sends it.
+    const bytes = await upTo(body, Math.min(limit, PICTURE_LIMIT));
+    if (!bytes?.length) return { error: 'size', status: 413 };
+    const file = new Blob([bytes], { type });
+    const bare = await clean(file).catch(() => file);
+    return this.store(type, ending, new Headers({ 'content-length': String(bare.size) }), bare.stream(), limit);
   }
 
   /** Something the server made, or read before it kept it. Gives its address. */

@@ -15,7 +15,7 @@ import { isNote, lastIn, moveTo, notesIn, openTo, place as put, SpaceIcon, space
 import { deferItems, stageItems } from './stage.tsx';
 import { sure } from './ui/Over.tsx';
 import { say, type MenuItem } from './ui/ui.tsx';
-import { remove } from './undo.ts';
+import { canGoBack, goBackHere, remove, undoing } from './undo.ts';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 
@@ -35,7 +35,7 @@ export function newPost(world: World, set: Partial<PostFields> = {}): string | n
 
 export function archive({ sync }: World, post: Post): void {
   sync.update('post', post.id, { archivedAt: new Date().toISOString() });
-  say(t('Archived'), { icon: 'archive', action: { label: t('Undo'), run: () => sync.update('post', post.id, { archivedAt: null }) } });
+  say(t('Archived'), { icon: 'archive', action: undoing(sync, () => sync.update('post', post.id, { archivedAt: null })) });
 }
 
 export async function copyUrl(world: World, post: Post, lang?: string): Promise<void> {
@@ -121,7 +121,7 @@ export const takeTitling = (post: string): boolean => {
 
 /** What each of them takes. The others are for whoever can see the post. */
 const TAKES: Record<string, Permission | Ability> = {
-  name: 'write', under: 'write', move: 'write', back: 'write', status: 'write', defer: 'write', archive: 'write', pin: 'write', hide: 'write', show: 'write', down: 'publish', delete: 'delete',
+  name: 'write', undo: 'write', redo: 'write', under: 'write', move: 'write', back: 'write', status: 'write', defer: 'write', archive: 'write', pin: 'write', hide: 'write', show: 'write', down: 'publish', delete: 'delete',
 };
 /** What has to do with where it is, which somebody it was shared with alone is not told of. */
 const PLACED = new Set(['under', 'move', 'back', 'defer', 'archive', 'pin', 'hide', 'show', 'copy']);
@@ -136,6 +136,12 @@ const exportItems = (post: Post, lang = post.lang): MenuItem[] => {
     { id: 'markdown', label: 'Markdown', run: () => download(`/api/export/${post.id}`) },
   ];
 };
+
+/** ⌘Z for whoever has no keys, there while there is something to go back to. */
+const stepsBack = ({ sync }: World): MenuItem[] => [
+  ...(canGoBack(sync, 'undo') ? [{ id: 'undo', label: t('Undo'), icon: 'undo', run: () => goBackHere(sync, 'undo') }] satisfies MenuItem[] : []),
+  ...(canGoBack(sync, 'redo') ? [{ id: 'redo', label: t('Redo'), icon: 'redo', run: () => goBackHere(sync, 'redo') }] satisfies MenuItem[] : []),
+];
 
 /** All that can be done with a post, the same in every list and on its own page. */
 export const postMenu = (world: World, post: Post, here?: Here): MenuItem[] =>
@@ -172,7 +178,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
       { ...name, apart: !here },
       ...under,
       ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
-    ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
+    ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
       { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
       ...(steps && !post.archivedAt ? [{ id: 'status', label: t('Status'), icon: 'done', keys: KEYS.status, apart: true, more: stageItems(world, post) }] satisfies MenuItem[] : []),
       ...move,
@@ -192,7 +198,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     { id: 'copy', label: t('Copy link'), icon: 'link', keys: KEYS.copy, disabled: !post.slug, run: () => void copyUrl(world, post, here?.lang) },
     ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', keys: KEYS.page, run: () => void window.open(publicUrl(world, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
     ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
-    ...(here ? [{ id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
+    ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
     { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
     ...(post.live || post.archivedAt ? [] : [
       ...(steps ? [{ id: 'status', label: t('Status'), icon: 'done', keys: KEYS.status, apart: true, more: stageItems(world, post) }] satisfies MenuItem[] : []),

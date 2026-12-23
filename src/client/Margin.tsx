@@ -16,7 +16,7 @@ import { Icon } from './icons.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { FIELD_NAMES } from './parts.tsx';
 import { ago, Button, composing, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
-import { remove } from './undo.ts';
+import { remove, undoing } from './undo.ts';
 
 export interface Thread { first: Remark; answers: Remark[] }
 /** Not said yet: where it will stand. */
@@ -49,7 +49,7 @@ export function useShown(threads: Thread[], draft: Draft | null): Shown[] {
 
 function close({ sync }: World, { first }: Thread, how: 'done' | 'left'): void {
   sync.update('remark', first.id, { closed: how });
-  say(t(how === 'done' ? 'Resolved' : 'Rejected'), { action: { label: t('Undo'), run: () => sync.update('remark', first.id, { closed: null }) } });
+  say(t(how === 'done' ? 'Resolved' : 'Rejected'), { action: undoing(sync, () => sync.update('remark', first.id, { closed: null })) });
 }
 
 /** Whether it can be taken or left with a click. */
@@ -60,7 +60,7 @@ function takeWish({ sync }: World, { id, post, wish }: Remark): void {
   const before = (sync.posts.find((entry) => entry.id === post) as Record<string, unknown> | undefined)?.[field] ?? '';
   sync.update('post', post, { [field]: words });
   sync.update('remark', id, { closed: 'taken' });
-  say(t('Changed'), { action: { label: t('Undo'), run: () => { sync.update('post', post, { [field]: before }); sync.update('remark', id, { closed: null }); } } });
+  say(t('Changed'), { action: undoing(sync, () => { sync.update('post', post, { [field]: before }); sync.update('remark', id, { closed: null }); }) });
 }
 
 function take(world: World, editor: Editor | null, all: Thread[]): void {

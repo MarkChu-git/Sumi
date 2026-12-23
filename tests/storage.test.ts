@@ -299,3 +299,10 @@ test('a picture has a few points of itself to stand in for it, once a browser ha
   files.keepPreview(other, small);
   expect(files.preview(other).status).toBe(204);
 });
+
+test('a picture is kept without where it was taken, whoever sends it', async () => {
+  const { keep, read } = room();
+  const picture = Buffer.from(`GIF89a${'\x01\0\x01\0\0\0\0'}!\xfe\x06SECRET\0;`, 'latin1').toString('latin1');
+  const url = address(await keep(Uint8Array.from(picture, (letter) => letter.charCodeAt(0)), 'image/gif'));
+  expect(await (await read(url)).text()).toBe('GIF89a\x01\0\x01\0\0\0\0;');
+});

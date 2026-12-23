@@ -16,6 +16,7 @@ import { CjkTyping } from '../../shared/text/cjk.ts';
 import { CODE, textNodes } from '../../shared/text/nodes.ts';
 import { CiteNode } from '../../shared/text/paper.ts';
 import { t } from '../../shared/words.ts';
+import { isNarrow } from '../ui/sheet.ts';
 import { api } from '../api.ts';
 import { useShell } from '../shell.ts';
 import { useDraws, useSettings, useWorld } from '../library.tsx';
@@ -53,6 +54,7 @@ import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
 import { drawAgain, Pieces, type PieceHost } from './Pieces.ts';
+import { followPlace, returnTo } from './place.ts';
 import { NO_TARGETS, targetItems, targetsIn } from './posts.ts';
 import { References } from './References.tsx';
 import { Remarker } from './Remarker.tsx';
@@ -81,6 +83,8 @@ export interface WritingProps {
   edit?: number;
   /** What to write in it, where that is not anybody's own idea. */
   hint?: string;
+  /** Whether the caret goes back to where this text was last written in. */
+  goesOn?: () => boolean;
   onTop?: () => void;
   onSave?: () => void;
   onCredit?: () => void;
@@ -108,7 +112,7 @@ const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, '
   ];
 };
 
-export function Writing({ body, doc, lang, editable = true, scroller, bare = false, space, before = null, edit, hint, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, editable = true, scroller, bare = false, space, before = null, edit, hint, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -189,6 +193,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
+      // On a phone the page's own line and the browser's bars lie over what scrolls.
+      ...(isNarrow() && { scrollThreshold: { top: 64, bottom: 32, left: 0, right: 0 }, scrollMargin: { top: 72, bottom: 48, left: 0, right: 0 } }),
       attributes: { class: bare ? 'prose doc' : 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: String(spell && !lang.startsWith('zh')) },
     }), [lang, spell, bare]),
   }, [doc]);
@@ -218,6 +224,14 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
 
   // Whatever wants to put something into the text finds it here.
   React.useEffect(() => (editor && editable && ready ? holdHere({ editor, lang, items: () => itemsNow.current }) : undefined), [editor, editable, ready, lang]);
+
+  React.useEffect(() => (editor && editable && ready && !bare ? followPlace(editor, body) : undefined), [editor, editable, ready, bare, body]);
+  const returned = React.useRef(false);
+  React.useEffect(() => {
+    if (returned.current || !ready || !editable || !scroller || !goesOn) return;
+    returned.current = true;
+    return goesOn() ? returnTo(editor, body, scroller) : undefined;
+  }, [editor, ready, editable, scroller, goesOn, body]);
 
   // A file may have arrived before the text spoke of it, or an undo may bring its first name back.
   React.useEffect(() => {
@@ -285,7 +299,7 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Toolbar editor={editor} handle={toolbar} targets={targets} onRemark={remarks && remark} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
-      {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={LOOKUP} />}
+      {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
       {ready && editable && <Formula editor={editor} />}
       {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} />}
       {ready && editable && <Tables editor={editor} host={host} />}

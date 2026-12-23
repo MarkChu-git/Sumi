@@ -205,6 +205,11 @@ test('an agent writes under its own name and asks to publish', async () => {
   expect(note).toContain(`Version ${versions[0].version} is how it was before Quill did.`);
   expect((await tool('restore_version', { version: versions[0].version })).data.changed).toBe(true);
   expect((await tool('read_post', { post: 'yantai' })).data.markdown).toBe('墨分五色。');
+
+  const { version } = (await tool('name_version', { post: 'yantai', name: '定稿' })).data;
+  expect((await tool('list_versions', { post: 'yantai' })).data.versions[0]).toMatchObject({ version, name: '定稿', is_how_it_is_now: true });
+  // A name that is there is not an agent's to change.
+  expect((await tool('name_version', { version, name: '初稿' })).error).toContain('"定稿" already');
 });
 
 test('what an agent did can be taken back without touching what the owner wrote', async () => {

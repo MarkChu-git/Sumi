@@ -1,10 +1,13 @@
 // The records and the texts, and the log every browser catches up from.
 
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
+
 import * as Y from 'yjs';
 
 import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TRASH_DAYS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { bring, holds, pick, wentOn } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
+import { pastOf, SPELL_MS, type Past } from '../shared/past.ts';
 import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
 import { lostIn, overruledBy, takesAway } from '../shared/text/lost.ts';
 import type { Database } from './db.ts';
@@ -20,8 +23,13 @@ const OPEN = 4;
 /** A post, and what is said beside it. */
 const WITH_POST = "((model = 'post' AND id = ?1) OR (model = 'remark' AND fields ->> 'post' = ?1))";
 const plainly = (name: string) => name.normalize('NFKC').trim().toLowerCase();
-/** One writer's changes this close together are one version. */
-const VERSION_EVERY_MS = 10 * 60_000;
+/** Once they are this old, versions put by only because time had passed are thinned out to one in so long. */
+const FRESH_MS = 24 * 60 * 60_000;
+const THINNED_MS = 10 * 60_000;
+/** The name of a version is a few words. */
+const NAME_LENGTH = 80;
+/** Whoever takes out this much at once has a version from just before, however new the last one is. */
+const MUCH = 100;
 /** Two that chose this close together did so at once, whatever their clocks say. */
 const AT_ONCE_MS = 5000;
 /** After this long without a letter, a sentence is taken for finished. */
@@ -51,7 +59,9 @@ const mannerOf = (space: Space) => ({ sort: isByHand(space) ? 'hand' : 'date', s
 /** Where a post stays nobody can ask to publish it. */
 const settle = ({ asked, due }: Post, goesOut: boolean): Fields => (goesOut ? {} : { ...(asked ? { asked: null } : {}), ...(due ? { due: null } : {}) });
 
-export interface VersionInfo { id: number; title: string; before: string; at: string }
+const unpacked = ({ state, packed }: { state: Uint8Array; packed: number | null }) => (packed ? new Uint8Array(inflateRawSync(state)) : state);
+
+export interface VersionInfo { id: number; title: string; before: string; at: string; wrote: string | null; name: string | null; /** It is how the text is now. */ still: boolean }
 export class Store {
   private listeners = new Set<(actions: SyncAction[]) => void>();
   private trashListeners = new Set<() => void>();
@@ -743,12 +753,13 @@ export class Store {
     const post = isBody(body) ? this.get('post', postOfBody(body)) : null;
     if (!post) return null;
     // Throws on bytes that are not an update, before they reach the disk.
-    Y.decodeUpdate(data);
+    const { ds } = Y.decodeUpdate(data);
+    const takesMuch = by !== 'server' && [...ds.clients.values()].flat().reduce((sum, { len }) => sum + len, 0) >= MUCH;
     let moved: SyncAction | null = null;
     const { doc, unseen, lost } = this.bring(body, data);
     const rev = this.db.transaction(() => {
       const now = this.now();
-      if (unseen) this.addVersion(body, post, this.body(body).state, by);
+      if (unseen || takesMuch) this.addVersion(body, post, this.body(body).state, by);
       for (const state of lost) this.addVersion(body, post, state, 'merge');
       try { this.keepVersion(body, post, by, now); } catch (error) { console.error('No version kept:', body, error); }
       const written = this.db.query<{ rev: number }, [string, Uint8Array, string | null, string | null]>(
@@ -800,15 +811,57 @@ export class Store {
   private keepVersion(body: string, post: Post, by: string, now: Date): void {
     const late = this.db.query<{ at: string; before: string }, [string, string]>(
       'SELECT at, before FROM versions WHERE body = ? AND at > ? ORDER BY id DESC LIMIT 50',
-    ).all(body, new Date(now.getTime() - VERSION_EVERY_MS).toISOString());
+    ).all(body, new Date(now.getTime() - SPELL_MS).toISOString());
     // People who write at the same time take turns by the letter, and are one spell each.
     const others = late.findIndex(({ before }) => before !== by && !(isPerson(by) && isPerson(before)));
     if (late.slice(0, others < 0 ? undefined : others).some(({ before }) => before === by)) return;
     const { rev, state } = this.body(body);
     if (!rev) return;
+    // Put by as it is now, to be named or before it was restored: that one is from just before this too.
+    const last = this.db.query<{ id: number; rev: number | null }, [string]>('SELECT id, rev FROM versions WHERE body = ? ORDER BY id DESC LIMIT 1').get(body);
+    if (last?.rev === rev) {
+      this.db.query('UPDATE versions SET before = ?, at = ? WHERE id = ?').run(by, now.toISOString(), last.id);
+      return;
+    }
+    this.layBy(body, post, state, by, now, { rev, timed: true });
+    this.thin(body, now);
+  }
+
+  private layBy(body: string, post: Post, state: Uint8Array, before: string, now: Date, { rev = null, timed = false }: { rev?: number | null; timed?: boolean } = {}): number {
     const lang = body.split(':')[1];
-    const title = (lang ? post[`title:${lang}`] : post.title) ?? '';
-    this.db.query('INSERT INTO versions (body, title, state, before, at) VALUES (?, ?, ?, ?, ?)').run(body, title, state, by, now.toISOString());
+    const title = String((lang ? post[`title:${lang}`] : post.title) ?? '');
+    // What was written apart is no text that anybody finished here.
+    const wrote = before === 'merge' ? null : this.lastHand(body)?.at ?? null;
+    return this.db.query<{ id: number }, [string, string, Uint8Array, string, string, string | null, number | null, number | null]>(
+      'INSERT INTO versions (body, title, state, before, at, wrote, timed, rev, packed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1) RETURNING id',
+    ).get(body, title, new Uint8Array(deflateRawSync(state)), before, now.toISOString(), wrote, timed ? 1 : null, rev)!.id;
+  }
+
+  /** Keeps every version of the last day, and of those before it no more than are of use. */
+  private thin(body: string, now: Date): void {
+    const old = this.db.query<{ id: number; before: string; at: string; timed: number | null; name: string | null }, [string, string]>(
+      'SELECT id, before, at, timed, name FROM versions WHERE body = ? AND at < ? ORDER BY id',
+    ).all(body, new Date(now.getTime() - FRESH_MS).toISOString());
+    let kept: (typeof old)[number] | null = null;
+    for (const version of old) {
+      // Where the writer changes stays, or the words of one would pass for another's.
+      if (version.timed && !version.name && kept?.before === version.before && Date.parse(version.at) - Date.parse(kept.at) < THINNED_MS) this.db.query('DELETE FROM versions WHERE id = ?').run(version.id);
+      else kept = version;
+    }
+    // Those from before they were packed, some at a time.
+    for (const { id, state } of this.db.query<{ id: number; state: Uint8Array }, [string]>('SELECT id, state FROM versions WHERE body = ? AND packed IS NULL LIMIT 20').all(body)) this.repack(id, state);
+  }
+
+  private repack(id: number, state: Uint8Array): void {
+    this.db.query('UPDATE versions SET state = ?, packed = 1 WHERE id = ?').run(new Uint8Array(deflateRawSync(state)), id);
+  }
+
+  /** Puts something else in the place of every version that `change` gives something for. */
+  restateVersions(change: (state: Uint8Array) => Uint8Array | null): void {
+    for (const { id } of this.db.query<{ id: number }, []>('SELECT id FROM versions').all()) {
+      const next = change(this.version(id)!.state);
+      if (next) this.repack(id, next);
+    }
   }
 
   /**
@@ -827,21 +880,51 @@ export class Store {
     })();
   }
 
-  /** A version, unless one just like it was put by lately. */
-  private addVersion(body: string, post: Post, state: Uint8Array, before: string): void {
+  /** Puts by how a text stands before all of it is changed. */
+  putBy(body: string, by: string): number | null {
+    const post = this.get('post', postOfBody(body));
+    const { rev, state } = this.body(body);
+    return post && rev ? this.addVersion(body, post, state, by, rev) : null;
+  }
+
+  /** A version, unless one just like it was put by lately. Gives the one there is then. */
+  private addVersion(body: string, post: Post, state: Uint8Array, before: string, rev: number | null = null): number {
     const looks = (of: Uint8Array) => { const doc = this.docFrom(of); const seen = Y.snapshot(doc); doc.destroy(); return seen; };
     const it = looks(state);
-    const latest = this.db.query<{ state: Uint8Array }, [string]>('SELECT state FROM versions WHERE body = ? ORDER BY id DESC LIMIT 8').all(body);
-    if (latest.some((version) => Y.equalSnapshots(looks(version.state), it))) return;
-    const lang = body.split(':')[1];
-    this.db.query('INSERT INTO versions (body, title, state, before, at) VALUES (?, ?, ?, ?, ?)').run(body, (lang ? post[`title:${lang}`] : post.title) ?? '', state, before, this.now().toISOString());
+    const latest = this.db.query<{ id: number; state: Uint8Array; packed: number | null }, [string]>('SELECT id, state, packed FROM versions WHERE body = ? ORDER BY id DESC LIMIT 8').all(body);
+    const like = latest.find((version) => Y.equalSnapshots(looks(unpacked(version)), it));
+    if (like) {
+      if (rev !== null) this.db.query('UPDATE versions SET rev = ? WHERE id = ?').run(rev, like.id);
+      return like.id;
+    }
+    return this.layBy(body, post, state, before, this.now(), { rev });
   }
 
+  /** The latest, and whatever has a name. */
   versions(body: string): VersionInfo[] {
-    return this.db.query<VersionInfo, [string]>('SELECT id, title, before, at FROM versions WHERE body = ? ORDER BY id DESC LIMIT 200').all(body);
+    const now = this.revOf(body);
+    return this.db.query<Omit<VersionInfo, 'still'> & { rev: number | null }, [string]>(
+      'SELECT id, title, before, at, wrote, name, rev FROM versions WHERE body = ?1 AND (name IS NOT NULL OR id IN (SELECT id FROM versions WHERE body = ?1 ORDER BY id DESC LIMIT 400)) ORDER BY id DESC',
+    ).all(body).map(({ rev, ...version }, index) => ({ ...version, still: index === 0 && rev === now }));
   }
 
-  version(id: number): { body: string; at: string; state: Uint8Array } | null {
-    return this.db.query<{ body: string; at: string; state: Uint8Array }, [number]>('SELECT body, at, state FROM versions WHERE id = ?').get(id);
+  /** Calls a version something, or nothing any more. */
+  nameVersion(id: number, name: string): void {
+    this.db.query('UPDATE versions SET name = ? WHERE id = ?').run(name.normalize('NFC').replace(/\s+/gu, ' ').trim().slice(0, NAME_LENGTH) || null, id);
+  }
+
+  /** What stood in the fields beside a text before each change to them. */
+  past(body: string): Past[] {
+    const post = this.get('post', postOfBody(body));
+    if (!post) return [];
+    const steps = this.db.query<{ sync: number; by: string; at: string | null; was: string }, [string]>(
+      "SELECT sync, by, fields ->> 'updatedAt' AS at, was FROM log WHERE model = 'post' AND record = ? AND was IS NOT NULL ORDER BY sync DESC",
+    ).all(post.id);
+    return pastOf(post, body, steps.map(({ at, was, ...step }) => ({ ...step, at: at ?? post.createdAt, was: fieldsIn(was) })));
+  }
+
+  version(id: number): { body: string; at: string; state: Uint8Array; name: string | null } | null {
+    const row = this.db.query<{ body: string; at: string; state: Uint8Array; packed: number | null; name: string | null }, [number]>('SELECT body, at, state, packed, name FROM versions WHERE id = ?').get(id);
+    return row && { body: row.body, at: row.at, name: row.name, state: unpacked(row) };
   }
 }

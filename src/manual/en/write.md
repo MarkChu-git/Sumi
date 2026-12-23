@@ -12,11 +12,15 @@ Text copied from Word, Google Docs or a web page keeps its titles, lists, tables
 
 A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
 
+What a camera writes beside a picture, a video or a recording, such as where and when it was taken, is taken out before it is sent. What you see and hear stays the same. For video and sound this covers MP4, MOV and M4A, not other kinds or MP3.
+
 Photos from an iPhone (HEIC) are turned into WebP as you add them, by the browser itself. Where the computer has no decoder for them, as on some with Linux, you are asked for a JPEG.
 
 The panel for pictures begins with those your posts already show, the last used first. Type to find one by what it shows or by the title of its post.
 
 Pictures in a gallery can each have a caption: point at one and press the **T**. The caption under the gallery is for all of them.
+
+The line under a cover is one text, the photographer included: change it, or paste an address over some words to link them. A picture from Unsplash brings its credit along.
 
 To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are.
 
@@ -90,9 +94,13 @@ Under **Settings, Writing** you choose the font, size, line height and width of 
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
 
+## Pick up where you left off
+
+Open a post again and the caret is where you last edited it, with the page scrolled to that line. This browser remembers the place, so another device keeps its own.
+
 ## Go back to an earlier version
 
-`⌘Z` takes a step back, `⌘⇧Z` takes it again. To go further back, open **Version history** by clicking the time of the last edit under the title: Inkstone keeps the text as it was before each spell of writing, and before anybody else changed it. Compare any version with the current one, and restore it if you like.
+`⌘Z` takes a step back, `⌘⇧Z` takes it again: in the text, and also for the cover, tags, properties, spaces, settings and what was deleted, in the order you did it. On a phone, **Undo** is in the menu at the top. To go further back, open **Version history** by clicking the time of the last edit under the title: Inkstone keeps a version every two minutes while you write, and one before anybody else changes the text or much of it is deleted. What you wrote in one go is one entry; the arrow beside it opens the versions in it. After a day, those made every two minutes are thinned out to one in ten. To keep one for good, pick it and press the pencil to name it; that works for the text as it is now too. It also lists covers, titles, tags and other properties that were removed or changed. Compare any version with the current one, and restore it if you like.
 
 ## Bring back what you deleted
 

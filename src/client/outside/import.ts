@@ -13,7 +13,7 @@ import { settle, teachMarkdown } from '../../shared/text/markdown.ts';
 import { readHighlights } from '../../shared/text/marks.ts';
 import { bareNodes } from '../../shared/text/nodes.ts';
 import { linkTo } from '../../shared/text/posts.ts';
-import { keepPicture } from '../sync/files.ts';
+import { keepPicture, plain } from '../sync/files.ts';
 import { lastIn, notesIn } from '../spaces.tsx';
 import { besidesCode, BY_NAME } from './pages.ts';
 import type { Incoming, Shelf } from './shelf.ts';
@@ -171,7 +171,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     const type = TYPES[found?.split('.').at(-1)?.toLowerCase() ?? ''];
     if (own !== null && (!found || !type)) return fetchFiles ? bringOver(address) : Promise.resolve(null);
     if (!found || !type) return Promise.resolve(null);
-    if (!kept.has(found)) kept.set(found, (type === HEIC ? keepPicture(new File([shelf.files.get(found)!], found, { type })) : api.keepMedia(new Blob([shelf.files.get(found)!], { type }))).catch(() => null));
+    if (!kept.has(found)) kept.set(found, (type === HEIC ? keepPicture(new File([shelf.files.get(found)!], found, { type })) : plain(new Blob([shelf.files.get(found)!], { type })).then((file) => api.keepMedia(file))).catch(() => null));
     return kept.get(found)!;
   };
 
@@ -223,7 +223,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     held.release();
     let song = false;
     text.descendants((child) => { song ||= child.type.name === 'music'; });
-    if (song && !sync.settings.music) sync.set({ music: true });
+    if (song && !sync.settings.music) sync.set({ music: true }, true);
     return said;
   };
 
@@ -234,7 +234,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     if (known) return known.id;
     const id = crypto.randomUUID();
     const { url = '', avatar = '', bio = '' } = shelf.people?.find((person) => person.name === name) ?? {};
-    sync.set({ authors: [...sync.settings.authors, { id, name: name.slice(0, 80), url: /^https?:/iu.test(url) ? url : '', avatar: faces.get(name) ?? settled(avatar), bio: bio.slice(0, 500) }] });
+    sync.set({ authors: [...sync.settings.authors, { id, name: name.slice(0, 80), url: /^https?:/iu.test(url) ? url : '', avatar: faces.get(name) ?? settled(avatar), bio: bio.slice(0, 500) }] }, true);
     return id;
   });
   const tagIds = (post: Incoming) => [...new Set(post.tags.filter((tag) => tag.name).map(tagId))].slice(0, 30);
@@ -292,8 +292,8 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       sync.update('post', original.id, {
         ...Object.fromEntries(theirs.map(([key, value]) => [langField(original, key as keyof typeof about, code), value])) as Partial<PostFields>,
         langs: [...new Set([...original.langs, code])],
-      });
-      if (!sync.settings.languages.includes(code)) sync.set({ languages: [...sync.settings.languages, code] });
+      }, true);
+      if (!sync.settings.languages.includes(code)) sync.set({ languages: [...sync.settings.languages, code] }, true);
       result.translations += 1;
       continue;
     }
@@ -321,10 +321,10 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       ...(post.archived ? { archivedAt: new Date().toISOString() } : {}),
       ...(post.stage ? { stage: post.stage } : {}), ...(post.deferred ? { deferred: post.deferred } : {}),
     }, ids.get(post));
-    if (!sync.settings.languages.includes(lang)) sync.set({ languages: [...sync.settings.languages, lang] });
+    if (!sync.settings.languages.includes(lang)) sync.set({ languages: [...sync.settings.languages, lang] }, true);
     const { fields, credits } = await put(id, post);
-    sync.update('post', id, { ...fields, ...(credits.length ? { credits } : {}) });
-    if (credits.length) sync.set({ credits: true });
+    sync.update('post', id, { ...fields, ...(credits.length ? { credits } : {}) }, true);
+    if (credits.length) sync.set({ credits: true }, true);
     taken.add(slug);
     if (slug !== cleanSlug(post)) result.numbered.push(slug);
     result.posts += 1;

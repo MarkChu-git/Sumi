@@ -30,7 +30,8 @@ import { Tab } from './Tab.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
-import { Button, NARROW, say, useMedia } from './ui/ui.tsx';
+import { Button, NARROW, say, Tint, useMedia } from './ui/ui.tsx';
+import { useUndoKeys } from './undo.ts';
 import { lookAtNew } from './widgets.ts';
 
 const REFUSED: Record<string, string> = {
@@ -112,6 +113,7 @@ export function App() {
     { keys: KEYS.settings, run: () => go(to.settings()) },
     { keys: KEYS.back, run: () => { if (route.page === 'settings') leaveSettings(); else if (route.page === 'docs') leaveDocs(); else if (route.page === 'tag') go(to.tags()); } },
   ];
+  useUndoKeys();
   useShortcuts(does, ({ element, label }, items) => {
     const box = element?.getBoundingClientRect();
     openMenu({ clientX: box ? box.left + 40 : window.innerWidth - 260, clientY: box ? box.top + 34 : 56, preventDefault: () => undefined }, items, label || undefined);
@@ -147,7 +149,7 @@ export function App() {
       <Tab />
       <button type="button" className="button button-main skip" onClick={() => (sheet.current!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? sheet.current!).focus()}>{t('Skip to content')}</button>
       <div className="app" data-side={sideOpen || undefined} data-peek={peek || undefined}>
-        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true" />}
+        {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{drawer && <Tint />}</div>}
         {!narrow && !side && !peek && <Peek onPeek={() => setPeek(true)} />}
         <div
           className="side"

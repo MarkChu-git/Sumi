@@ -118,7 +118,7 @@ export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
   /** What was typed a moment ago has to be there before it is sent out. */
   const sent = async () => { for (let tries = 0; sync.status === 'sending' && tries < 40; tries += 1) await new Promise((resolve) => { window.setTimeout(resolve, 100); }); };
   const publish = () => act(async () => {
-    if (!post.slug) sync.update('post', post.id, { slug });
+    if (!post.slug) sync.update('post', post.id, { slug }, true);
     await sent();
     await api.publish(post.id, sync.sight(post.id));
   });
@@ -128,7 +128,7 @@ export function Publish({ post, reading, open, seeing, onOpen, onIssue }: {
   const { due } = post;
   const canSend = !due && (!post.live || standing === 'news');
   const schedule = (at: string) => act(async () => {
-    if (!post.slug) sync.update('post', post.id, { slug });
+    if (!post.slug) sync.update('post', post.id, { slug }, true);
     await sent();
     await api.schedule(post.id, new Date(at).toISOString());
     setAt(null);

@@ -8,7 +8,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Thrown, Tx } from '../shared/protocol.ts';
 import { bring, pick } from '../shared/merge.ts';
@@ -350,6 +350,21 @@ export class Agents {
     }));
   }
 
+  /** Fields as an agent would write them: the other way round from `readField`. */
+  private spoken(set: object): Record<string, unknown> {
+    const names: Record<string, string> = { title: 'title', excerpt: 'excerpt', seoTitle: 'seo_title', seoDescription: 'seo_description', shareImage: 'share_image', shareImageAlt: 'share_image_alt', shareImageCaption: 'share_image_caption', shareImageBy: 'share_image_by', langs: 'translations', publishedAt: 'published_at' };
+    const said: Record<string, unknown> = {};
+    for (const [field, value] of Object.entries(set)) {
+      const [name, key] = field.split(':') as [string, string | undefined];
+      if (name === 'own') said.fields = { ...said.fields as object, [key!]: value };
+      else if (name === 'tags') said.tags = this.store.list('tag').filter(({ id }) => (value as string[]).includes(id)).map((tag) => tag.name);
+      else if (name === 'authors') said.authors = this.store.settings.authors.filter(({ id }) => (value as string[]).includes(id)).map((author) => author.name);
+      else if (name === 'credits') said.credits = (value as Credit[]).map(({ ai, note }) => ({ model: ai, note }));
+      else said[names[name] ?? name] = value;
+    }
+    return said;
+  }
+
   private readField(input: Input, post: Post | null, lang: string, agent: Agent): Partial<PostFields> {
     const set: Record<string, unknown> = {};
     const at = post ?? { lang };
@@ -445,9 +460,10 @@ export class Agents {
   /** Remembers a text as this agent has it before it, and names it. */
   private saw = (post: Post, lang: string, agent: Agent, markdown: string): string => this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(this.texts.piece(markdown)));
 
-  private statusOf(post: Post): string {
+  /** Null for a note, which is neither out nor on its way there. */
+  private statusOf(post: Post): 'archived' | 'deferred' | Post['status'] | null {
     if (post.archivedAt) return 'archived';
-    return this.store.kindOf(post) !== 'site' ? '' : isDeferred(post) ? 'deferred' : post.status;
+    return this.store.kindOf(post) !== 'site' ? null : isDeferred(post) ? 'deferred' : post.status;
   }
 
   /** How far along it is, where that is said. */
@@ -476,13 +492,13 @@ export class Agents {
     const said = stage ? { stage } : {};
     const place = space && isByHand(space) ? { under: post.under || null, order: post.order, notes_under: this.store.list('post').filter(({ under }) => under === post.id).length } : {};
     if (space?.kind !== 'site') {
-      return { ...common, kind: 'note', ...(post.archivedAt ? { status: 'archived' } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks, ...(post.shared.code ? { code: post.shared.code } : {}) } };
+      return { ...common, kind: 'note' as const, ...(post.archivedAt ? { status: 'archived' as const } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks, ...(post.shared.code ? { code: post.shared.code } : {}) } };
     }
     return {
       ...common,
-      kind: 'post',
+      kind: 'post' as const,
       slug: post.slug,
-      status: this.statusOf(post),
+      status: this.statusOf(post)!,
       ...said,
       ...(!post.live && post.deferred ? { deferred: post.deferred } : {}),
       ...place,
@@ -528,8 +544,8 @@ export class Agents {
       deferred: string('Puts a draft out of the way: a day such as 2026-05-01 on which it comes back by itself, or "someday". Empty brings it back now.'),
       share_image: string('The cover: address of the picture for lists, link previews and the top of the page.'),
       share_image_alt: string('What the cover shows.'),
-      share_image_caption: string('What is written under the cover.'),
-      share_image_by: { type: ['object', 'null'], properties: { name: string('Whose picture it is.'), url: string('Where they are found.') }, description: 'Filled in by itself for a picture from find_photos.' },
+      share_image_caption: string('The line under it. May hold [links](https://…).'),
+      share_image_by: { type: ['object', 'null'], properties: { name: string('Whose picture it is.'), url: string('Where they are found.') }, description: 'Comes by itself from find_photos.' },
       authors: list('Names of authors from get_settings, in the order they are named.'),
       published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone.'),
       space: string('Where it is kept: id or name. Moved into a site\'s space a note becomes a draft. What lies under it comes along to a space sorted by hand, and stays behind for one sorted by date.'),
@@ -594,7 +610,7 @@ export class Agents {
             seo_title: inLang(post, 'seoTitle', lang),
             seo_description: inLang(post, 'seoDescription', lang),
             credits: creditsOf(post),
-            ...Object.fromEntries(MORE.filter(([, field]) => post[field] !== NEW_POST[field]).map(([name, field]) => [name, post[field]])),
+            ...Object.fromEntries(MORE.filter(([, field]) => post[field] !== NEW_POST[field]).map(([name, field]) => [name, post[field]])) as { [One in typeof MORE[number] as One[0]]?: Post[One[1]] },
             ...(may(agent, 'suggest') && rules?.page !== post.id ? toldOf(rules) : {}),
             words: this.texts.words(node),
             version: withRules(this.seen.note(agent.id, bodyId(post, lang), this.texts.inBlocks(node)), rules),
@@ -834,7 +850,7 @@ export class Agents {
         outside: true,
         description: 'Puts the post, or the changes made since it went out, before readers. Without the permission for it this asks the owner instead.',
         needs: 'publish',
-        properties: { post: POST, at: string('Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty takes back a time that was set.'), already_out: flag('For a post brought here from elsewhere that readers have at its address already: counts it as published on its published_at, and calls no site.'), note: string('For the owner: what changed and why it is ready.') },
+        properties: { post: POST, at: string('Goes out by itself then, as it stands by then: a time with its offset, such as 2026-05-01T09:00:00+08:00. Empty takes back a time that was set.'), already_out: flag('For a post brought here that readers have at its address already: counts it as published on its published_at, and calls no site.'), note: string('For the owner: what changed and why it is ready.') },
         required: ['post'],
         // It waits with the post, where the owner looks it over and sends it out themselves.
         ask: (input) => {
@@ -870,7 +886,7 @@ export class Agents {
       },
       {
         name: 'retry_release',
-        description: 'Sends the last publish to the site once more, after release_status said it failed or is late. What goes out is what went out then.',
+        description: 'Sends the last publish once more, after release_status said it failed or is late. What goes out is what went out then.',
         needs: 'publish',
         outside: true,
         properties: { post: POST },
@@ -885,7 +901,7 @@ export class Agents {
       },
       {
         name: 'unpublish_post',
-        description: 'Takes a post away from readers. It is a draft again, and nothing of it is lost.',
+        description: 'Takes a post away from readers. It is a draft again, and nothing is lost.',
         needs: 'publish',
         outside: true,
         properties: { post: POST },
@@ -933,7 +949,7 @@ export class Agents {
         needs: 'read',
         properties: { post: POST },
         required: ['post'],
-        run: (input) => this.lastRelease(this.post(input, agent)) ?? { state: 'never published' },
+        run: (input) => this.lastRelease(this.post(input, agent)) ?? { state: 'never published' as const },
       },
       {
         name: 'list_versions',
@@ -943,9 +959,11 @@ export class Agents {
         required: ['post'],
         run: (input) => {
           const post = this.post(input, agent);
-          const versions = this.store.versions(bodyId(post, this.lang(input, post))).slice(0, 30).map(({ id, at, before }) => ({ version: id, at, then_changed_by: this.nameOf(before) }));
+          const kept = this.store.versions(bodyId(post, this.lang(input, post))).filter(({ name }, index) => index < 60 || name);
+          const versions = kept.map(({ id, at, before, name, still }) => ({ version: id, at, ...(name ? { name } : {}), ...(still ? { is_how_it_is_now: true } : { then_changed_by: this.nameOf(before) }) }));
           // Read as what somebody made of it, a version is the wrong one by one.
-          return { versions, note: versions.length ? `Each is the text from just before then_changed_by changed it. Version ${versions[0]!.version} is how it was before ${versions[0]!.then_changed_by} did. How it is now is not among them.` : 'No earlier text is kept.' };
+          const fields = this.store.past(bodyId(post, this.lang(input, post))).slice(0, 30).map(({ at, by, was }) => ({ at, changed_by: this.nameOf(by), was: this.spoken(was) }));
+          return { versions, ...(fields.length ? { fields, fields_note: 'What stood beside the text before changed_by changed it. To bring one back, write what is in was.' } : {}), note: versions.length ? `Each is the text from just before then_changed_by changed it. ${kept[0]!.still ? `Version ${kept[0]!.id} is how it is now.` : `Version ${kept[0]!.id} is how it was before ${this.nameOf(kept[0]!.before)} did. How it is now is not among them.`}` : 'No earlier text is kept.' };
         },
       },
       {
@@ -964,7 +982,32 @@ export class Agents {
         required: ['version'],
         run: (input) => {
           this.owns(this.store.get('post', postOfBody(this.versionFor(input, agent).body))!);
-          return { changed: this.restore(Number(input.version), agent.name) };
+          return { changed: this.restore(Number(input.version), agent.name) !== null };
+        },
+      },
+      {
+        name: 'name_version',
+        description: 'Gives a version a name, which keeps it for good and makes it easy to find. Without version, the text as it is now.',
+        needs: 'write',
+        properties: { version: { type: 'integer', description: 'From list_versions.' }, post: string('Whose it is. Needed without version.'), lang: LANG, name: string('A few words, such as "Before the rewrite".') },
+        required: ['name'],
+        run: (input) => {
+          const name = String(input.name).trim();
+          if (!name) throw new Mistake('Say what to call it.');
+          let id: number | null;
+          if (input.version === undefined) {
+            if (input.post === undefined) throw new Mistake('Say which post, or which version.');
+            const post = this.post(input, agent);
+            id = this.store.putBy(bodyId(post, this.lang(input, post)), agent.name);
+            if (id === null) throw new Mistake('There is no text in it yet.');
+          } else {
+            this.versionFor(input, agent);
+            id = Number(input.version);
+          }
+          const called = this.store.version(id)!.name;
+          if (called && called !== name) throw new Mistake(`Version ${id} is called "${called}" already. The owner can change that.`);
+          this.store.nameVersion(id, name);
+          return { version: id, name: this.store.version(id)!.name };
         },
       },
       {
@@ -1058,15 +1101,17 @@ export class Agents {
     return version;
   }
 
-  restore(id: number, by: string): boolean {
+  /** Gives the version that has what stood there until now, or null when nothing changed. */
+  restore(id: number, by: string): number | null {
     const version = this.store.version(id);
     if (!version) throw missing('There is no such version.');
     const { state } = this.store.body(version.body);
     const change = this.texts.difference(this.store.docFrom(state), this.texts.read(this.store.docFrom(version.state)));
-    if (!change) return false;
+    if (!change) return null;
+    const kept = this.store.putBy(version.body, by);
     this.store.write(version.body, change, by);
     if (!isPerson(by)) this.unread.noteBody(postOfBody(version.body), version.body, state, change, by);
-    return true;
+    return kept;
   }
 
   /** Which server this is. */
