@@ -540,6 +540,11 @@ test('one who asks for too much waits, and the others do not', async () => {
   expect((await other.ask('GET', '/read/')).status).toBe(200);
   expect(performance.now() - began).toBeLessThan(1000);
   expect(new Set(await all)).toEqual(new Set([200, 429]));
+  // A photo is no heavy text: it is told what is the matter.
+  for (const path of ['/api/media', '/api/account/picture']) {
+    const photo = await greedy.ask('POST', path, '*'.repeat(100_000), { 'content-type': 'image/webp' });
+    expect([photo.status, await photo.json()]).toEqual([403, { error: 'demo' }]);
+  }
   expect((await greedy.ask('POST', '/v1/create_post', { title: 'Stars', markdown: '*a '.repeat(4000) }, { authorization: `Bearer ${key}`, cookie: '' })).status).toBe(413);
   // They wait on purpose, for as long as the machine is slow.
 }, 30_000);

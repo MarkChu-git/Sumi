@@ -114,6 +114,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   }, [post.id, lang]);
   // Unless it has one already.
   React.useEffect(() => { if (editor && takeBegun(post.id)) editor.commands.focus('end'); }, [editor, post.id]);
+  // Any other goes on where it was last written in, unless somebody came for something else.
+  const goesOn = useLatest(() => !publishing && !looking && wanted === null);
 
   React.useEffect(() => {
     if (!scroller) return;
@@ -308,6 +310,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 before={looking?.before}
                 edit={looking?.edit}
                 hint={speaksFor.length ? t('Tone, how tags are used, what to avoid') : undefined}
+                goesOn={goesOn}
                 onEditor={setEditor}
                 onSave={() => say(sync.safety === 'saved' || sync.safety === 'saving' ? t('Saved as you type') : toldOf(sync.safety), { action: { label: t('Version history'), run: () => setHistory(true) } })}
                 onTop={() => {

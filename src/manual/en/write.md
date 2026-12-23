@@ -90,6 +90,10 @@ Under **Settings, Writing** you choose the font, size, line height and width of 
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
 
+## Pick up where you left off
+
+Open a post again and the caret is where you last edited it, with the page scrolled to that line. This browser remembers the place, so another device keeps its own.
+
 ## Go back to an earlier version
 
 `⌘Z` takes a step back, `⌘⇧Z` takes it again. To go further back, open **Version history** by clicking the time of the last edit under the title: Inkstone keeps the text as it was before each spell of writing, and before anybody else changed it. Compare any version with the current one, and restore it if you like.
