@@ -151,7 +151,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
           case 'text': if (!input.post) throw new Mistake('Say what: post, setup, version, widget or guide. find shows the posts.'); return [{ name: 'read_post', input: post }];
           case 'preview': return [{ name: 'preview_post', input: post }];
           case 'file': return [input.post === undefined ? { name: 'export_all', input: {} } : { name: 'export_post', input: post }];
-          case 'word': case 'pdf': if (!input.post) throw new Mistake('Say which post.'); return [{ name: 'export_post', input: { ...post, as: input.as } }];
+          case 'word': case 'pdf': case 'typst': if (!input.post) throw new Mistake('Say which post.'); return [{ name: 'export_post', input: { ...post, as: input.as } }];
           case 'speech': return [{ name: 'read_speech', input: post }];
           default: throw new Mistake('as is text, preview, file, word, pdf or speech.');
         }
