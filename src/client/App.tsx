@@ -93,7 +93,7 @@ export function App() {
     const [only, more] = sync.posts;
     go(only && !more && isLent(only.space) ? to.post(only.id) : to.shelf('all', spaces[0]!.id), 'replace');
   }, [lost, spaces]);
-  const shut = route.page === 'settings' && !opensTo(world, route.section);
+  const shut = route.page === 'settings' && route.section !== null && !opensTo(world, route.section);
   React.useEffect(() => { if (shut) go(to.settings(), 'replace'); }, [shut]);
 
   const at = route.page === 'posts' ? route.space : route.page === 'post' ? sync.posts.find(({ id }) => id === route.id)?.space : undefined;
@@ -154,6 +154,8 @@ export function App() {
         <div
           className="side"
           inert={!sideOpen && !peek}
+          // On a phone it covers the page: whatever leads somewhere shows it, also when that is where one was.
+          onClick={(event) => { if (narrow && (event.target as Element).closest('a')) setDrawer(false); }}
           onPointerLeave={(event) => { if (peek && !(event.relatedTarget instanceof Element && event.relatedTarget.closest('.hang'))) setPeek(false); }}
         >
           <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
