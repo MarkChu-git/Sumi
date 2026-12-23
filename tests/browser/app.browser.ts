@@ -134,9 +134,13 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await page.getByRole('switch', { name: 'Floating tools' }).click();
   await page.goto('/settings/look');
   await page.getByRole('switch', { name: 'Help buttons' }).click();
+  await page.getByRole('button', { name: 'Titles only' }).click();
   await page.goto('/settings/write');
   await page.getByRole('switch', { name: 'Floating tools' }).waitFor();
   await expect(asks).toHaveCount(0);
+  await page.goto('/s/default');
+  await expect(page.locator('.entry-title').first()).toBeVisible();
+  await expect(page.locator('.entry-opening:visible')).toHaveCount(0);
 
   await page.goto('/p/demo-rain');
   await textOf(page).locator('p').nth(1).dblclick();

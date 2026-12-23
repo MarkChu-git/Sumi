@@ -12,11 +12,8 @@ export interface Prefs {
   /** What is left out of the sidebar: rows by their names, spaces by their ids. */
   hidden: string[];
 
-  // The list of posts.
-  dense: boolean;
-  covers: boolean;
-  openings: boolean;
-  tags: boolean;
+  /** How much of each post the list of them says. */
+  list: 'full' | 'compact' | 'titles';
 
   // Writing. Null as the library has it.
   font: Font | null;
@@ -28,8 +25,8 @@ export interface Prefs {
   indent: boolean;
   /** A little air between Han characters and Latin letters. */
   spaced: boolean;
-  focus: 'off' | 'sentence' | 'paragraph';
-  typewriter: boolean;
+  /** The line that is written stays at one height. By a sentence or a paragraph, the rest of the text steps back too. */
+  focus: 'off' | 'typewriter' | 'sentence' | 'paragraph';
   /** How long the text is, over it. */
   count: boolean;
   spell: boolean;
@@ -61,9 +58,9 @@ export type Screen = Partial<Record<OnScreen, string>>;
 
 export const NEW_PREFS: Prefs = {
   accent: null, opens: 'last', hidden: [],
-  dense: false, covers: true, openings: true, tags: true,
+  list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
-  focus: 'off', typewriter: false, count: true, spell: true, quotes: true,
+  focus: 'off', count: true, spell: true, quotes: true,
   tools: true, asks: true, author: null, folds: [], recent: [], desk: {}, touch: {},
 };
 
@@ -91,10 +88,10 @@ export const PREFS: Record<keyof Prefs, Check> = {
   accent: { is: '#rrggbb, empty for ink, or null for the library\'s', good: (value) => value === null || value === '' || /^#[\da-f]{6}$/u.test(String(value)) },
   opens: one('last', 'all', 'waiting', 'new'),
   hidden: names(200),
-  dense: yes, covers: yes, openings: yes, tags: yes,
+  list: one('full', 'compact', 'titles'),
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
-  focus: one('off', 'sentence', 'paragraph'), typewriter: yes, count: yes, spell: yes, quotes: yes,
+  focus: one('off', 'typewriter', 'sentence', 'paragraph'), count: yes, spell: yes, quotes: yes,
   tools: yes, asks: yes, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), desk: screen, touch: screen,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };
@@ -109,8 +106,14 @@ export function prefsTrouble(set: Record<string, unknown>): string | null {
   return null;
 }
 
+/** What was several choices once, as the nearest that there is now. */
+function mended({ dense, covers, openings, typewriter, ...kept }: Record<string, unknown>): Record<string, unknown> {
+  const list = covers === false && openings === false ? 'titles' : dense === true || covers === false || openings === false ? 'compact' : 'full';
+  return { list, ...kept, ...(typewriter === true && (kept.focus ?? 'off') === 'off' ? { focus: 'typewriter' } : {}) };
+}
+
 /** As they were kept, by this version or another one: what is not known or not good is as it is for everybody. */
 export function readPrefs(kept: unknown): Prefs {
-  const good = Object.entries(typeof kept === 'object' && kept ? kept : {}).filter(([name, value]) => Object.hasOwn(PREFS, name) && PREFS[name as keyof Prefs].good(value));
+  const good = Object.entries(mended(typeof kept === 'object' && kept ? { ...kept } : {})).filter(([name, value]) => Object.hasOwn(PREFS, name) && PREFS[name as keyof Prefs].good(value));
   return { ...NEW_PREFS, ...Object.fromEntries(good) };
 }
