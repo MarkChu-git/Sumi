@@ -8,6 +8,7 @@ import { keysOn } from '../../shared/keys.ts';
 import { locale, t } from '../../shared/words.ts';
 import { Icon, type IconName } from '../icons.tsx';
 import { ofMenu } from '../shortcuts.ts';
+import { isNarrow, swallowTap, usePulled } from './sheet.ts';
 
 /** A callback whose identity never changes and whose body is always the latest. */
 export function useLatest<Args extends unknown[], Result>(fn: (...args: Args) => Result): (...args: Args) => Result {
@@ -49,7 +50,7 @@ export function useMore(list: React.RefObject<HTMLElement | null>, shown = true)
     return () => { size.disconnect(); rows.disconnect(); element.removeEventListener('scroll', look); };
   }, [list, shown]);
 }
-export const NARROW = '(max-width: 860px)';
+export { NARROW } from './sheet.ts';
 
 // --- What an icon does, said beside it -------------------------------------------------
 
@@ -172,7 +173,14 @@ export function fadeOut(element: HTMLElement): void {
   document.body.append(shade);
   shade.scrollTop = element.scrollTop;
   shade.querySelectorAll('*').forEach((inside, index) => { inside.scrollTop = scrolled[index]!.scrollTop; });
-  void shade.animate({ opacity: 0, scale: 0.98 }, { duration: 90, easing: 'ease-out', fill: 'forwards' }).finished.finally(() => shade.remove());
+  // What came up from below goes back there.
+  const sinks = isNarrow() && shade.matches('.hang:not(.menu-beside), .under');
+  if (sinks && shade.matches('.under')) {
+    shade.firstElementChild!.animate({ translate: '0 110%' }, { duration: 200, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)', fill: 'forwards' });
+    void shade.animate({ backgroundColor: 'transparent' }, { duration: 200, fill: 'forwards' }).finished.finally(() => shade.remove());
+    return;
+  }
+  void shade.animate(sinks ? { translate: '0 110%', boxShadow: '0 0 0 200vmax transparent' } : { opacity: 0, scale: 0.98 }, { duration: sinks ? 200 : 90, easing: sinks ? 'cubic-bezier(0.4, 0, 0.8, 0.6)' : 'ease-out', fill: 'forwards' }).finished.finally(() => shade.remove());
 }
 
 /** Something that opens downwards in its place and closes the same way, with what was last in it. */
@@ -229,6 +237,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
 }) {
   const panel = React.useRef<HTMLDivElement>(null);
   const close = useLatest(onClose);
+  usePulled(panel, close);
   React.useLayoutEffect(() => {
     const element = panel.current!;
     return () => fadeOut(element);
@@ -272,6 +281,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
       for (let at: Element | null | undefined = event.target as Element; at; at = hungOn.get(at.closest('.hang')!)) {
         if (panel.current?.contains(at) || (anchor instanceof HTMLElement && anchor.contains(at))) return;
       }
+      if (isNarrow() && event.pointerType !== 'mouse') swallowTap();
       close();
     };
     document.addEventListener('pointerdown', outside, true);
@@ -347,7 +357,7 @@ export interface MenuItem {
 }
 
 /** The menu beside a row of a menu. */
-function Beside({ row, items, many, onDone, onBack }: { row: HTMLElement; items: MenuItem[]; many?: boolean; onDone: () => void; onBack: () => void }) {
+function Beside({ row, name, items, many, onDone, onBack }: { row: HTMLElement; name: string; items: MenuItem[]; many?: boolean; onDone: () => void; onBack: () => void }) {
   const panel = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const element = panel.current!;
@@ -364,6 +374,8 @@ function Beside({ row, items, many, onDone, onBack }: { row: HTMLElement; items:
         if (event.key !== 'Escape') event.stopPropagation();
       }}
     >
+      {/* On a phone it covers the menu it came from. */}
+      <button type="button" className="row menu-back" onClick={onBack}><Icon name="left" /><span className="row-label">{name}</span></button>
       <Menu items={items} many={many} onDone={onDone} />
     </div>
   );
@@ -435,7 +447,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
           </button>
         ))}
       </div>
-      {beside && open?.more && <Beside key={beside.id} row={beside.row} items={open.more} many={open.many} onDone={onDone} onBack={() => setBeside(null)} />}
+      {beside && open?.more && <Beside key={beside.id} row={beside.row} name={open.label} items={open.more} many={open.many} onDone={onDone} onBack={() => setBeside(null)} />}
     </>
   );
 }

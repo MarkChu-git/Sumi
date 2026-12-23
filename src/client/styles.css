@@ -48,6 +48,7 @@
 /* What is seen of the page: all of it, or what a keyboard laid over it leaves (keyboard.ts). */
 :root { --high: 0px; --tall: 100dvh; --low: 0px; --foot: env(safe-area-inset-bottom, 0px); }
 :root[data-keys] { --foot: 0px; }
+:root { --head: 48px; }
 :root { --more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 8' fill='none' stroke='%23888580' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 2 4 4 4-4'/%3E%3C/svg%3E"); }
 :root[data-scale='small'] { --type: 0.93; }
 :root[data-scale='large'] { --type: 1.13; }
@@ -493,6 +494,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .row[data-danger] { color: var(--danger); }
 .row > .icon:last-child { color: var(--ink-3); }
 .menu-beside { animation: beside-in 140ms var(--ease); }
+.menu-back { display: none; }
 @keyframes beside-in { from { opacity: 0; translate: -6px 0; } }
 .row[aria-expanded='true'] { background: var(--hover); }
 .row:disabled { background: none; }
@@ -687,7 +689,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .entry { position: relative; }
 /* The whole row opens the post; its tags and its menu lie above that. */
 .entry::before { content: ''; position: absolute; z-index: -1; inset: 0 -14px; border-radius: 10px; background: var(--hover); opacity: 0; transition: opacity var(--quick); }
-:root:not([data-keyed]) .entry:hover::before, .entry:has(a:focus-visible)::before { opacity: 1; }
+@media (hover: hover) { :root:not([data-keyed]) .entry:hover::before { opacity: 1; } }
+.entry:has(a:focus-visible)::before { opacity: 1; }
 .entry-text { min-width: 0; }
 .entry-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 550; }
 .entry-title > a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -751,7 +754,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .entry-opening[data-unread] { min-height: 21px; opacity: 0; }
 .entry-foot { grid-area: tags; }
 .entry-cover { --round: 9px; --soft: 4px; grid-area: cover; align-self: center; width: 126px; height: 84px; margin-left: 32px; border-radius: 9px; transition: scale 400ms var(--ease); }
-.entry:hover .entry-cover { scale: 1.03; }
+@media (hover: hover) { .entry:hover .entry-cover { scale: 1.03; } }
 .entry-more { top: 14px; right: -8px; }
 .entries:not([data-no-covers]) .entry-cover + .entry-more { right: 131px; }
 .entries[data-dense]:not([data-no-covers]) .entry-cover + .entry-more { right: 88px; }
@@ -875,7 +878,7 @@ button.set-row:hover { background: var(--hover); }
 .pics { display: grid; grid-template-columns: repeat(var(--in-row, 3), minmax(0, 1fr)); gap: 12px; }
 .pics + .set-box { margin-top: 16px; }
 .pic { display: grid; min-width: 0; }
-.pic > span { position: relative; display: grid; place-items: center; height: var(--tall, 104px); overflow: hidden; border-radius: 12px; background: var(--ground); box-shadow: 0 0 0 1px var(--line); color: var(--ink-2); transition: box-shadow var(--quick); }
+.pic > span { position: relative; display: grid; place-items: center; height: var(--pic, 104px); overflow: hidden; border-radius: 12px; background: var(--ground); box-shadow: 0 0 0 1px var(--line); color: var(--ink-2); transition: box-shadow var(--quick); }
 .pic:hover > span { box-shadow: 0 0 0 1px var(--line-2); }
 .pic:hover > em { color: var(--ink); }
 .pic:disabled { opacity: 0.5; }
@@ -2180,24 +2183,37 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .side { position: fixed; z-index: 60; inset: var(--high) auto var(--low) 0; width: min(300px, 84vw); background: var(--ground); translate: -100%; visibility: hidden; transition: translate 260ms var(--ease), visibility 0s 260ms; }
   .side nav { inset: 0; width: auto; padding-bottom: var(--foot); }
   .app[data-side] .side { translate: 0; visibility: visible; box-shadow: var(--shadow); transition: translate 260ms var(--ease); }
-  .veil { position: fixed; z-index: 55; inset: 0; background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); opacity: 0; pointer-events: none; transition: opacity 220ms; }
-  .app[data-side] .veil { opacity: 1; pointer-events: auto; }
-  .sheet, .app:not([data-side]) .sheet { height: var(--tall); margin: 0; border: 0; border-radius: 0; }
-  /* The browser's own bars lie over what is below it. */
-  :root[data-keys] :is(.sheet, .guest) { box-shadow: 0 50dvh var(--page); }
+  /* Safari gives its bars the colour of what is fixed over the page, also of what is not seen. So there is none until it opens. */
+  .veil { position: fixed; z-index: 55; inset: 0; background: transparent; pointer-events: none; transition: background-color 220ms; }
+  .app[data-side] .veil { background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); pointer-events: auto; }
+  /* One sheet of paper from edge to edge, behind the browser's bars too. It scrolls as a whole, so that they draw back. */
+  html { background: var(--page); scroll-padding-top: calc(var(--head) + 12px); }
+  body { background: var(--page); }
+  html:has(.door), body:has(.door) { background: var(--ground); }
+  .app { height: auto; margin-top: 0; }
+  .sheet, .app:not([data-side]) .sheet { min-height: 100svh; margin: 0; border: 0; border-radius: 0; overflow: clip visible; }
+  .guest { height: auto; min-height: 100svh; margin-top: 0; }
+  :is(.sheet, .guest) .scroll:not(.parts) { flex: 1 0 auto; overflow: visible; }
+  .desk { min-height: 0; }
+  :is(.sheet, .guest) > .head { position: sticky; z-index: 25; top: var(--high); background: var(--page); }
+  .find { top: calc(var(--high) + var(--head)); }
+  /* How it looks to its readers is a page of its own, as high as the screen. */
+  .sheet:has(> .desk[data-view]) { height: var(--tall); min-height: 0; overflow: hidden; }
+  .sheet > .desk[data-view] .scroll { overflow: hidden auto; }
+  /* What is under something open stays where it is. */
+  :root:has(:is(.app[data-side] > .veil, .under, .hang, dialog[open])) { overflow: hidden; }
   /* It would lie over the line that is being written. */
-  :root[data-keys] .agent-bar { display: none; }
+  :root[data-keys] :is(.agent-bar, .dock:not(:focus-within)) { display: none; }
 
-  .head { gap: 2px; padding: 0 8px; }
-  .head .tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 32px; }
+  .head { gap: 2px; height: var(--head); padding: 0 8px; }
+  .head > .button-icon { width: 44px; height: 44px; }
+  .head-now { font-size: 15px; }
   .head-lang { flex: 0 1 auto; gap: 4px; min-width: 44px; padding: 0 5px; }
   .head-lang > span { overflow: hidden; text-overflow: ellipsis; }
   .head .kept { min-width: 36px; }
   .head-lang .icon { color: var(--ink-3); }
   .around { gap: 8px; margin-inline: 4px 6px; font-size: 12px; }
   .around-agent { font-size: 0; gap: 0; }
-  .head-new { width: 36px; padding: 0; font-size: 0; gap: 0; }
-  .head-now { padding: 0; font-size: 0; }
   /* Without room for all of it, only what comes before the comma. The rest is a tap away. */
   .find-in { width: calc(100% - 16px); max-width: none; margin: 8px 8px 0; }
   .find-line input { font-size: 16px; }
@@ -2215,12 +2231,47 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .title { font-size: calc(var(--text) * 1.5625); }
   .prose { font-size: calc(var(--text) + 1px); }
   .ed-changed::before { left: -11px; }
-  .entries { padding: 0 20px 72px; }
-  .entries h2 { padding-top: 16px; }
-  .entry { grid-template-columns: 48px minmax(0, 1fr) auto; row-gap: 8px; }
-  .entry-date b { font-size: 21px; }
-  .entry-cover { width: 78px; height: 58px; margin-left: 14px; }
+  .shelf { padding: 8px 20px 4px; font-size: 28px; font-weight: 650; line-height: 36px; letter-spacing: -.015em; }
+  .shelf button { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; margin: -4px 0; font-weight: inherit; }
+  .shelf button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shelf .icon { margin-top: 5px; color: var(--ink-3); transition: rotate 220ms var(--ease); }
+  .shelf [aria-expanded='true'] .icon { rotate: 180deg; }
+  .entries { padding: 0 20px calc(108px + var(--foot)); }
+  .entries section + section { margin-top: 12px; }
+  .entries h2 { padding: 12px 0 0; }
+  .entries h2::after { display: none; }
+  .entry { grid-template: 'text cover' auto 'tags cover' 1fr / minmax(0, 1fr) auto; row-gap: 6px; padding: 14px 0; }
+  .entry + .entry { border-top: 1px solid var(--line); }
+  .entry-title { align-items: flex-start; line-height: 24px; }
+  .entry-title > a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: pretty; }
+  .entry-title > .entry-mark { height: 24px; align-items: center; }
+  .entry-opening { display: -webkit-box; margin-top: 2px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 14px; }
+  .entry-opening:empty { display: none; }
+  .entry-opening[data-unread] { display: block; }
+  .entry-cover { align-self: start; width: 76px; height: 76px; margin: 2px 0 0 16px; }
+  .entry[data-far~='opening'] { --one: 44px; }
+  .entry[data-far~='tags'] { --two: 0px; }
+  .entry[data-far] { --three: 78px; contain-intrinsic-height: auto max(calc(51px + var(--one)), var(--three)); }
+  .entry[data-far]:not([data-far~='cover']) { --three: 0px; }
+  /* One quiet line: what waits, the day, what it is about. */
+  .entry-foot { gap: 0; height: 20px; color: var(--ink-3); font-size: 12.5px; line-height: 20px; white-space: nowrap; }
+  .entry-foot > * + *::before { content: '·'; flex: none; width: auto; height: auto; margin: 0 6px; color: var(--ink-3); }
+  .entry-foot > .entry-state + .entry-need::before { content: ''; margin: 0; }
+  .entry-when { flex: none; font-variant-numeric: tabular-nums; }
+  .entry-state, .entry-need { height: 20px; font-size: inherit; }
+  .entry-foot > .entry-state + .entry-need { margin-left: 6px; }
+  .entry-foot > .entry-state + button.entry-need { margin-left: 0; }
+  .entry-foot > .entry-need { margin-right: 0; padding-right: 0; }
+  .entry-tags { display: block; flex: 0 1 auto; height: auto; margin: 0; overflow: hidden; text-overflow: ellipsis; }
+  .entry-tags > span + span::before { content: '·'; margin: 0 6px; }
+  .entry-more { display: none; }
+  /* What waits is said, and where it stands is a mark. */
+  .entry-state:has(+ .entry-need > .entry-words) > span { display: none; }
   .tab-count { display: none; }
+  .write-new { position: fixed; z-index: 30; right: max(20px, env(safe-area-inset-right)); bottom: calc(20px + var(--foot)); display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--ink); color: var(--page); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); animation: write-in 260ms var(--ease); transition: scale 160ms var(--ease); }
+  .write-new:active { scale: .94; }
+  @keyframes write-in { from { opacity: 0; scale: .8; } }
+  :root:has(.write-new) .notes { bottom: calc(88px + var(--foot)); }
   .dialog-pictures { width: 100vw; max-width: none; height: calc(var(--tall) - 40px); max-height: none; margin: auto 0 0; border-radius: 16px 16px 0 0; }
   .dialog-pictures[open] { animation: up 260ms var(--ease); }
   .wall { --row: 118px; gap: 6px; }
@@ -2230,24 +2281,46 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .ed-toggle-top { margin-left: -4px; }
   .ed-link-image { width: 96px; }
   .tag-slug { visibility: hidden; }
-  .entry-more { display: none; }
-  .entry-foot { gap: 10px; }
-  /* What waits is said, and where it stands is a mark. */
-  .entry-state:has(+ .entry-need > .entry-words) > span { display: none; }
   .dialog-history .dialog-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 34%; }
   .history-top { grid-template-columns: minmax(0, 1fr) auto; height: auto; padding: 8px 8px 8px 16px; row-gap: 0; }
   .history-top > .tabs { grid-row: 2; grid-column: 1 / -1; margin-left: -10px; }
   .history-list { border: 0; border-top: 1px solid var(--line); }
   .ed-put-block::before, .ed-cut-block::before { left: -11px; }
 
-  .under { position: fixed; z-index: 40; inset: 0; display: flex; align-items: flex-end; padding-block: var(--high) var(--low); background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); animation: appear 160ms; }
-  .under .panel { width: 100%; max-height: calc(0.82 * var(--tall)); border-radius: 16px 16px 0 0; background: var(--page); animation: up 260ms var(--ease); overflow-y: auto; overscroll-behavior: none; }
+  /* What opens comes up from below, over the whole width, with a grip to pull it down by. */
+  .hang { --shade: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); z-index: 70; top: auto !important; bottom: var(--low); left: 0 !important; right: 0; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall)); padding: 18px 8px calc(8px + var(--foot)); overflow: hidden auto; overscroll-behavior: none; border-radius: 18px 18px 0 0; box-shadow: 0 0 0 200vmax var(--shade); animation: sheet-in 280ms var(--ease); touch-action: pan-y; }
+  /* One that asks something keeps more from its edges than a list of rows. */
+  .hang.hang:is(.publish, .lend, .kept-told, .block-more) { width: 100%; max-height: calc(0.82 * var(--tall)); padding: 26px 18px calc(16px + var(--foot)); }
+  .hang.kept-told p { padding: 0 0 10px; font-size: 15px; }
+  .hang.kept-told .row { margin-inline: -12px; width: calc(100% + 24px); }
+  .publish-foot > .button { height: 42px; padding-inline: 18px; font-size: 15px; }
+  .under .panel { position: relative; }
+  .hang::before, .under .panel::before { content: ''; position: absolute; z-index: 3; top: 7px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--line-2); }
+  .hang[data-side] { --from: 0px; }
+  @keyframes sheet-in { from { translate: 0 100%; box-shadow: 0 0 0 200vmax transparent; } }
+  .hang:has(> .menu) { display: flex; flex-direction: column; overflow: hidden; }
+  .hang > .menu { min-height: 0; max-width: none; max-height: none; padding: 0; }
+  .hang .menu .row-label { max-width: none; }
+  .hang .row { gap: 12px; min-height: 48px; padding-inline: 12px; border-radius: 10px; font-size: 15px; }
+  .hang:has(> .menu-beside) { min-height: min(320px, calc(0.6 * var(--tall))); }
+  .menu-beside { position: absolute; z-index: 4; inset: 0 !important; width: auto; max-height: none; box-shadow: none; animation: beside-over 240ms var(--ease); }
+  @keyframes beside-over { from { translate: 30% 0; opacity: 0; } }
+  .menu-back { display: flex; flex: none; color: var(--ink-2); }
+  .hang .picker ul { max-height: none; }
+  .hang .picker { max-height: calc(0.72 * var(--tall)); }
+  .tip { display: none; }
+
+  .under { position: fixed; z-index: 60; inset: 0; display: flex; align-items: flex-end; padding-block: var(--high) var(--low); background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); animation: appear 160ms; }
+  .under .panel { width: 100%; max-height: calc(0.82 * var(--tall)); border-radius: 18px 18px 0 0; background: var(--page); animation: up 260ms var(--ease); overflow-y: auto; overscroll-behavior: none; }
   @keyframes up { from { translate: 0 40%; } }
-  .under-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 4px 20px; background: var(--page); font-weight: 600; }
+  .under-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 18px 12px 4px 20px; background: var(--page); font-weight: 600; }
   .under .panel-in { width: auto; height: auto; padding-top: 0; padding-bottom: calc(32px + var(--foot)); }
   /* There is room for one step up. */
   .path > :not(:last-child) { display: none; }
-  .sets { gap: 28px; padding: 24px 16px 72px; }
+  .sets { gap: 28px; padding: 6px 16px calc(72px + var(--foot)); }
+  .sets h1 { min-height: 44px; margin-bottom: -4px; padding-left: 4px; font-size: 28px; font-weight: 650; line-height: 36px; letter-spacing: -.015em; }
+  .trash-what { display: grid; }
+  .tag-list { padding: 6px 20px calc(72px + var(--foot)); }
   .set-row:not(.set-tall, .site-top) { min-height: 56px; }
   .blocks .pics { --in-row: 2; }
   .set-row .button { height: 38px; }
@@ -2263,7 +2336,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .set-fold > .set-row:has(> div > .segments) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; padding-block: 12px; }
   .set-fold > .set-row > div:has(> .segments) { grid-column: 1 / -1; }
   .set-fold > .set-row .segments { width: 100%; }
-  .agent-bar { flex-wrap: wrap; width: calc(100% - 24px); }
+  /* Between the line at the top and the text, where it lies over nothing. Only while the changes are gone through does it stay at hand. */
+  .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: 4px 12px 8px; box-shadow: none; background: var(--hover); translate: none; }
+  .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
+  :root:has(.agent-bar:not(.agent-open)) .notes { bottom: calc(var(--low) + max(20px, var(--foot))); }
+  .agent-bar { flex-wrap: wrap; }
+  .dock { position: fixed; bottom: var(--low); }
   .agent-said { flex: 1 0 calc(100% - 64px); margin-right: 0; }
   .whose:has(> :nth-child(2)) + .agent-said { flex-basis: calc(100% - 116px); }
   .agent-bar .button:first-of-type { margin-left: auto; }
@@ -2272,6 +2350,11 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .want > .button:first-of-type { margin-left: auto; }
 }
 
+@media (hover: none) {
+  /* It is where the keys would begin, and there are none. */
+  .menu .row:focus:not(:focus-visible, :active) { background: none; }
+  .menu .row:active { background: var(--press); }
+}
 @media (pointer: coarse) {
   /* Under 16px, iOS zooms the page into a field when it takes focus. */
   input, textarea:not(.title) { font-size: 16px !important; }
@@ -2279,7 +2362,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .button { height: 36px; }
   .button-icon { width: 36px; }
   /* Nobody has these keys at hand. */
-  .menu .caps, .side-search .caps { display: none; }
+  :is(.row, .side-search) .caps { display: none; }
   .head .publish-button { height: 30px; padding: 0 11px; }
   .head .publish-button::before { content: ''; position: absolute; inset: -7px -4px; }
   .tabs button { height: 34px; }
@@ -2292,6 +2375,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* Nothing hovers here, so what waits for a pointer cannot. */
   .credit .button { opacity: 1; }
   .cover .ed-tools { opacity: 1; visibility: visible; }
+  .cover:not([data-touched]):not(:has(.ed-tools [aria-expanded='true'])) .ed-tools { opacity: 0; visibility: hidden; }
   .ed-tools .button { height: 34px; min-width: 34px; }
   .ed-cell-tools .button { height: 32px; min-width: 32px; }
   .ed-card[data-selected] .ed-cell-tools { opacity: 1; }

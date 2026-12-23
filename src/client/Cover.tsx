@@ -41,12 +41,21 @@ export function Cover({ post, fixed, onChange, onDown }: { post: Post; fixed: bo
   const [bad, setBad] = React.useState<string | null>(null);
   const [cropping, setCropping] = React.useState(false);
   const { shareImage: src, shareImageBy: by } = post;
+  // Where nothing hovers, what can be done with it comes with a tap on it.
+  const box = React.useRef<HTMLElement>(null);
+  const [touched, setTouched] = React.useState(false);
+  React.useEffect(() => {
+    if (!touched) return undefined;
+    const away = (event: PointerEvent) => { if (!(event.target instanceof Element && (box.current?.contains(event.target) || event.target.closest('.hang, dialog')))) setTouched(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [touched]);
   if (!src) return null;
   return (
-    <figure className="cover">
+    <figure ref={box} className="cover" data-touched={touched || undefined}>
       {bad === src
         ? <p className="cover-bad" title={src}>{t('The cover will not open')}</p>
-        : <Img src={atWidth(src, 1600)} alt={post.shareImageAlt} referrerPolicy="no-referrer" onError={() => setBad(src)} />}
+        : <Img src={atWidth(src, 1600)} alt={post.shareImageAlt} referrerPolicy="no-referrer" onError={() => setBad(src)} onClick={() => setTouched(!touched)} />}
       {!fixed && <div className="ed-tools">
         <Alt value={post.shareImageAlt} onSave={(shareImageAlt) => sync.update('post', post.id, { shareImageAlt })} />
         {canCrop(src) && bad !== src && <Button icon="crop" label={t('Crop')} onClick={() => setCropping(true)} />}

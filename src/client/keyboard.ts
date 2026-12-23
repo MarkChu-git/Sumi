@@ -8,8 +8,13 @@
  * fitted into what is seen: `--high` is how far the page was pushed, `--tall`
  * what is seen of it and `--low` what is hidden below.
  *
+ * Where the whole page scrolls (scroll.ts) Safari may push as it likes: the text
+ * is as long as before, and only what stands at an edge of it follows.
+ *
  * `data-keys` is on the page for as long as there is a keyboard, in any browser.
  */
+
+import { scrollerOf } from './scroll.ts';
 
 /** Lower than any keyboard. The row of keys that a real one brings along is not one. */
 const LEAST_PX = 100;
@@ -32,6 +37,9 @@ export const ROOM = 'room';
 
 const page = document.documentElement;
 const now = () => performance.now();
+
+/** It lies in what scrolls with the whole page. */
+const flows = (field: Element) => scrollerOf(field) === page && field.closest('.sheet, .guest') !== null && !field.closest('dialog, .under, .dock, .hang');
 
 export const takesLetters = (node: EventTarget | null): node is HTMLElement =>
   node instanceof HTMLInputElement ? !NO_LETTERS.has(node.type) && !node.readOnly : node instanceof HTMLTextAreaElement || (node instanceof HTMLElement && node.isContentEditable);
@@ -79,6 +87,7 @@ export function watchKeyboard(): void {
   let comes = 0;
   let had = { keys: false, high: 0, tall: 0, low: 0, seen: 0 };
   let frame = 0;
+  let flow = false;
   let gone = 0;
 
   const look = () => {
@@ -86,6 +95,7 @@ export function watchKeyboard(): void {
     if (seen.scale > 1.01) return;
     const at = document.activeElement;
     const field = takesLetters(at) ? at : null;
+    if (field) flow = flows(field);
     if (window.innerWidth !== wide) { wide = window.innerWidth; rest = had.keys ? Infinity : seen.height; }
     const hidden = window.innerHeight - seen.height;
     const there = Math.max(hidden, rest - seen.height) > LEAST_PX;
@@ -93,19 +103,21 @@ export function watchKeyboard(): void {
     const keys = there ? had.keys || field !== null || at instanceof HTMLIFrameElement : field !== null && now() < comes;
     const over = hidden > LEAST_PX || (keys && hidden > 1);
     const high = over ? Math.max(0, seen.offsetTop) : 0;
-    const next = { keys, high, tall: over ? seen.height : 0, low: over ? Math.max(0, hidden - high) : 0, seen: seen.height };
-    if (next.keys === had.keys && next.high === had.high && next.low === had.low && next.seen === had.seen) return;
+    const fits = over && !flow;
+    const next = { keys, high, tall: fits ? seen.height : 0, low: over ? Math.max(0, hidden - high) : 0, seen: seen.height };
+    if (next.keys === had.keys && next.high === had.high && next.low === had.low && next.tall === had.tall && next.seen === had.seen) return;
     const [before, room] = [had, next.keys !== had.keys || (keys && next.seen !== had.seen)];
     had = next;
     if (room) window.dispatchEvent(new Event(ROOM));
     page.toggleAttribute('data-keys', keys);
-    for (const [name, value] of [['--high', high], ['--tall', next.tall], ['--low', next.low]] as const) {
+    for (const [name, value] of [['--high', high], ['--low', next.low]] as const) {
       if (over) page.style.setProperty(name, `${value}px`); else page.style.removeProperty(name);
     }
-    if (over !== (before.tall > 0)) for (const kind of ['touchstart', 'touchmove'] as const) {
-      if (over) document.addEventListener(kind, hold, { passive: kind === 'touchstart', capture: true }); else document.removeEventListener(kind, hold, { capture: true });
+    if (fits) page.style.setProperty('--tall', `${next.tall}px`); else page.style.removeProperty('--tall');
+    if (fits !== (before.tall > 0)) for (const kind of ['touchstart', 'touchmove'] as const) {
+      if (fits) document.addEventListener(kind, hold, { passive: kind === 'touchstart', capture: true }); else document.removeEventListener(kind, hold, { capture: true });
     }
-    if (!field || !keys) return;
+    if (!field || !keys || flow) return;
     // The page was pushed up for the caret. It is scrolled there instead, so that what is over it stays.
     if (high > before.high) scrollersOf(field)[0]?.scrollBy({ top: high - before.high, behavior: 'instant' });
     // In a text the caret is only put where the finger was once the field is chosen.
@@ -113,6 +125,7 @@ export function watchKeyboard(): void {
   };
   const show = (field: HTMLElement, next = false) => {
     // Out of sight for as long as Safari looks, see `calmly`.
+    if (flow) return;
     if (field.style.transform) return void requestAnimationFrame(() => show(field, next));
     if (next) window.dispatchEvent(new Event(ROOM));
     bring(field, had.high, had.high + seen.height);

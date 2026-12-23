@@ -39,7 +39,9 @@ import { NoPost } from './Trash.tsx';
 import type { Seeing } from './Waiting.tsx';
 import { useKept } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
-import { ago, Button, Menu, Hang, NARROW, Pop, say, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
+import { frameOf, onScroll, scrollerOf } from './scroll.ts';
+import { swallowTap, usePulled } from './ui/sheet.ts';
+import { ago, Button, fadeOut, Menu, Hang, NARROW, Pop, say, useLatest, useMedia, useTip, type MenuItem } from './ui/ui.tsx';
 
 export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | null; sideOpen: boolean }) {
   const post = usePost(id);
@@ -116,9 +118,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   React.useEffect(() => {
     if (!scroller) return;
     // Once the title has left at the top, whatever stands over it.
-    const read = () => setScrolled((title.current?.getBoundingClientRect().bottom ?? 0) < scroller.getBoundingClientRect().top + 4);
-    scroller.addEventListener('scroll', read, { passive: true });
-    return () => scroller.removeEventListener('scroll', read);
+    const read = () => setScrolled((title.current?.getBoundingClientRect().bottom ?? 0) < frameOf(scroller).top + 4);
+    return onScroll(scroller, read);
   }, [scroller]);
 
   const openField = (field: string) => {
@@ -204,9 +205,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     setActive(id);
     const at = id && editor && placesOf(editor.view).get(id);
     if (!at || !scroller) return;
-    const frame = scroller.getBoundingClientRect();
+    const frame = frameOf(scroller);
     const { top } = editor.view.coordsAtPos(at.from);
-    if (top < frame.top + 48 || top > frame.top + frame.height * (narrow ? 0.45 : 0.85)) scroller.scrollBy({ top: top - frame.top - frame.height * (narrow ? 0.2 : 0.3), behavior: 'smooth' });
+    if (top < frame.top + 48 || top > frame.top + frame.height * (narrow ? 0.45 : 0.85)) scrollerOf(scroller).scrollBy({ top: top - frame.top - frame.height * (narrow ? 0.2 : 0.3), behavior: 'smooth' });
   };
   // Somebody came here for one of them. It is there once the text is.
   const [wanted, setWanted] = React.useState<string | null>(null);
@@ -224,10 +225,12 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   };
 
   const info = reading.texts[lang];
+  // On a phone it stands over the text, and not on it.
+  const changes = { post, lang, editor, called, onLook: setLooking, seeing };
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
   return (
     <>
-      <Head sideOpen={sideOpen}>
+      <Head sideOpen={sideOpen} back={narrow ? to.shelf('all', post.space) : undefined}>
         {(note || (post.under && isByHand(room))) && <Path post={post} />}
         {!note && <Languages post={post} lang={lang} reading={reading} narrow={narrow} />}
         {writes && <KeptAt onHistory={() => setHistory(true)} />}
@@ -249,6 +252,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {writes && !narrow && <Button icon="wave" label={t('Speech')} aria-pressed={speechOpen} onClick={openSpeech} />}
         {!narrow && <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />}
       </Head>
+      {writes && narrow && <Changes {...changes} />}
       {view && !narrow && <Views view={view} wide={wide} onView={setView} onOpen={() => openPreview(post, lang)} />}
       <div className="desk" data-side={narrow ? undefined : view === 'beside' ? 'none' : side} data-beside={(besideOpen && view !== 'beside') || undefined} data-view={view ?? undefined}>
         {besideOpen && view !== 'beside' && <Original post={post} />}
@@ -314,17 +318,30 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       </div>
       {history && <History post={post} lang={lang} onClose={() => setHistory(false)} />}
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
-      {writes && <Changes post={post} lang={lang} editor={editor} called={called} onLook={setLooking} seeing={seeing} />}
+      {writes && !narrow && <Changes {...changes} />}
       {docked && <Dock {...margin} onClose={undock} />}
       {narrow && sheet && (
-        <div className="under" onPointerDown={(event) => { if (event.target === event.currentTarget) setSheet(null); }}>
-          <aside className="panel" data-of={sheet} aria-label={sheet === 'speech' ? t('Speech') : t('Properties')}>
-            <div className="under-top"><h2>{sheet === 'speech' ? t('Speech') : t('Properties')}</h2><Button icon="close" label={t('Collapse')} onClick={() => setSheet(null)} /></div>
-            {sheet === 'speech' ? <SpeechPanel key={body} post={post} lang={lang} editor={editor} /> : panelNode}
-          </aside>
-        </div>
+        <Sheet of={sheet} label={sheet === 'speech' ? t('Speech') : t('Properties')} onClose={() => setSheet(null)}>
+          {sheet === 'speech' ? <SpeechPanel key={body} post={post} lang={lang} editor={editor} /> : panelNode}
+        </Sheet>
       )}
     </>
+  );
+}
+
+/** On a phone the panel comes up from below. */
+function Sheet({ of, label, onClose, children }: { of: string; label: string; onClose: () => void; children: React.ReactNode }) {
+  const under = React.useRef<HTMLDivElement>(null);
+  const panel = React.useRef<HTMLElement>(null);
+  usePulled(panel, onClose);
+  React.useLayoutEffect(() => { const element = under.current!; return () => fadeOut(element); }, []);
+  return (
+    <div ref={under} className="under" onPointerDown={(event) => { if (event.target === event.currentTarget) { swallowTap(); onClose(); } }}>
+      <aside ref={panel} className="panel" data-of={of} aria-label={label}>
+        <div className="under-top"><h2>{label}</h2><Button icon="close" label={t('Collapse')} onClick={onClose} /></div>
+        {children}
+      </aside>
+    </div>
   );
 }
 

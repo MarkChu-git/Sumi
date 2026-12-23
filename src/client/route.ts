@@ -131,11 +131,15 @@ export const useHash = (): string => useLocation({ select: ({ hash }) => hash })
 
 /** Where the settings and the manual were opened from. */
 const before = { settings: '/', docs: '/' };
-router.subscribe('onBeforeNavigate', ({ fromLocation }) => {
+/** The post that is open was opened from a list, which is one step back, as far down as it was. */
+let listed = false;
+router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
   const from = fromLocation?.pathname;
+  listed = from !== undefined && toLocation.pathname.startsWith('/p/') && !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(from);
   if (!from || from.startsWith('/docs')) return;
   before.docs = from;
   if (!from.startsWith('/settings')) before.settings = from;
 });
 export const leaveSettings = () => void router.navigate({ href: before.settings });
+export const leavePost = (list: Place) => { if (listed) router.history.back(); else go(list); };
 export const leaveDocs = () => void router.navigate({ href: before.docs });
