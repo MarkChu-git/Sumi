@@ -45,7 +45,7 @@ import { Seen, together } from './together.ts';
 import { flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
 import { canSet, inVerbs, toldInVerbs, verbs, withWords, type Step } from './verbs.ts';
-import type { Said, Wants } from './wants.ts';
+import { HEAR, type Said, type Wants } from './wants.ts';
 import { workAt } from './works.ts';
 
 export interface Message { id?: string | number | null; method?: string; params?: Input }
@@ -723,12 +723,16 @@ export class Agents {
       },
       {
         name: 'wait_for_comments',
-        description: 'Waits until somebody puts a comment to you, and gives the thread. For clients without MCP events: call it again after each answer to go on listening.',
+        description: 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call it again to go on listening.',
         needs: 'suggest',
-        properties: { seconds: { type: 'integer', minimum: 1, maximum: 300, description: 'How long at most. 50 when left out.' } },
+        properties: { seconds: { type: 'integer', minimum: 1, maximum: 300, description: 'At most. 50 when left out: many clients give up at 60.' } },
         run: async (input, signal) => {
-          const found = await this.events.wait(agent, Math.min(300, Math.max(1, Number(input.seconds) || 50)) * 1000, signal);
-          return { threads: this.hear(found, agent, null), ...(found.length ? {} : { note: 'Nothing yet. Call again to go on listening.' }) };
+          await this.events.wait(agent, Math.min(300, Math.max(1, Number(input.seconds) || 50)) * 1000, () => this.events.fresh(agent).length > 0 || this.wants.news(agent).size > 0, signal);
+          // Nobody is there to hear it. It is kept for the next time.
+          if (signal?.aborted) return { threads: [] };
+          const [found, news] = [this.events.fresh(agent), this.wants.news(agent)];
+          this.wants.heard(news.keys());
+          return { threads: this.hear(found, agent, null), ...(news.size ? { answers: [...news.values()] } : {}), ...(found.length || news.size ? {} : { note: 'Nothing yet. Call again to go on listening.' }) };
         },
       },
       {
@@ -834,7 +838,7 @@ export class Agents {
           const stops = this.issues(post).filter((issue) => issue.level === 'stop');
           if (stops.length) return { published: false, issues: stops };
           this.store.set('post', post.id, { asked: { by: agent.name, at: new Date().toISOString(), note: `${input.at ? `${String(input.at).slice(0, 40)}: ` : ''}${String(input.note ?? '')}`.slice(0, 500) } }, agent.name);
-          return { published: false, asked: true, message: 'The owner has been asked to publish it.' };
+          return { published: false, asked: true, message: `The owner has been asked to publish it. ${HEAR}` };
         },
         run: async (input) => {
           const post = this.outgoing(input, agent);

@@ -218,6 +218,8 @@ export interface ReleaseFields {
   liveAt: string | null;
   /** Whether readers had it in their lists before this. */
   before?: boolean;
+  /** The agent that had asked for it, where somebody else sent it out. */
+  asker?: string;
 }
 
 /** What an agent would put where its remark stands. */
