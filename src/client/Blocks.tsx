@@ -27,7 +27,7 @@ import { go, Link, to } from './route.ts';
 import { isDark, onDark } from './theme.ts';
 import { sure } from './ui/Over.tsx';
 import { Button, Dialog, Menu, Pop, say } from './ui/ui.tsx';
-import { remove as letGo } from './undo.ts';
+import { remove as letGo, undoing } from './undo.ts';
 
 const failed = () => say(t('That did not work, try again'), { bad: true });
 const pageOf = (name: string) => to.settings('blocks', name);
@@ -353,7 +353,7 @@ function One({ name }: { name: string }) {
     if (next.name !== name) { setTaking(next); return; }
     const before = bare(source!);
     set(next);
-    say(t('Changed'), { action: { label: t('Undo'), run: () => { const there = sync.blocks.find((other) => other.name === name); if (there) sync.update('block', there.id, before); } } });
+    say(t('Changed'), { action: undoing(sync, () => { const there = sync.blocks.find((other) => other.name === name); if (there) sync.update('block', there.id, before); }) });
   };
   const fixed = kept !== undefined;
   const troubles = troubleIn(block);

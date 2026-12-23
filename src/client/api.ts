@@ -2,6 +2,7 @@ import type { Issue } from '../shared/checks.ts';
 import type { Ability, Lent, Permission } from '../shared/may.ts';
 import type { CreditModel, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '../shared/outside.ts';
 import type { Block, Part, Shared, ShareHow } from '../shared/model.ts';
+import type { Past } from '../shared/past.ts';
 import type { Prefs } from '../shared/prefs.ts';
 import type { GuestNote } from '../shared/protocol.ts';
 import type { Says } from '../shared/says.ts';
@@ -316,7 +317,8 @@ export const api = {
   without: (id: string, body: string, by?: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body, by }),
   retry: (release: string) => post(`releases/${release}/retry`),
 
-  versions: (body: string) => get<{ versions: VersionInfo[] }>(`versions/${encodeURIComponent(body)}`).then(({ versions }) => versions),
+  /** Earlier texts, and what stood in the fields beside it. */
+  versions: (body: string) => get<{ versions: VersionInfo[]; past: Past[] }>(`versions/${encodeURIComponent(body)}`),
   /** How a text stood then, as Yjs keeps it. */
   version: async (id: number): Promise<Uint8Array> => {
     const response = await fetch(`/api/versions/${id}`, { cache: 'no-store' });
@@ -325,7 +327,8 @@ export const api = {
   },
   /** The same text in other blocks, if it still stands at `rev`. */
   restate: (body: string, rev: number, update: Uint8Array<ArrayBuffer>) => post(`restate/${encodeURIComponent(body)}?rev=${rev}`, new Blob([update], { type: 'application/octet-stream' })),
-  restore: (id: number) => post(`versions/${id}`),
+  /** `before`: the version with what stood there until then. */
+  restore: (id: number) => post<{ before: number | null }>(`versions/${id}`),
 
   /** Fetched by the server: a page may not read what is on another site. */
   takeMedia: (url: string) => post<{ url: string }>('media/from', { url }).then((kept) => kept.url),

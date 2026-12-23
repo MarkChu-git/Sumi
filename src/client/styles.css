@@ -1310,6 +1310,8 @@ button.agent-top:hover { background: var(--hover); }
 .desk[data-side='margin'] > .spread { grid-template-columns: minmax(0, 1fr) var(--aside); }
 .page { position: relative; container: page / inline-size; }
 .version .title { margin-bottom: 24px; }
+.past-name { margin-bottom: 12px; color: var(--ink-3); }
+.past-text { overflow-wrap: anywhere; white-space: pre-wrap; }
 .original { border-right: 1px solid var(--line); }
 .original .column { color: var(--ink-2); }
 

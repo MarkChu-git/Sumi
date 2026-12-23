@@ -8,7 +8,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type ModelName, type Post, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { photoBlock } from '../shared/pictures.ts';
 import type { Presence, Thrown, Tx } from '../shared/protocol.ts';
 import { bring, pick } from '../shared/merge.ts';
@@ -348,6 +348,21 @@ export class Agents {
       if (trouble) throw new Mistake(`fields.${key}: ${trouble}. It is ${describeField(field)}.`);
       return [ownKey(key), answer];
     }));
+  }
+
+  /** Fields as an agent would write them: the other way round from `readField`. */
+  private spoken(set: object): Record<string, unknown> {
+    const names: Record<string, string> = { title: 'title', excerpt: 'excerpt', seoTitle: 'seo_title', seoDescription: 'seo_description', shareImage: 'share_image', shareImageAlt: 'share_image_alt', shareImageCaption: 'share_image_caption', shareImageBy: 'share_image_by', langs: 'translations', publishedAt: 'published_at' };
+    const said: Record<string, unknown> = {};
+    for (const [field, value] of Object.entries(set)) {
+      const [name, key] = field.split(':') as [string, string | undefined];
+      if (name === 'own') said.fields = { ...said.fields as object, [key!]: value };
+      else if (name === 'tags') said.tags = this.store.list('tag').filter(({ id }) => (value as string[]).includes(id)).map((tag) => tag.name);
+      else if (name === 'authors') said.authors = this.store.settings.authors.filter(({ id }) => (value as string[]).includes(id)).map((author) => author.name);
+      else if (name === 'credits') said.credits = (value as Credit[]).map(({ ai, note }) => ({ model: ai, note }));
+      else said[names[name] ?? name] = value;
+    }
+    return said;
   }
 
   private readField(input: Input, post: Post | null, lang: string, agent: Agent): Partial<PostFields> {
@@ -945,7 +960,8 @@ export class Agents {
           const post = this.post(input, agent);
           const versions = this.store.versions(bodyId(post, this.lang(input, post))).slice(0, 30).map(({ id, at, before }) => ({ version: id, at, then_changed_by: this.nameOf(before) }));
           // Read as what somebody made of it, a version is the wrong one by one.
-          return { versions, note: versions.length ? `Each is the text from just before then_changed_by changed it. Version ${versions[0]!.version} is how it was before ${versions[0]!.then_changed_by} did. How it is now is not among them.` : 'No earlier text is kept.' };
+          const fields = this.store.past(bodyId(post, this.lang(input, post))).slice(0, 30).map(({ at, by, was }) => ({ at, changed_by: this.nameOf(by), was: this.spoken(was) }));
+          return { versions, ...(fields.length ? { fields, fields_note: 'What stood beside the text before changed_by changed it. To bring one back, write what is in was.' } : {}), note: versions.length ? `Each is the text from just before then_changed_by changed it. Version ${versions[0]!.version} is how it was before ${versions[0]!.then_changed_by} did. How it is now is not among them.` : 'No earlier text is kept.' };
         },
       },
       {
@@ -964,7 +980,7 @@ export class Agents {
         required: ['version'],
         run: (input) => {
           this.owns(this.store.get('post', postOfBody(this.versionFor(input, agent).body))!);
-          return { changed: this.restore(Number(input.version), agent.name) };
+          return { changed: this.restore(Number(input.version), agent.name) !== null };
         },
       },
       {
@@ -1058,15 +1074,17 @@ export class Agents {
     return version;
   }
 
-  restore(id: number, by: string): boolean {
+  /** Gives the version that has what stood there until now, or null when nothing changed. */
+  restore(id: number, by: string): number | null {
     const version = this.store.version(id);
     if (!version) throw missing('There is no such version.');
     const { state } = this.store.body(version.body);
     const change = this.texts.difference(this.store.docFrom(state), this.texts.read(this.store.docFrom(version.state)));
-    if (!change) return false;
+    if (!change) return null;
+    const kept = this.store.putBy(version.body, by);
     this.store.write(version.body, change, by);
     if (!isPerson(by)) this.unread.noteBody(postOfBody(version.body), version.body, state, change, by);
-    return true;
+    return kept;
   }
 
   /** Which server this is. */

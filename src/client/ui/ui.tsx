@@ -606,7 +606,7 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
 
 // --- A line at the bottom that says what just happened -----------------------------
 
-interface Note { id: number; text: string; bad?: boolean; icon?: IconName; action?: { label: string; run: () => void }; /** Once it is gone, however it went. */ onGone?: () => void; /** It is on its way out. */ leaving?: boolean }
+interface Note { id: number; text: string; bad?: boolean; icon?: IconName; action?: { label: string; run: () => void; /** Out of date once ⌘Z was pressed. */ steps?: boolean }; /** Once it is gone, however it went. */ onGone?: () => void; /** It is on its way out. */ leaving?: boolean }
 let notes: Note[] = [];
 let count = 0;
 const noteListeners = new Set<() => void>();
@@ -638,6 +638,8 @@ export function say(text: string, more: Omit<Note, 'id' | 'text' | 'leaving'> = 
   notes.filter((other) => !other.leaving).slice(0, -3).forEach((other) => hush(other.id));
   return () => hush(note.id);
 }
+/** Those that offer to undo what was just gone back on some other way. */
+export const hushSteps = (): void => { for (const note of notes) if (note.action?.steps) hush(note.id); };
 /** Nobody loses a notice they are reaching for. */
 const stay = () => { for (const timer of timers.values()) window.clearTimeout(timer); };
 const goOn = () => { for (const note of notes) if (!note.leaving) wait(note, lasting(note) / 2); };
