@@ -22,9 +22,9 @@ export function readAll({ store, texts }: Any, db: { query: (sql: string) => { a
   return {
     records: Object.fromEntries(['post', 'tag', 'release', 'settings', 'remark', 'space', 'block'].flatMap((model) => store.list(model).map((record: Any) => [`${model} ${record.id}`, record]))),
     texts: Object.fromEntries([...bodies].sort().map((body) => [body, tell(store.doc(body))])),
-    versions: Object.fromEntries(rows('SELECT * FROM versions').map(({ id, title, at, state }) => {
+    versions: Object.fromEntries(rows('SELECT id, title, at FROM versions').map(({ id, title, at }) => {
       const doc = new Y.Doc();
-      Y.applyUpdate(doc, new Uint8Array(state));
+      Y.applyUpdate(doc, new Uint8Array(store.version(id).state));
       return [id, { title, at, ...tell(doc) }];
     })),
     published: Object.fromEntries(rows('SELECT post, content FROM published').map(({ post, content }) => [post, JSON.parse(content)])),

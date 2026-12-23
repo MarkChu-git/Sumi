@@ -67,7 +67,7 @@ export interface Passkey { id: string; device: string; createdAt: string }
 /** An app at the door: what it calls itself, and where it goes back to. */
 export interface Asking { name: string; host: string; local: boolean; may: Permission | null; spaces: string[] | null; rooms: Room[] }
 export type Problem = { problem: 'app' | 'address' | 'request' | 'name' };
-export interface VersionInfo { id: number; title: string; before: string; at: string }
+export interface VersionInfo { id: number; title: string; before: string; at: string; wrote: string | null }
 
 /** How a site is told of a post, and whether it can read them. */
 export interface SiteLinks { space: string; hook: string | null; key: boolean; own: { hook: boolean; key: boolean }; outlet: Outlet | null; notices: Listener[] }
