@@ -41,7 +41,7 @@ export interface Me {
   logo: string;
   logoInk: boolean;
   /** Every visitor has a library of their own here, and it goes when they have been away for so many hours. */
-  demo?: { hours: number };
+  demo?: { hours: number; /** The only one it reaches, to try with. */ site: string };
 }
 
 export interface Library extends Me {

@@ -26,7 +26,7 @@ export const places = ({ sites, outlets, files, notices, store }: House) => {
     })
     /** The next page of its feed. */
     .post('/sites/feed', runs, async (c) => {
-      const found = await feedAt(String((await sent<{ address: string }>(c)).address ?? ''));
+      const found = await feedAt(String((await sent<{ address: string }>(c)).address ?? ''), store.settings.languages);
       return found ? json(found) : no(502, 'busy');
     })
     .patch('/sites/:id', runs, known, async (c) => {
