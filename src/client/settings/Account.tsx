@@ -12,6 +12,7 @@ import { Icon } from '../icons.tsx';
 import { allows, useSettings, useWorld } from '../library.tsx';
 import { Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { addPasskey } from '../passkey.ts';
+import { forgetPlaces } from '../places.ts';
 import { forgetPrefs } from '../prefs.ts';
 import { filesWaiting } from '../sync/files.ts';
 import { late } from '../sync/renew.ts';
@@ -127,6 +128,7 @@ export function Account() {
     void api.logout().catch(() => undefined).then(() => sync.signOut()).then(() => {
       localStorage.removeItem('library');
       forgetPrefs();
+      forgetPlaces();
       window.location.assign('/');
     });
   };
