@@ -5,6 +5,7 @@
 import type { JSONContent } from '@tiptap/core';
 
 import { authorsOf, BY_LANGUAGE, isField, NEW_POST, type Post, type PostFields, type SettingsFields } from './model.ts';
+import type { PageSetup } from './sheet.ts';
 
 /** What is written in where it is used: `{date}` and `{author}`. */
 export interface Blanks { date: string; author: string }
@@ -44,7 +45,7 @@ export function begunAs(template: Post, there: boolean, say: (text: string, lang
 
 // --- Those that are there from the start ----------------------------------------
 
-export interface BuiltIn { id: string; icon: string; title: string; content: JSONContent[] }
+export interface BuiltIn { id: string; icon: string; title: string; content: JSONContent[]; sheet?: PageSetup }
 
 const words = (said: string): JSONContent[] => said.split('\n').flatMap((line, at) => [...(at ? [{ type: 'hardBreak' }] : []), ...(line ? [{ type: 'text', text: line }] : [])]);
 const p = (said = ''): JSONContent => ({ type: 'paragraph', ...(said ? { content: words(said) } : {}) });
@@ -53,18 +54,21 @@ const bullets = (): JSONContent => ({ type: 'bulletList', content: [{ type: 'lis
 const tasks = (): JSONContent => ({ type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [p()] }] });
 const sections = (...named: string[]): JSONContent[] => named.flatMap((name) => [h(name), p()]);
 
+/** As work that is handed in is mostly asked for. */
+const HANDED_IN: PageSetup = { size: 12, spacing: 1.5, header: '{author} | {title}' };
+
 /** Few, and each to be written over: an example of what one can hold as much as a help. */
 export function builtIns(lang: string): BuiltIn[] {
   const zh = /^zh\b/iu.test(lang);
   return [
     {
-      id: 'homework', icon: 'book', title: zh ? '作业' : 'Homework',
+      id: 'homework', icon: 'book', title: zh ? '作业' : 'Homework', sheet: HANDED_IN,
       content: zh
         ? [p('课程：\n姓名：{author}\n学号：\n日期：{date}'), ...sections('第一题', '第二题', '第三题')]
         : [p('Course: \nName: {author}\nStudent number: \nDate: {date}'), ...sections('Question 1', 'Question 2', 'Question 3')],
     },
     {
-      id: 'report', icon: 'chart', title: zh ? '实验报告' : 'Lab report',
+      id: 'report', icon: 'chart', title: zh ? '实验报告' : 'Lab report', sheet: { ...HANDED_IN, numbered: true },
       content: [p('{author}\n{date}'), ...(zh ? sections('目的', '方法', '结果', '讨论', '结论') : sections('Aim', 'Method', 'Results', 'Discussion', 'Conclusion'))],
     },
     {

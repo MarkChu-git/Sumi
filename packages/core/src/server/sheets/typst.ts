@@ -5,6 +5,7 @@
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 
 import type { SettingsFields } from '../../shared/model.ts';
+import { MARGINS, PAPERS, placesOf, USUAL } from '../../shared/sheet.ts';
 import { withFootnotes } from '../body.ts';
 import { attr, byClass, byTag, find, has, isElement, still, turned, whole, wordsOf, type Element } from './plain.ts';
 import { mathsOf } from './typst-maths.ts';
@@ -24,9 +25,8 @@ const joined = (parts: string[]) => parts.reduce((all, next) => `${all}${/^[([.;
 const fence = (text: string, least: number) => '`'.repeat(Math.max(least, ...[...text.matchAll(/`+/gu)].map(([run]) => run.length + 1)));
 
 const PX = 0.75;
-/** What is between the edges of the page, in points. */
-const WIDE = 470;
-const TALL = 425;
+const MM = 72 / 25.4;
+const CALLED = { a4: 'a4', a5: 'a5', b5: 'iso-b5', letter: 'us-letter' };
 const TINTS: Record<string, string> = { grey: '#f3f2f0', white: '#ffffff', blue: '#e9f1f8', green: '#eaf3ea', yellow: '#f9f2dc', red: '#faebe7', pink: '#f9ebf1', purple: '#f0ecf8', accent: '#f3f2f0' };
 const BLOCKS = /^(?:p|h[1-6]|ul|ol|pre|blockquote|figure|table|div|details|hr|section|article)$/u;
 const isBlock = (node: Node) => isElement(node) && BLOCKS.test(node.tagName);
@@ -35,7 +35,14 @@ const LATIN: Record<SettingsFields['font'], string[]> = { sans: ['Inter', 'Noto 
 /** Marks that both have are those of the text around them. */
 const faces = ([latin, ...others]: string[]) => `((name: ${quoted(latin!)}, covers: "latin-in-cjk"), ${others.map(quoted).join(', ')})`;
 
-export function asTypst({ title, about, authors, description, lang, cover, html }: Sheet, font: SettingsFields['font']): Typst {
+export function asTypst({ title, about, date, authors, description, lang, cover, html, setup }: Sheet, font: SettingsFields['font']): Typst {
+  const set = { ...USUAL, ...setup };
+  const [across, down] = PAPERS[set.paper];
+  const edge = MARGINS[set.margins];
+  /** What a picture may take, in points. */
+  const room = (across - 2 * edge) * MM;
+  const WIDE = set.columns === 2 ? (room - 18) / 2 : room;
+  const TALL = (down - 2 * edge) * MM * (set.columns === 2 ? 0.4 : 0.6);
   const pictures: Record<string, string> = {};
   const called = new Map<string, string>();
   const notes = new Map<string, Element>();
@@ -153,8 +160,8 @@ export function asTypst({ title, about, authors, description, lang, cover, html 
     const id = attr(element, 'id');
     const under = byTag(element, 'caption');
     const body = `table(\n  columns: ${count},\n  align: ${same},\n${[...head, ...lines.map((line) => `  ${line},`)].join('\n')}\n)`;
-    const set = count > 7 ? `{\n  set text(0.8em)\n  set table(inset: (x: 3pt, y: 4pt))\n  ${body}\n}` : body;
-    return under || id ? figure(set, under, id, 'table') : `#align(center, ${set})`;
+    const drawn = count > 7 ? `{\n  set text(0.8em)\n  set table(inset: (x: 3pt, y: 4pt))\n  ${body}\n}` : body;
+    return under || id ? figure(drawn, under, id, 'table') : `#align(center, ${drawn})`;
   };
 
   const leads = (element: Element) => `#align(center, text(0.9em)[${inline(element.childNodes).trim()}])`;
@@ -170,7 +177,11 @@ export function asTypst({ title, about, authors, description, lang, cover, html 
     }
     if (/^h[1-6]$/u.test(tagName)) return `${'='.repeat(Math.max(1, Number(tagName[1]) - 1))} ${inline(childNodes).trim()}`;
     if (tagName === 'p' && has(element, 'leads')) return leads(element);
-    if (tagName === 'p') return inline(childNodes).trim().replace(/^\\\n/u, '');
+    if (tagName === 'p') {
+      const text = inline(childNodes).trim().replace(/^\\\n/u, '');
+      // Lines that were broken by hand begin where the others do.
+      return set.indent && find(element, (one) => one.tagName === 'br') ? `#par(first-line-indent: 0pt)[\n  ${indented(text)}\n]` : text;
+    }
     if (tagName === 'hr') return '#line(length: 100%, stroke: 0.5pt + luma(210))';
     if (has(element, 'references')) {
       uses.add('work');
@@ -292,10 +303,29 @@ export function asTypst({ title, about, authors, description, lang, cover, html 
 })
 #show figure.where(kind: "work"): it => align(start, block(above: 0.7em, below: 0.7em, it.body))`,
   };
+  const pitch = (wide ? 1.3 : 1.2) * set.spacing - 0.7;
+  const gap = set.indent ? pitch : pitch + 0.42;
+  const em = (size: number) => `${Number(size.toFixed(3))}em`;
+  /** A line at an edge of the page. */
+  const edgeOf = (line: string): string => {
+    const [left, middle, right] = placesOf(line).map((pieces) => joined(pieces.map((piece) => (typeof piece === 'string' ? plain(piece)
+      : piece.blank === 'page' ? '#counter(page).display("1")' : piece.blank === 'pages' ? '#counter(page).final().first()' : plain({ title, author: authors.join(', '), date }[piece.blank])))));
+    if (!left && !middle && !right) return 'none';
+    const said = !left && !right ? `align(center)[${middle}]` : `grid(columns: (1fr, auto, 1fr), align: (left, center, right), [${left}], [${middle}], [${right}])`;
+    return `context { set text(0.86em, fill: luma(100)); ${said} }`;
+  };
+  // On the page with the title it would say the same twice.
+  const header = edgeOf(set.header);
+  const head = `#text(21pt, weight: "bold")[${plain(title)}]`;
+  const opening = set.cover
+    ? `#align(center)[\n  #v(1fr)\n  ${head}\n\n  ${about && `#v(0.6em)\n  #text(fill: luma(90))[${authors.map(plain).join(', ')}${authors.length && date ? ' \\\n  ' : ''}${plain(date)}]\n`}  #v(2fr)\n]\n#pagebreak()`
+    : [set.indent && '#set par(first-line-indent: 0pt)', top, `${top && '#v(0.6em)\n'}${head}`, about && `#text(0.88em, fill: luma(110))[${plain(about)}]\n#v(1em)`].filter(Boolean).join('\n\n');
+  // Over both columns.
+  const over = set.cover ? opening : set.columns === 1 ? (set.indent ? `#block(width: 100%)[\n${opening}\n]` : opening) : `#place(top, scope: "parent", float: true, clearance: 1.6em, block(width: 100%)[\n${opening}\n])`;
   const main = `#set document(title: ${quoted(title)}${authors.length ? `, author: ${list_(authors)}` : ''}${description ? `, description: ${quoted(description)}` : ''})
-#set page(paper: "a4", margin: (x: 22mm, top: 24mm, bottom: 24mm), numbering: "1")
-#set text(font: ${faces(LATIN[font])}, size: 10.5pt, lang: ${quoted(code)}${region ? `, region: ${quoted(region)}` : ''})
-#set par(justify: true, leading: ${wide ? '0.95em' : '0.78em'}, spacing: ${wide ? '1.35em' : '1.2em'})
+#set page(paper: ${quoted(CALLED[set.paper])}, margin: (x: ${edge}mm, y: ${edge + 2}mm)${set.columns === 2 ? ', columns: 2' : ''}, header: ${header === 'none' ? header : header.replace('context {', 'context if counter(page).get().first() > 1 {')}, footer: ${edgeOf(set.footer)})${set.columns === 2 ? '\n#set columns(gutter: 18pt)' : ''}
+#set text(font: ${faces(LATIN[font])}, size: ${set.size}pt, lang: ${quoted(code)}${region ? `, region: ${quoted(region)}` : ''})
+#set par(justify: true, leading: ${em(pitch)}, spacing: ${em(gap)}${set.indent ? ', first-line-indent: (amount: ' + (wide ? '2em' : '1.5em') + ', all: true)' : ''})${set.numbered ? '\n#set heading(numbering: "1.1")' : ''}${set.indent ? '\n#show selector.or(align, enum, figure, footnote.entry, grid, list, table): set par(first-line-indent: 0pt)' : ''}
 #set list(indent: 0.5em)
 #set enum(indent: 0.5em)
 #set table(stroke: none, inset: (x: 7pt, y: 5.5pt))
@@ -316,7 +346,7 @@ export function asTypst({ title, about, authors, description, lang, cover, html 
   it
 })
 #show quote.where(block: true): it => block(width: 100%, stroke: (left: 1.5pt + luma(210)), inset: (left: 12pt, y: 2pt), text(fill: luma(80), it.body))
-#show quote.where(block: true): set block(spacing: ${wide ? '1.35em' : '1.2em'})
+#show quote.where(block: true): set block(spacing: ${em(pitch + 0.42)})
 #show figure: set block(above: 1.6em, below: 1.6em)
 #show figure.where(kind: table): set block(breakable: true)
 #show figure.where(kind: table): set figure.caption(position: top)
@@ -327,7 +357,7 @@ export function asTypst({ title, about, authors, description, lang, cover, html 
 #show emph: set text(font: ((name: ${quoted(LATIN[font][0]!)}, covers: "latin-in-cjk"), "LXGW WenKai", ${LATIN[font].slice(1).map(quoted).join(', ')}))
 ${[...uses].map((name) => helpers[name]).join('\n')}
 
-${[top, `${top && '#v(0.6em)\n'}#text(21pt, weight: "bold")[${plain(title)}]`, about && `#text(0.88em, fill: luma(110))[${plain(about)}]\n#v(1em)`, body].filter(Boolean).join('\n\n')}
+${[over, set.contents && `#outline()${set.cover ? '\n#pagebreak()' : '\n#v(1.5em)'}`, body].filter(Boolean).join('\n\n')}
 `;
   return { main, pictures };
 }

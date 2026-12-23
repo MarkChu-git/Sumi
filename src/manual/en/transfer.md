@@ -56,3 +56,11 @@ The language you are looking at is the one that is exported to PDF, Word and Typ
 Open the preview with `⌘⇧E` and choose **PDF**. The pages stand next to the text and follow what you type. A note has only this preview.
 
 The pages are laid out by [Typst](https://typst.app), in your browser. The first time it fetches about 12 MB, which are kept for the next.
+
+## Set up the pages
+
+The sliders beside **PDF** open **Page setup**: paper size, margins, columns, font, font size, line spacing, numbered headings, a title page, contents, header and footer. It belongs to the text, and Word has it too.
+
+A header or footer of your own can hold `{title}`, `{author}`, `{date}`, `{page}` and `{pages}`. A `|` parts what stands left and right, as in `{author} | {title}`; with two of them there is a middle. The header begins on the second page.
+
+Word fills in the page numbers of the contents when it opens the file and asks to update its fields.

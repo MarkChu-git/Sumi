@@ -64,7 +64,7 @@ export async function beginAs(world: World, post: Post, template: Template, edit
   if (isOwn(template) && !same) {
     for (const key of Object.keys(fields)) if (key.includes(':') && !key.startsWith('own:')) delete fields[key as 'title:en'];
     fields.title = line(inLang(template, 'title', post.lang) || template.title, post.lang);
-  } else if (!isOwn(template)) fields.title = line(template.title, post.lang);
+  } else if (!isOwn(template)) Object.assign(fields, { title: line(template.title, post.lang), sheet: template.sheet ?? null });
   const isSet = (key: string) => { const now = post[key as 'title']; return Boolean(now) && JSON.stringify(now) !== JSON.stringify(NEW_POST[key as 'title']); };
   const set = Object.fromEntries(Object.entries(fields).filter(([key]) => !isSet(key))) as Partial<PostFields>;
   // A note comes in the one language it is written in.
@@ -96,7 +96,7 @@ export async function newAs(world: World, template: Template, space?: string): P
 export async function newKept(world: World, keptAs: KeptAs, like?: BuiltIn): Promise<void> {
   const space = keepsIn(world, MAIN);
   if (!space) return;
-  const id = world.sync.createPost({ keptAs, space, lang: world.sync.settings.languages[0]!, langs: [], title: like?.title ?? '' });
+  const id = world.sync.createPost({ keptAs, space, lang: world.sync.settings.languages[0]!, langs: [], title: like?.title ?? '', sheet: like?.sheet ?? null });
   if (like) await put(world, id, { type: 'doc', content: like.content });
   go(to.post(id));
 }

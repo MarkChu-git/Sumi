@@ -72,6 +72,7 @@ export class Exports {
       ...line('image_by_url', post.shareImageBy?.url),
       ...line('canonical', post.canonical),
       ...line('fields', main ? told(fieldsFor(post, fieldsOf(this.store.get('space', post.space)))) : ''),
+      ...line('sheet', main ? post.sheet : ''),
       ...line('credits', post.credits.map(({ ai, note }) => (note ? `${ai}: ${note}` : ai))),
     ];
     return `---\n${front.join('\n')}\n---\n\n${this.texts.toMarkdown(this.texts.read(this.store.doc(bodyId(post, lang))))}\n`;

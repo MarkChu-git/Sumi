@@ -6,6 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { NEW_POST, type Post } from '#core/shared/model.ts';
+import { isSetup } from '#core/shared/sheet.ts';
 import { begunAs, blanksFor, builtIns, filled } from '#core/shared/templates.ts';
 import { Place } from './fakes.ts';
 
@@ -49,12 +50,16 @@ test('a post begins with what a template says, and not with what makes it that o
   } as unknown as Post;
   const say = (text: string, lang: string) => text.replace('{date}', lang);
   expect(begunAs(template, true, say)).toEqual({ title: 'Week of en', 'title:zh': 'zh一周', tags: ['t'], 'own:rain': 4, visibility: 'unlisted' } as Partial<Record<string, unknown>> as Partial<Post>);
+  expect(begunAs({ ...template, sheet: { header: '{author}' } }, true, say).sheet).toEqual({ header: '{author}' });
   expect(begunAs(template, false)).not.toHaveProperty('own:rain');
 });
 
 test('those that are there from the start fit into a text', () => {
   const { schema } = at.up!.app.texts;
-  for (const lang of ['en', 'zh', 'zh-Hant', 'de']) for (const { content } of builtIns(lang)) schema.nodeFromJSON({ type: 'doc', content }).check();
+  for (const lang of ['en', 'zh', 'zh-Hant', 'de']) for (const { content, sheet } of builtIns(lang)) {
+    schema.nodeFromJSON({ type: 'doc', content }).check();
+    expect(isSetup(sheet ?? null)).toBe(true);
+  }
   expect(builtIns('zh').map(({ title }) => title)).toEqual(['作业', '实验报告', '会议记录']);
 });
 

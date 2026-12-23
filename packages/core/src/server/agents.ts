@@ -41,6 +41,7 @@ import type { Sites } from './sites.ts';
 import type { Files } from './files.ts';
 import type { Schedule } from './schedule.ts';
 import { speechTools } from './speech-tools.ts';
+import { BLANKS, isSetup, MARGINS, PAPERS, setUp, SIZES, SPACINGS } from '../shared/sheet.ts';
 import { linkTo as linkToPost } from '../shared/text/posts.ts';
 import { readsLike } from '../shared/text/reads.ts';
 import type { Speech } from './speech/index.ts';
@@ -132,8 +133,9 @@ const SHOWN: Partial<Record<ModelName, string[]>> = {
   tag: ['name', 'slug'],
   block: ['label', 'form', 'about', 'example'],
 };
+const SHEET = `sheet takes paper: ${Object.keys(PAPERS).join(', ')}. margins: ${Object.keys(MARGINS).join(', ')}. font: sans, serif, kai, mono. size, in points: ${SIZES.join(', ')}. spacing: ${SPACINGS.join(', ')}. columns: 1, 2. indent (first lines), numbered (headings), cover (a title page), contents: true, false. header, footer: words with ${BLANKS.map((blank) => `{${blank}}`).join(', ')} in them and | between left, middle and right. What is left out stays, null is as usual.`;
 /** What of a post nothing shows but reading it. */
-const MORE = [['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['comments', 'comments']] as const;
+const MORE = [['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['comments', 'comments'], ['sheet', 'sheet']] as const;
 const BY_LANGUAGE = ['title', 'excerpt', 'seoTitle', 'seoDescription'] as const;
 const creditsOf = ({ credits }: Post) => credits.map(({ ai, note }) => ({ model: ai, note }));
 /** What stands in a list, by what it goes by there. */
@@ -386,6 +388,12 @@ export class Agents {
       if (photo) this.photos.use(photo.src);
     }
     if (input.share_image_by !== undefined) set.shareImageBy = input.share_image_by === null ? null : { name: '', url: '', ...input.share_image_by as object };
+    if (input.sheet !== undefined) {
+      const parts = Object.entries(input.sheet ?? {});
+      const more = Object.fromEntries(parts.filter(([, value]) => value !== null));
+      if (input.sheet && (!parts.length || !isSetup(more))) throw new Mistake(SHEET);
+      set.sheet = input.sheet ? setUp(post?.sheet ?? null, Object.fromEntries(parts.map(([part, value]) => [part, value ?? undefined]))) : null;
+    }
     if (input.archived !== undefined) {
       if (input.archived && post?.live) throw new Mistake('Readers have it. Unpublish it first.');
       set.archivedAt = input.archived ? post?.archivedAt ?? new Date().toISOString() : null;
@@ -539,26 +547,27 @@ export class Agents {
     const FIELDS = {
       title: string('In the given language.'),
       excerpt: string('One or two sentences for lists and search results.'),
-      seo_title: string('Only when search results should say something else than the title.'),
-      seo_description: string('Only when search results should say something else than the excerpt.'),
+      seo_title: string('Only when search results should not say the title.'),
+      seo_description: string('Only when search results should not say the excerpt.'),
       slug: string('The last part of the address, one for all languages. Words joined by hyphens.'),
-      tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, the main one first. New names become new tags; look at list_tags before making one.' },
-      featured: flag('Kept at the top of lists.'),
+      tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, the main one first. New names become new tags; look at list_tags first.' },
+      featured: flag('At the top of lists.'),
       visibility: string('page: no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it.', { enum: [...VISIBILITIES] }),
       stage: string('How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does.', { enum: [...STAGES] }),
       deferred: string('Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now.'),
       share_image: string('The cover: address of the picture for lists, link previews and the top of the page.'),
-      share_image_alt: string('What the cover shows.'),
+      share_image_alt: string('What it shows.'),
       share_image_caption: string('The line under it. May hold [links](https://…).'),
       share_image_by: { type: ['object', 'null'], properties: { name: string('Whose picture it is.'), url: string('Where they are found.') }, description: 'Comes by itself from find_photos.' },
-      authors: list('Names of authors from get_settings, in the order they are named.'),
+      authors: list('Names from get_settings, in their order.'),
       published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone.'),
       space: string('Where it is kept: id or name. Moved into a site\'s space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date.'),
-      under: string('In a space sorted by hand: the id of the one it lies under. Empty for the top.'),
-      order: { type: 'number', description: 'In a space sorted by hand: among those beside it, the lowest first.' },
-      canonical: string('Where this text first appeared, when that is elsewhere.'),
+      under: string('In a space sorted by hand: the id of its parent. Empty for the top.'),
+      order: { type: 'number', description: 'In a space sorted by hand: the lowest first.' },
+      canonical: string('Where this text first appeared, if elsewhere.'),
       noindex: flag('Ask search engines to leave it out.'),
       translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished.' },
+      sheet: { type: ['object', 'null'], description: 'Its pages as PDF or Word: paper, size, columns, cover, header and more. {} tells all it takes.' },
       ...(own.length ? { fields: { type: 'object', description: `What the site asks of its posts besides, by name. Those left out stay, an empty one is taken away. ${own.map(([space, fields]) => `${own.length > 1 ? `${nameOf(this.store, space)}: ` : ''}${fields.map(describeField).join('; ')}.`).join(' ')}` } } : {}),
       ...(comments ? { comments: string('Who may comment.', { enum: ['open', 'verified', 'closed'] }) } : {}),
       ...(credits ? {

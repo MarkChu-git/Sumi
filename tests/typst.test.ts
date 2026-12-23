@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import init, { TypstCompilerBuilder, type TypstCompiler } from '@myriaddreamin/typst-ts-web-compiler';
 
 import { asTypst } from '#core/server/sheets/typst.ts';
+import { readFields } from '#core/shared/model.ts';
+import { setUp, type PageSetup } from '#core/shared/sheet.ts';
 import { drawMaths } from '#core/shared/text/maths.ts';
 import '#core/shared/text/temml.ts';
 import { sfnt, together, wanted, type Letters } from '../src/client/paper/letters.ts';
@@ -33,7 +35,7 @@ function against(main: string): string[] {
   const { result, diagnostics } = typst.compile('/main.typ', undefined, 'pdf', 2) as { result?: Uint8Array; diagnostics?: string[] };
   return result ? [] : diagnostics ?? ['nothing'];
 }
-const sheet = (html: string, lang = 'en') => ({ title: 'Rain: "a" #study', about: 'Ada · 1843', authors: ['Ada'], description: '', lang, cover: null, html });
+const sheet = (html: string, lang = 'en', setup: PageSetup | null = null) => ({ title: 'Rain: "a" #study', about: 'Ada · 1843', date: '1843', authors: ['Ada'], description: '', lang, cover: null, html, setup });
 const said = (html: string, lang?: string) => asTypst(sheet(html, lang), 'sans').main.split('#v(1em)\n\n')[1]!.trim();
 
 test('words stay words, whatever they look like', () => {
@@ -108,6 +110,20 @@ test('only the letters a text has are asked for', () => {
   expect(files('<p><code>a</code></p>')).toEqual(['inter', 'mono']);
   expect(files(`<p>${drawMaths('x', false)}</p>`)).toEqual(['inter', 'maths']);
   expect(wanted(letters, asTypst(sheet('<p>비</p>'), 'sans').main).lacks).toBe('비');
+});
+
+test('a page is set up as somebody chose, and only that is kept', () => {
+  const html = '<h2>A</h2><p>b</p><h3>C</h3><p>d</p>';
+  const setup: PageSetup = { paper: 'b5', margins: 'narrow', size: 12, spacing: 2, indent: true, columns: 2, numbered: true, contents: true, header: '{author} | {title}', footer: '{page} / {pages}' };
+  const { main } = asTypst(sheet(html, 'zh', setup), 'serif');
+  for (const part of ['"iso-b5"', 'x: 15mm', 'columns: 2', 'size: 12pt', 'leading: 1.9em', 'first-line-indent', '#outline()', '#set heading(numbering: "1.1")', '[Ada], [], [Rain: \\"a\\" \\#study]', '#counter(page).final().first()']) expect(main).toContain(part);
+  for (const more of [setup, { cover: true, contents: true }, { cover: true, columns: 2 }, { header: '*{title}* #a | b | $c', footer: '' }] as PageSetup[]) expect(against(asTypst(sheet(html, 'en', more), 'sans').main)).toEqual([]);
+
+  expect(setUp(null, { size: 12 })).toEqual({ size: 12 });
+  expect(setUp({ size: 12, indent: true }, { size: 10.5 })).toEqual({ indent: true });
+  expect(setUp({ size: 12 }, { size: 10.5 })).toBeNull();
+  for (const good of [null, {}, setup]) expect(readFields('post', { sheet: good })).toHaveProperty('fields');
+  for (const bad of [[], 'a4', { paper: 'a1' }, { size: 11.3 }, { toString: 1 }, { header: 'x'.repeat(301) }]) expect(readFields('post', { sheet: bad })).toEqual({ bad: 'sheet' });
 });
 
 test('a line stands where it was put', () => {
