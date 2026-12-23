@@ -18,7 +18,7 @@ const later: Plugin = {
  * Every size of letters in the interface goes by `--type`, which is larger or smaller where somebody
  * wants it so. Said in one place, so that the styles can say what they mean. Texts have sizes of their own.
  */
-const scaled: Plugin = {
+export const scaled: Plugin = {
   name: 'scaled',
   enforce: 'pre',
   transform: (code, id) => (id.split('?')[0]!.endsWith('/client/styles.css')
