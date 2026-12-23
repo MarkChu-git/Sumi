@@ -12,6 +12,7 @@ These parts are not under the TuuHub License. Each keeps its own.
 | Marks of Next.js, Astro, Hugo, Hexo and MCP, `src/client/signs.tsx` | [Simple Icons](https://github.com/simple-icons/simple-icons). The marks belong to their projects | CC0 |
 | Styles for formulas, `packages/core/src/shared/text/maths-style.ts` | [Temml](https://github.com/ronkok/Temml), copyright (c) 2020 Ron Kok | MIT |
 | Pictures, film and sound of the demo, `demo/media`, and where they appear in `.github/images` | Named one by one in [`demo/media/credits.ts`](demo/media/credits.ts) | [Unsplash](https://unsplash.com/license), [Pexels](https://www.pexels.com/license/), CC0 |
+| Review agents and skills for Claude Code, `.claude/agents` and `.claude/skills`, shortened and changed for Sumi | [ECC](https://github.com/affaan-m/ECC) v2.2.3, copyright (c) 2026 Affaan Mustafa. `react-performance` goes back to [Vercel's rules](https://github.com/vercel-labs/agent-skills), copyright Vercel | MIT |
 
 The MIT licence:
 

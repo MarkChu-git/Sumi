@@ -1,7 +1,6 @@
 {
   "enabledPlugins": {
-    "pstack@pstack-claude": true,
-    "ecc@ecc": true
+    "pstack@pstack-claude": true
   },
   "extraKnownMarketplaces": {
     "pstack-claude": {
@@ -10,16 +9,6 @@
         "repo": "michael-denyer/pstack-claude",
         "ref": "v1.0.1"
       }
-    },
-    "ecc": {
-      "source": {
-        "source": "github",
-        "repo": "affaan-m/ECC",
-        "ref": "v2.2.3"
-      }
     }
-  },
-  "env": {
-    "ECC_HOOKS_ENABLED": "false"
   }
 }
