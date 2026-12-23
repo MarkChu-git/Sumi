@@ -18,6 +18,7 @@ import { BODY } from '../src/shared/protocol.ts';
 import { Folder, openDatabase, sockets, type Peer } from '../src/server/machine.ts';
 import { PretendDrive } from './drive.ts';
 import { fill } from './fill.ts';
+import { OLD_BLOG } from './old-blog.ts';
 import { readyHere } from './ready.ts';
 
 const MB = 1024 * 1024;
@@ -109,7 +110,7 @@ export class Visitors {
 
   private constructor(private folder: string, private config: Config, private pages: Pages, limits: Partial<Limits>, private now: () => number) {
     this.limits = { ...LIMITS, ...limits };
-    this.config = { ...config, demo: { hours: this.limits.hours } };
+    this.config = { ...config, demo: { hours: this.limits.hours, site: OLD_BLOG } };
     this.shared = new Folder(join(folder, 'media'));
     this.list = new sqlite.Database(join(folder, 'visitors.db'), { create: true, strict: true });
     this.list.exec(`PRAGMA journal_mode = WAL;

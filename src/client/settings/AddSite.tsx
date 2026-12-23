@@ -64,7 +64,7 @@ const Icon = ({ src, name }: { src: string; name: string }) => {
 
 export function AddSite() {
   const world = useWorld();
-  const { sync } = world;
+  const { sync, library: { demo } } = world;
   const [text, setText] = React.useState('');
   const [key, setKey] = React.useState('');
   const [takes, setTakes] = React.useState(true);
@@ -76,7 +76,8 @@ export function AddSite() {
   const made = React.useRef<string | null>(null);
   const typed = text.trim();
   const url = /^\S+\.[^\s.]+$/u.test(typed) ? URL.parse(/^https?:\/\//iu.test(typed) ? typed : `https://${typed}`) : null;
-  const repository = url && repositoryIn(url);
+  // A demo asks no address a visitor names, so a repository would come to nothing.
+  const repository = url && !demo ? repositoryIn(url) : null;
   const settled = useSettled(url && !repository ? url.href : '', TYPED_MS);
   const looked = useQuery({ ...ask.site(settled), enabled: settled !== '' });
   const found = settled && settled === url?.href ? looked.data : undefined;
@@ -161,7 +162,12 @@ export function AddSite() {
           disabled={step !== null}
           onChange={(event) => { drop(); setText(event.target.value); setBad(null); }}
         />
-        {url && (
+        {demo && !found && !looking ? (
+          <button type="button" className="set-row set-tall" onClick={(event) => { event.currentTarget.form!.querySelector('input')!.focus(); setText(demo.site); }}>
+            <Icon src="" name={demo.site} />
+            <span className="set-who"><b>{demo.site}</b><small>{t('An old blog to try with. The demo reaches no other site')}</small></span>
+          </button>
+        ) : url && (
           <div className="set-row set-tall" role="status">
             {looking ? <span className="spinner" /> : <Icon src={found?.icon ?? ''} name={name} />}
             <span className="set-who">

@@ -201,11 +201,11 @@ test('a feed is read on to its last page', async () => {
   ]).toEqual(['https://harbour.example/feed/?paged=2', 'https://harbour.example/feed/?paged=10', 'https://harbour.example/?feed=rss2&paged=2', 'https://harbour.example/feed?a=1&page=2', 'https://harbour.example/feed/atom/?paged=2', null, null, null]);
 
   const { get } = world({ 'https://harbour.example/feed/?paged=2': page(2, WORDPRESS), 'https://harbour.example/feed/?paged=4': '<title>Not here</title>', 'https://harbour.example/feed/?paged=5': null });
-  expect(await feedAt('https://harbour.example/feed/?paged=2', get)).toEqual({ feed: page(2, WORDPRESS), next: 'https://www.harbour.example/feed/?paged=3' });
+  expect(await feedAt('https://harbour.example/feed/?paged=2', ['zh'], get)).toEqual({ feed: page(2, WORDPRESS), next: 'https://www.harbour.example/feed/?paged=3' });
   // Not found, or something else than a feed: that was all. Nobody there: it was not.
-  for (const n of [3, 4]) expect(await feedAt(`https://harbour.example/feed/?paged=${n}`, get)).toEqual({ feed: null, next: null });
-  expect(await feedAt('https://harbour.example/feed/?paged=5', get)).toBeUndefined();
-  for (const status of [429, 503]) expect(await feedAt('https://harbour.example/', async (at) => ({ response: new Response('', { status }), at }))).toBeUndefined();
+  for (const n of [3, 4]) expect(await feedAt(`https://harbour.example/feed/?paged=${n}`, ['zh'], get)).toEqual({ feed: null, next: null });
+  expect(await feedAt('https://harbour.example/feed/?paged=5', ['zh'], get)).toBeUndefined();
+  for (const status of [429, 503]) expect(await feedAt('https://harbour.example/', ['zh'], async (at) => ({ response: new Response('', { status }), at }))).toBeUndefined();
   expect((await call('POST', 'sites/feed', { address: at.origin })).status).toBe(502);
   expect((await ask('POST', 'sites/feed', { address: 'https://harbour.example/feed/' }, (await at.invite({ may: 'write' })).cookie)).status).toBe(403);
 

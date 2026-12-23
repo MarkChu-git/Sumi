@@ -239,8 +239,8 @@ export async function siteAt(given: string, languages: readonly string[], get: t
 }
 
 /** One further page of a feed. Undefined where nobody answers just now, which is not its end. */
-export async function feedAt(address: string, get: typeof fetchOut = fetchOut): Promise<{ feed: string | null; next: string | null } | undefined> {
-  const came = await get(address, AbortSignal.timeout(TIMEOUT * 2), { Accept: AS_FEED }).catch(() => null);
+export async function feedAt(address: string, languages: readonly string[], get: typeof fetchOut = fetchOut): Promise<{ feed: string | null; next: string | null } | undefined> {
+  const came = await get(address, AbortSignal.timeout(TIMEOUT * 2), { Accept: AS_FEED, 'Accept-Language': wanted(languages) }).catch(() => null);
   if (!came || came.response.status === 429 || came.response.status >= 500) return undefined;
   const [feed, next] = came.response.ok ? await pageOf(came) : [null, null];
   return { feed, next };
