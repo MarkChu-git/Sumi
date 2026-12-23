@@ -144,7 +144,8 @@ export interface ToolbarHandle {
   editLink: () => boolean;
 }
 
-export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor; targets: Targets; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
+/** `quiet`: it only comes for the link that ⌘K asks for. */
+export function Toolbar({ editor, handle, targets, quiet, onRemark }: { editor: Editor; quiet?: boolean; targets: Targets; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
   const [held, setHeld] = React.useState(false);
   const [mode, setMode] = React.useState<'marks' | 'link'>('marks');
   /** Which of the menus is open. The text has no focus then, and keeps its selection. */
@@ -208,7 +209,7 @@ export function Toolbar({ editor, handle, targets, onRemark }: { editor: Editor;
     },
   }), [now.text, now.link]);
 
-  const open = mode === 'link' || (now.text && !now.plain && !held && !dismissed && (now.focused || menu !== null));
+  const open = mode === 'link' || (!quiet && now.text && !now.plain && !held && !dismissed && (now.focused || menu !== null));
 
   React.useEffect(() => {
     if (!open || mode === 'link') return;

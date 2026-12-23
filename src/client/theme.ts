@@ -1,5 +1,7 @@
 import * as React from 'react';
 
+import { told } from './screen.ts';
+
 export type Theme = 'system' | 'light' | 'dark';
 const listeners = new Set<() => void>();
 const read = (): Theme => (document.documentElement.dataset.theme as Theme | undefined) ?? 'system';
@@ -12,6 +14,7 @@ export function setTheme(theme: Theme): void {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('theme', theme);
   }
+  told('theme', theme);
   for (const listener of listeners) listener();
 }
 export const useTheme = () => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, read);
@@ -27,6 +30,7 @@ export function setScale(next: Scale): void {
     document.documentElement.dataset.scale = next;
     localStorage.setItem('scale', next);
   }
+  told('scale', next);
   for (const listener of listeners) listener();
 }
 export const useScale = () => React.useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, scale);
@@ -37,7 +41,7 @@ export function useKept(name: string, start: boolean): [boolean, (value: boolean
     const kept = localStorage.getItem(name);
     return kept === null ? start : kept === '1';
   });
-  return [value, (next) => { localStorage.setItem(name, next ? '1' : '0'); setValue(next); }];
+  return [value, (next) => { localStorage.setItem(name, next ? '1' : '0'); told(name, next ? '1' : '0'); setValue(next); }];
 }
 
 const system = matchMedia('(prefers-color-scheme: dark)');

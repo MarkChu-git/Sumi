@@ -144,7 +144,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   const named = React.useCallback((ed: Editor) => citeItems(ed, targetItems(targets)), [targets]);
   const leadsTo = useLatest((address: string) => targets.at(address));
   const { music, credits } = useSettings();
-  const { spell } = usePrefs();
+  const likes = usePrefs();
+  const { spell } = likes;
   const takesSongs = useLatest(() => music);
   const files = React.useMemo(() => ({
     picture: bare ? refuse : (file: File) => takePicture(file, body),
@@ -299,11 +300,11 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       {editable && <div className="ed-rest" aria-hidden="true" onMouseDown={goOn} />}
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
-      {ready && editable && <Toolbar editor={editor} handle={toolbar} targets={targets} onRemark={remarks && remark} />}
+      {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
       {ready && editable && <Formula editor={editor} />}
-      {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} />}
+      {ready && editable && <Insert editor={editor} bare={!likes.tools} items={items} host={host} scroller={scroller} />}
       {ready && editable && <Tables editor={editor} host={host} />}
       {ready && editable && <Fill editor={editor} blocks={blocks} />}
       {picking && (

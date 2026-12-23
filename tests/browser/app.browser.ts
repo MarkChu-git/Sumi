@@ -177,3 +177,72 @@ test('the line under a cover is one text, whose picture it is included', async (
   await page.reload();
   await expect(line).toHaveText('');
 });
+
+test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
+  await page.goto('/settings/write');
+  const asks = page.locator('.sets .ask');
+  await expect(asks).toHaveCount(1);
+  await page.getByRole('switch', { name: 'Floating tools' }).click();
+  await page.goto('/settings/look');
+  await page.getByRole('switch', { name: 'Help buttons' }).click();
+  await page.goto('/settings/write');
+  await page.getByRole('switch', { name: 'Floating tools' }).waitFor();
+  await expect(asks).toHaveCount(0);
+
+  await page.goto('/p/demo-rain');
+  await textOf(page).locator('p').nth(1).dblclick();
+  const bar = page.getByRole('toolbar', { name: 'Formatting' });
+  // The shortcut for a link still has its field.
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(bar).toHaveAttribute('data-mode', 'link');
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator('.ed-insert')).toHaveCount(0);
+});
+
+test('a row is left out of the sidebar and brought back', async ({ inside: page }) => {
+  await page.goto('/');
+  const side = page.locator('.side');
+  const drafts = side.getByRole('link', { name: 'Drafts' });
+  const notes = side.locator('a[href="/s/demo-notes"]');
+  const hide = page.getByRole('menuitem', { name: 'Hide from sidebar' });
+  await drafts.first().click({ button: 'right' });
+  await hide.click();
+  await expect(drafts).toHaveCount(0);
+  await notes.click({ button: 'right' });
+  await hide.click();
+  await expect(notes).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await expect(notes).toBeVisible();
+
+  await page.reload();
+  await notes.waitFor();
+  await expect(drafts).toHaveCount(0);
+  await page.goto('/settings/look');
+  const out = page.locator('[data-name="Hidden in sidebar"]');
+  await out.getByRole('button').click();
+  await page.getByRole('menuitem', { name: 'Drafts' }).click();
+  // Nothing is hidden any more, so there is nothing to set.
+  await expect(out).toHaveCount(0);
+  await page.goto('/');
+  await expect(drafts.first()).toBeVisible();
+});
+
+test('a browser that forgot begins as it was left', async ({ inside: page }) => {
+  await page.goto('/settings/look');
+  await page.getByRole('button', { name: 'Dark' }).click();
+  await page.getByRole('button', { name: 'Large' }).click();
+  const told = page.waitForResponse((answer) => answer.url().endsWith('/api/account/prefs') && answer.request().method() === 'PATCH');
+  await page.getByRole('separator', { name: 'Width' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await told;
+  await page.waitForTimeout(600);
+  // As Safari does after a week: all that was written by scripts is gone, and the sign-in is still there.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('.side').waitFor();
+  const root = page.locator('html');
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await expect(root).toHaveAttribute('data-scale', 'large');
+  await expect(page.getByRole('separator', { name: 'Width' })).toHaveAttribute('aria-valuenow', '264');
+});
