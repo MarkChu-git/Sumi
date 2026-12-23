@@ -136,13 +136,16 @@ export const useHash = (): string => useLocation({ select: ({ hash }) => hash })
 /** Where the settings and the manual were opened from. */
 const before = { settings: '/', docs: '/' };
 /** The post that is open was opened from a list, which is one step back, as far down as it was. */
-let listed = -1;
+const LISTED = 'listed';
+/** Kept for the tab, so that a reload in between changes nothing. */
+let listed = Number(globalThis.sessionStorage?.getItem(LISTED) ?? -1);
 /** How many steps into the app this is. A place that took the place of another is no step. */
 const stepsIn = () => router.history.location.state.__TSR_index;
 router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
   const from = fromLocation?.pathname;
   const isList = from !== undefined && toLocation.pathname.startsWith('/p/') && !/^\/(p|docs|settings|login|authorize)(\/|$)/u.test(from);
   listed = isList ? fromLocation!.state.__TSR_index : -1;
+  sessionStorage.setItem(LISTED, String(listed));
   if (!from || from.startsWith('/docs')) return;
   before.docs = from;
   if (!from.startsWith('/settings')) before.settings = from;

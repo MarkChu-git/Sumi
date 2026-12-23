@@ -229,11 +229,17 @@ const edgeOf = (panel: HTMLElement, back: boolean) => {
 /** What each panel hangs on. */
 const hungOn = new WeakMap<Element, HTMLElement>();
 
-/** On a phone, what darkens the page under a sheet. Safari takes the colour of its own bars from it. */
+/**
+ * What Safari on a phone takes the colour of the bar at the top from: what is fixed there, but for what
+ * is seen through, as anything that darkens the page. So this carries the darkened colour, and draws nothing.
+ */
+export const Tint = () => <i className="tint" aria-hidden="true" />;
+
+/** On a phone, what darkens the page under a sheet. */
 function Shade() {
   const shade = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => { const element = shade.current!; return () => { if (isNarrow()) fadeOut(element); }; }, []);
-  return <div ref={shade} className="shade" />;
+  return <div ref={shade} className="shade"><Tint /></div>;
 }
 
 /** A panel hung on something. Closes on a click elsewhere, on Escape and when focus leaves. */
@@ -596,8 +602,9 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
       aria-label={label}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       // The backdrop is the dialog's own box outside its content.
-      onPointerDown={(event) => { if (event.target === dialog.current) onClose(); }}
+      onPointerDown={(event) => { if (event.target !== dialog.current) return; if (isNarrow() && event.pointerType !== 'mouse') swallowTap(); onClose(); }}
     >
+      <Tint />
       <div className="dialog-in">{children}</div>
     </dialog>,
     document.body,
