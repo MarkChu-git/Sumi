@@ -125,6 +125,20 @@ test('every page of the settings opens', async ({ inside: page }) => {
   }
 });
 
+test('what takes the room is told by space and by post, and a large picture gets smaller', async ({ inside: page }) => {
+  await page.goto('/settings/data');
+  const pictures = page.locator('.set-row', { hasText: 'Large pictures' });
+  await pictures.getByRole('button', { name: 'Compress' }).click();
+  await expect(page.getByText(/^Freed /u)).toBeVisible();
+  await expect(pictures).toHaveCount(0);
+  const space = page.locator('.use-room').first();
+  await space.getByRole('button').first().click();
+  const post = space.getByRole('link').first();
+  const title = await post.locator('b').innerText();
+  await post.click();
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(title);
+});
+
 test('every list opens', async ({ inside: page }) => {
   for (const at of ['/waiting', '/drafts', '/deferred', '/published', '/archived', '/tags', '/trash', '/s/demo-notes']) {
     await page.goto(at);

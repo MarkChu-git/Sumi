@@ -1038,6 +1038,15 @@ button.set-row:hover { background: var(--hover); }
 .space-used > p:last-child span { display: flex; align-items: center; gap: 6px; }
 .space-used > p:last-child i { width: 8px; height: 8px; border-radius: 50%; }
 
+/* What takes the room, by space and by post. */
+.set-box:has(> .use-room) { overflow: clip; }
+.use-room > .set-row { text-align: start; }
+.use { padding-left: 44px; color: inherit; text-decoration: none; transition: background-color var(--quick); }
+a.use:hover { background: var(--hover); }
+.use .set-who b { font-weight: 450; }
+.use-size { flex: none; }
+.set-row > .emoji { flex: none; width: 16px; text-align: center; }
+
 /* Who writes here, and what each of them may do. */
 .agent-top { display: flex; align-items: center; gap: 0 12px; width: 100%; min-height: 64px; padding: 8px 14px 8px 16px; text-align: start; }
 button.agent-top:hover { background: var(--hover); }
