@@ -80,6 +80,8 @@ const ROWS: [Section, string, string][] = [
   ['team', 'Agent', 'agent mcp claude chatgpt permission quanxian 权限'],
   ['team', t('MCP address'), 'mcp connect api lianjie 连接'],
   ['data', t('Storage'), 'storage bucket s3 r2 minio disk files media cunchu tong 存储桶 图床 硬盘'],
+  ['data', t('Free up space'), 'compress pictures unused clean space yasuo qingli shifang kongjian 压缩 清理 瘦身 空间'],
+  ['data', t('Space used'), 'space usage large size posts zhanyong daxiao 占用 大小 空间'],
   ['data', t('Backups'), 'backup copies restore beifen 副本 恢复'],
   ['data', t('Cloud drive'), 'dropbox onedrive google drive webdav nextcloud jianguoyun backup yunpan beifen 云盘 网盘 坚果云 备份'],
   ['data', t('Import'), 'import wordpress ghost markdown html daoru'],

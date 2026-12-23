@@ -28,6 +28,7 @@ import type { Sites } from './sites.ts';
 import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
+import type { Usage } from './usage.ts';
 import { flag, list, number, string, type Input, type Outcome, type Tool } from './tool.ts';
 
 const FILE_LIMIT = 50 * 1024 * 1024;
@@ -42,6 +43,7 @@ export interface Own {
   prefer: (set: Record<string, unknown>) => string | null;
   version: () => Promise<Version | null>;
   backups?: Backups;
+  usage: Usage;
 }
 
 export interface Desk {
@@ -123,7 +125,7 @@ const readSettings = ({ settings, db }: Store) => {
 /** Where a note that is handed out can be read. */
 export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
 
-export function libraryTools({ store, sites, outlets, notices, files, texts, config, songs: shop, post, posts, share, own: { wear, likes, prefer, version, backups }, change }: Desk, agent: Agent): Tool[] {
+export function libraryTools({ store, sites, outlets, notices, files, texts, config, songs: shop, post, posts, share, own: { wear, likes, prefer, version, backups, usage }, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   const tagOf = (name: unknown): Models['tag'] => {
     const wanted = String(name).trim().toLowerCase();
@@ -260,7 +262,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     },
     {
       name: 'connect_storage',
-      description: 'Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. Says how it stands when nothing is given. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen.',
+      description: 'Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. When nothing is given, says how it stands and what takes the room. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen.',
       needs: 'manage',
       outside: true,
       properties: {
@@ -274,6 +276,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         here: flag('Keeps new files on this server again.'),
         again: string('The id of a bucket that was connected before, to put new files there again.'),
         move: flag('Brings the files that lie elsewhere to where new ones go. Goes on by itself; ask again to see how far it is.'),
+        shrink: flag('Makes pictures that are larger than a page can show smaller. Their addresses stay. Goes on by itself.'),
       },
       run: async (input) => {
         if (agent.spaces !== null) throw new Mistake('This is for the whole library, and you may only work in some spaces of it.');
@@ -295,8 +298,17 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
           if (refused) throw say(refused);
         }
         if (input.move === true) files.move();
-        const { bucket, ...rest } = files.storage();
-        return { kept: bucket ? 'in a bucket' : 'here', ...(bucket ? { bucket: { address: bucket.address, folder: bucket.prefix, public: bucket.public } } : {}), ...rest };
+        if (input.shrink === true) files.lighten();
+        const { bucket, leaning, saved, ...rest } = files.storage();
+        const room = Object.keys(input).length ? null : await usage.look();
+        const spaceName = (id: string) => { const space = store.get('space', id); return space ? nameOf(store, space) : id; };
+        const titleOf = (id: string) => store.get('post', id)?.title ?? '';
+        const takes = room && {
+          spaces: room.spaces.map(({ id, files: count, bytes }) => ({ space: spaceName(id), files: count, bytes })),
+          largest_posts: room.spaces.flatMap(({ posts: all }) => all).sort((a, b) => b.bytes - a.bytes).slice(0, 20).map(({ id, files: count, bytes }) => ({ post: id, title: titleOf(id), files: count, bytes })),
+          trash: room.trash, unused: room.unused, can_shrink: room.advice.pictures,
+        };
+        return { ...(takes ? { takes } : {}), shrinking: leaning, kept: bucket ? 'in a bucket' : 'here', ...(bucket ? { bucket: { address: bucket.address, folder: bucket.prefix, public: bucket.public } } : {}), ...rest };
       },
     },
     {
