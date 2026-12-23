@@ -65,6 +65,9 @@ export function demoPosts(): DemoPost[] {
   }));
 }
 
+/** This one is as it left the camera, so that there is something to make smaller. */
+const LARGE = 'waterfall.jpg';
+
 /**
  * Gives where each file from `media` is found in it. `spoken`: what whoever comes in reads.
  * It comes first in posts, and notes have only that one.
@@ -91,7 +94,10 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh'): Promise<Map<st
   const media = new Map<string, string>();
   const sizes = new Map<string, [number, number]>();
   for (const [name, { size }] of Object.entries(CREDITS)) {
-    const kept = await files.keep(new Response(Bun.file(join(HERE, 'media', name))));
+    const file = Bun.file(join(HERE, 'media', name));
+    const kept = await files.keep(name === LARGE
+      ? new Response(await new Bun.Image(await file.bytes()).resize(3200).jpeg({ quality: 92 }).bytes() as Uint8Array<ArrayBuffer>, { headers: { 'content-type': file.type } })
+      : new Response(file));
     if ('error' in kept) throw new Error(`${name}: ${kept.error}`);
     const address = new URL(kept.url, config.origin).href;
     media.set(name, address);

@@ -169,6 +169,133 @@
     "failed": {
      "type": "number"
     },
+    "takes": {
+     "type": "object",
+     "properties": {
+      "spaces": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "space": {
+          "type": "string"
+         },
+         "files": {
+          "type": "number"
+         },
+         "bytes": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "space",
+         "files",
+         "bytes"
+        ]
+       }
+      },
+      "largest_posts": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "post": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         },
+         "files": {
+          "type": "number"
+         },
+         "bytes": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "post",
+         "title",
+         "files",
+         "bytes"
+        ]
+       }
+      },
+      "trash": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      },
+      "unused": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      },
+      "can_shrink": {
+       "type": "object",
+       "properties": {
+        "files": {
+         "type": "number"
+        },
+        "bytes": {
+         "type": "number"
+        }
+       },
+       "required": [
+        "files",
+        "bytes"
+       ]
+      }
+     },
+     "required": [
+      "spaces",
+      "largest_posts",
+      "trash",
+      "unused",
+      "can_shrink"
+     ]
+    },
+    "shrinking": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "done": {
+       "type": "number"
+      },
+      "of": {
+       "type": "number"
+      },
+      "saved": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "done",
+      "of",
+      "saved"
+     ]
+    },
     "kept": {
      "type": "string"
     },
@@ -201,6 +328,7 @@
     "elsewhere",
     "moving",
     "failed",
+    "shrinking",
     "kept"
    ]
   },
@@ -2565,17 +2693,13 @@
       "type": "string"
      }
     },
-    "list_is_dense": {
-     "type": "boolean"
-    },
-    "list_covers": {
-     "type": "boolean"
-    },
-    "list_excerpts": {
-     "type": "boolean"
-    },
-    "list_tags": {
-     "type": "boolean"
+    "post_list": {
+     "type": "string",
+     "enum": [
+      "compact",
+      "full",
+      "titles"
+     ]
     },
     "font": {
      "type": [
@@ -2615,11 +2739,9 @@
      "enum": [
       "off",
       "paragraph",
-      "sentence"
+      "sentence",
+      "typewriter"
      ]
-    },
-    "typewriter": {
-     "type": "boolean"
     },
     "length": {
      "type": "boolean"
@@ -2645,10 +2767,7 @@
     "opens",
     "help_buttons",
     "sidebar_hides",
-    "list_is_dense",
-    "list_covers",
-    "list_excerpts",
-    "list_tags",
+    "post_list",
     "font",
     "text_size",
     "line_height",
@@ -2656,7 +2775,6 @@
     "indent",
     "space_between_scripts",
     "focus",
-    "typewriter",
     "length",
     "spelling",
     "smart_punctuation",

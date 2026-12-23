@@ -73,7 +73,6 @@ export function useLook(settings: SettingsFields, prefs: Prefs): void {
     for (const [name, value] of Object.entries({ '--text': `${size}px`, '--leading': leading, '--measure': MEASURES[width], '--between': spaced ? 'normal' : 'no-autospace' })) root.style.setProperty(name, String(value));
     root.toggleAttribute('data-indent', prefs.indent);
     root.dataset.focus = prefs.focus;
-    root.toggleAttribute('data-typewriter', prefs.typewriter);
   }, [prefs]);
   React.useEffect(() => void writeIn(font), [font]);
   React.useEffect(() => markTab({ logo, logoInk }), [logo, logoInk]);

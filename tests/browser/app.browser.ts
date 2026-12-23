@@ -59,6 +59,58 @@ test('a post is written, kept, put out and read', async ({ inside: page }) => {
   await expect(page.locator('body')).toContainText('And a quotation.');
 });
 
+test('lines stand in the middle, and words are found and replaced', async ({ inside: page }) => {
+  await page.goto('/drafts');
+  await page.getByRole('main').waitFor();
+  await page.keyboard.press('c');
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Aligned');
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('The rain came. The rain went.');
+  await page.keyboard.press('Shift+Home');
+  await page.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitem', { name: 'Align' }).click();
+  await page.getByRole('menuitemradio', { name: 'Align centre' }).click();
+  await expect(text.locator('p').first()).toHaveCSS('text-align', 'center');
+  // As a heading it stays there, and so does the line after it until Backspace.
+  await page.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitemradio', { name: 'Heading 1' }).click();
+  await expect(text.locator('h2')).toHaveCSS('text-align', 'center');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(text.locator('p').first()).toHaveCSS('text-align', 'center');
+  await page.keyboard.press('Backspace');
+  await expect(text.locator('p').first()).not.toHaveCSS('text-align', 'center');
+  await page.keyboard.type('/right');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- ');
+  await expect(text.locator('li p')).not.toHaveCSS('text-align', 'right');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('replace');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Find', exact: true })).toBeFocused();
+  await page.keyboard.type('rain');
+  await page.getByRole('textbox', { name: 'Replace with' }).fill('snow');
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(text).toContainText('The snow came. The snow went.');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text).toContainText('The rain came. The rain went.');
+});
+
+test('all of the bar over a selection is within a phone', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+  await page.goto('/p/demo-everything');
+  await textOf(page).getByText('A line in the middle').dblclick({ position: { x: 170, y: 12 } });
+  const bar = page.getByRole('toolbar', { name: 'Formatting' });
+  await expect(bar.getByRole('button', { name: 'Comment' })).toBeInViewport({ ratio: 1 });
+  await expect(bar.getByRole('button', { name: 'Text style' })).toBeInViewport({ ratio: 1 });
+  await context.close();
+});
+
 test('every kind of content opens', async ({ inside: page }) => {
   await page.goto('/published');
   await page.getByRole('main').getByRole('link', { name: 'One of Everything' }).first().click();
@@ -71,6 +123,20 @@ test('every page of the settings opens', async ({ inside: page }) => {
     await page.goto(`/settings/${section}`);
     await expect(page.locator('.sets h1, .sets h2').first()).toBeVisible();
   }
+});
+
+test('what takes the room is told by space and by post, and a large picture gets smaller', async ({ inside: page }) => {
+  await page.goto('/settings/data');
+  const pictures = page.locator('.set-row', { hasText: 'Large pictures' });
+  await pictures.getByRole('button', { name: 'Compress' }).click();
+  await expect(page.getByText(/^Freed /u)).toBeVisible();
+  await expect(pictures).toHaveCount(0);
+  const space = page.locator('.use-room').first();
+  await space.getByRole('button').first().click();
+  const post = space.getByRole('link').first();
+  const title = await post.locator('b').innerText();
+  await post.click();
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(title);
 });
 
 test('every list opens', async ({ inside: page }) => {
@@ -150,9 +216,13 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await page.getByRole('switch', { name: 'Floating tools' }).click();
   await page.goto('/settings/look');
   await page.getByRole('switch', { name: 'Help buttons' }).click();
+  await page.getByRole('button', { name: 'Titles only' }).click();
   await page.goto('/settings/write');
   await page.getByRole('switch', { name: 'Floating tools' }).waitFor();
   await expect(asks).toHaveCount(0);
+  await page.goto('/s/default');
+  await expect(page.locator('.entry-title').first()).toBeVisible();
+  await expect(page.locator('.entry-opening:visible')).toHaveCount(0);
 
   await page.goto('/p/demo-rain');
   await textOf(page).locator('p').nth(1).dblclick();
@@ -163,6 +233,29 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await page.keyboard.press('Escape');
   await expect(bar).toHaveCount(0);
   await expect(page.locator('.ed-insert')).toHaveCount(0);
+});
+
+test('in focus mode the line that is written stays where it is', async ({ inside: page }) => {
+  await page.goto('/settings/write');
+  await page.locator('[data-name="Focus mode"]').getByRole('button').click();
+  await page.getByRole('menuitemradio', { name: 'Sentence' }).click();
+  await page.goto('/p/demo-rain');
+  await textOf(page).focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  // As when pictures further up are still on their way.
+  await page.evaluate(() => { let grown = 0; setInterval(() => { document.querySelector<HTMLElement>('.meta')!.style.paddingBottom = `${grown += 3}px`; }, 40); });
+  const line = async (words: string) => {
+    await page.keyboard.press('Enter');
+    await page.keyboard.type(words);
+    // It glides there.
+    await page.waitForTimeout(500);
+    return (await textOf(page).getByText(words).boundingBox())!.y;
+  };
+  const first = await line('The first of them.');
+  for (const words of ['Then the second.', 'And a third.']) expect(Math.abs(await line(words) - first)).toBeLessThan(4);
+  // The others have stepped back.
+  await expect(textOf(page).locator('.now').first()).toContainText('And a third.');
+  await expect(textOf(page).locator('.now', { hasText: 'second' })).toHaveCount(0);
 });
 
 test('a row is left out of the sidebar and brought back', async ({ inside: page }) => {

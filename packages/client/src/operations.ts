@@ -25,6 +25,14 @@ export interface Files {
   elsewhere: number;
   moving: { done: number; of: number } | null;
   failed: number;
+  takes?: {
+    spaces: { space: string; files: number; bytes: number }[];
+    largest_posts: { post: string; title: string; files: number; bytes: number }[];
+    trash: { files: number; bytes: number };
+    unused: { files: number; bytes: number };
+    can_shrink: { files: number; bytes: number };
+  };
+  shrinking: { done: number; of: number; saved: number } | null;
   kept: string;
   bucket?: { address: string; folder: string; public: string };
 }
@@ -251,7 +259,7 @@ export interface Operations {
     drop_key?: boolean;
   }, how?: How): Promise<Space & { new_key?: string; reads_from: string; notify?: { id: string; secret?: string }; sent?: number }>;
 
-  /** Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. Says how it stands when nothing is given. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen. */
+  /** Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. When nothing is given, says how it stands and what takes the room. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen. */
   connect_storage(input?: {
     /** Address of the S3 API, such as https://<account>.r2.cloudflarestorage.com. */
     endpoint?: string;
@@ -273,6 +281,8 @@ export interface Operations {
     again?: string;
     /** Brings the files that lie elsewhere to where new ones go. Goes on by itself; ask again to see how far it is. */
     move?: boolean;
+    /** Makes pictures that are larger than a page can show smaller. Their addresses stay. Goes on by itself. */
+    shrink?: boolean;
   }, how?: How): Promise<Files>;
 
   /** A new draft, which nobody but the owner sees until it is published; or a new note, when space is one for notes. */
@@ -941,14 +951,8 @@ export interface Operations {
     help_buttons?: boolean;
     /** What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space. */
     sidebar_hides?: string[];
-    /** Posts lie closer together in the list. */
-    list_is_dense?: boolean;
-    /** Their covers. */
-    list_covers?: boolean;
-    /** How each begins. */
-    list_excerpts?: boolean;
-    /** Their tags. */
-    list_tags?: boolean;
+    /** How much of each post the list says. */
+    post_list?: 'full' | 'compact' | 'titles';
     /** What the owner writes in, or null for the one of the library. */
     font?: 'sans' | 'serif' | 'kai' | 'mono' | null;
     /** In px, 14 to 22. */
@@ -961,10 +965,8 @@ export interface Operations {
     indent?: boolean;
     /** A little air between Han characters and Latin letters. Nothing is put into the text. */
     space_between_scripts?: boolean;
-    /** What stays dark while the rest of the text steps back. */
-    focus?: 'off' | 'sentence' | 'paragraph';
-    /** The line that is written stays at the same height. */
-    typewriter?: boolean;
+    /** Keeps the line that is written at one height. With sentence or paragraph, all but that steps back. */
+    focus?: 'off' | 'typewriter' | 'sentence' | 'paragraph';
     /** How long the text is, over it. */
     length?: boolean;
     /** Marks words the browser does not know. */
@@ -980,18 +982,14 @@ export interface Operations {
     opens: 'all' | 'last' | 'new' | 'waiting';
     help_buttons: boolean;
     sidebar_hides: string[];
-    list_is_dense: boolean;
-    list_covers: boolean;
-    list_excerpts: boolean;
-    list_tags: boolean;
+    post_list: 'compact' | 'full' | 'titles';
     font: 'kai' | 'mono' | 'sans' | 'serif' | null;
     text_size: number;
     line_height: number;
     line_width: 'narrow' | 'regular' | 'wide';
     indent: boolean;
     space_between_scripts: boolean;
-    focus: 'off' | 'paragraph' | 'sentence';
-    typewriter: boolean;
+    focus: 'off' | 'paragraph' | 'sentence' | 'typewriter';
     length: boolean;
     spelling: boolean;
     smart_punctuation: boolean;

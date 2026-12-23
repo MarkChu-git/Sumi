@@ -53,6 +53,15 @@ The tide
 @article{ada, title = {On Rain}, author = {Lovelace, Ada}, journal = {Weather}, year = 1843}
 \`\`\`
 
+:::center
+## In the middle
+:::
+
+:::right
+Ada,
+in the rain
+:::
+
 [^1]: A small note.`;
 
 beforeAll(async () => {
@@ -75,6 +84,7 @@ test('a Word document has the parts of a text as its own', async () => {
   const words = wordsOf(all);
   for (const said of ['Rain: a study', '<3 & more.', 'const wet = 1 < 2;', 'At dusk', 'On Rain', '(1)', 'The tide']) expect(words).toContain(said);
   expect(all).toMatch(/<w:pStyle w:val="Heading1"\/>(?:(?!<\/w:p>).)*Above/su);
+  for (const [said, side] of [['In the middle', 'center'], ['in the rain', 'right']]) expect(all.match(/<w:p>.*?<\/w:p>/gsu)!.find((line) => line.includes(said!))).toContain(`<w:jc w:val="${side}"/>`);
   expect(all.match(/<m:oMath>/gu)!.length).toBeGreaterThanOrEqual(2);
   expect(all).toContain('<w:footnoteReference');
   expect(files.get('word/footnotes.xml')).toContain('A small note.');

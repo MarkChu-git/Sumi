@@ -177,7 +177,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
       ] satisfies MenuItem[]),
       { ...name, apart: !here },
       ...under,
-      ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
+      ...(here?.onFind ? [{ id: 'find', label: allows(world, 'write', post) ? t('Find@menu') : t('Find'), icon: 'search', keys: KEYS.find, tile: true, run: here.onFind }] satisfies MenuItem[] : []),
     ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
       { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
       ...(steps && !post.archivedAt ? [{ id: 'status', label: t('Status'), icon: 'done', keys: KEYS.status, apart: true, more: stageItems(world, post) }] satisfies MenuItem[] : []),
@@ -197,7 +197,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     ...under,
     { id: 'copy', label: t('Copy link'), icon: 'link', keys: KEYS.copy, disabled: !post.slug, run: () => void copyUrl(world, post, here?.lang) },
     ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', keys: KEYS.page, run: () => void window.open(publicUrl(world, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
-    ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
+    ...(here?.onFind ? [{ id: 'find', label: allows(world, 'write', post) ? t('Find@menu') : t('Find'), icon: 'search', keys: KEYS.find, tile: true, run: here.onFind }] satisfies MenuItem[] : []),
     ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
     { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
     ...(post.live || post.archivedAt ? [] : [

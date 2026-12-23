@@ -42,6 +42,8 @@ const THEMES: [Theme, string, ('light' | 'dark')[]][] = [['system', t('System'),
 const SCALES: [Scale, string][] = [['small', t('Small')], ['regular', t('Regular')], ['large', t('Large')]];
 const OPENS: [Prefs['opens'], string][] = [['last', t('Where I left off')], ['all', t('All posts')], ['waiting', t('For you')], ['new', t('New post')]];
 
+const LISTS: [Prefs['list'], string][] = [['full', t('Full')], ['compact', t('Compact')], ['titles', t('Titles only')]];
+
 /** The latest post as the list has it: one with a picture and all, if there is any. */
 function Listed({ prefs }: { prefs: Prefs }) {
   const posts = usePosts();
@@ -93,10 +95,7 @@ export function Look() {
       </Group>
       <Group name={t('Post list')}>
         <Listed prefs={prefs} />
-        <Row name={t('Spacing')} icon="tall"><Tabs label={t('Spacing')} value={prefs.dense ? 'dense' : 'open'} options={[['open', t('Relaxed')], ['dense', t('Compact')]]} onChange={(next) => prefer({ dense: next === 'dense' })} /></Row>
-        <SwitchRow name={t('Cover')} icon="image" on={prefs.covers} onChange={(covers) => prefer({ covers })} />
-        <SwitchRow name={t('Excerpt')} icon="start" on={prefs.openings} onChange={(openings) => prefer({ openings })} />
-        <SwitchRow name={t('Tags')} icon="tag" on={prefs.tags} onChange={(tags) => prefer({ tags })} />
+        <Row name={t('Show@list')} icon="tall"><Tabs label={t('Show@list')} value={prefs.list} options={LISTS} onChange={(list) => prefer({ list })} /></Row>
       </Group>
     </>
   );

@@ -134,6 +134,9 @@ export function usePageKeys(items: () => MenuItem[]): void {
   }, []);
 }
 
+/** One of the things to be done with the open page, for whoever asks for it by name. */
+export const onPage = (id: string): MenuItem | undefined => page?.items().find((item) => item.id === id);
+
 /** The pointer has been still since a key moved the focus: what slides under it is not meant. */
 let still = false;
 let lastAt = '';

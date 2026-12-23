@@ -44,6 +44,7 @@ export function tagsOf(posts: Post[], lang?: string) {
 const part = (date: Date, lang: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tongue(lang), { timeZone: blog.zone, ...options }).format(date);
 export const yearOf = (date: Date): string => part(date, 'en', { year: 'numeric' });
 export const dayOf = (date: Date, lang: string): string => part(date, lang, { month: 'short', day: 'numeric' });
+export const monthOf = (date: Date, lang: string): string => part(date, lang, { year: 'numeric', month: 'long' });
 export const dateOf = (date: Date, lang: string): string => part(date, lang, { year: 'numeric', month: 'long', day: 'numeric' });
 
 export function byYear(posts: Post[]): [year: string, posts: Post[]][] {
