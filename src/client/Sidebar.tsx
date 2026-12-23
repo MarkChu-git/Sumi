@@ -9,6 +9,7 @@ import { hideItems } from './aside.ts';
 import { useShell } from './shell.ts';
 import { DocsList } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
+import { Hide } from './Head.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { allows, homeUrl, titleOf, usePosts, useSettings, useToday, useWorld, type World } from './library.tsx';
 import { Logo } from './Marks.tsx';
@@ -20,13 +21,13 @@ import { KEYS, rowKeys } from './shortcuts.ts';
 import { forgetPlaces } from './places.ts';
 import { forgetPrefs, turn, usePrefs, useTurned } from './prefs.ts';
 import { openShortcuts } from './Shortcuts.tsx';
-import { findSettings, openSetting, scopesFor } from './settings.ts';
+import { findSettings, openSetting, scopesFor, SECTION_NAMES } from './settings.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
 import { byHeight, drag, moveTo, nameSpace, nameTrouble, notesIn, openSpace, place, readName, shelvesOf, SpaceIcon, spaceName, STARTS, useDrop, useNamed, useSpaces } from './spaces.tsx';
 import { useTrash } from './Trash.tsx';
 import { Emojis } from './ui/Emojis.tsx';
 import { openMenu, sure } from './ui/Over.tsx';
-import { Button, composing, Keys, Menu, Pop, say, Unfold, useTip } from './ui/ui.tsx';
+import { Button, composing, Keys, Menu, NARROW, Pop, say, Unfold, useMedia, useTip } from './ui/ui.tsx';
 
 /** What opens on a row that is only a way to somewhere. */
 const byRow = (world: World, id: string, name: string) => ({ onContextMenu: (event: React.MouseEvent) => openMenu(event, hideItems(world, id), name) });
@@ -283,7 +284,7 @@ function Library({ onHide }: { onHide: () => void }) {
     <>
       <div className="side-top">
         <Link to={to.shelf()} className="side-name"><Logo of={settings} /><span>{settings.name}</span></Link>
-        <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />
+        <Hide onHide={onHide} />
       </div>
       <button type="button" className="side-search" onClick={openCommand}><Icon name="search" /><span>{t('Search')}</span><Keys of={KEYS.commands} /></button>
       <div className="side-scroll">
@@ -352,17 +353,33 @@ function OwnCopy({ hours }: { hours: number }) {
 }
 
 function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
-  const [query, setQuery] = React.useState('');
-  const [active, setActive] = React.useState(0);
   const world = useWorld();
-  const found = findSettings(world, query);
-  const at = Math.min(active, found.length - 1);
   return (
     <>
       <div className="side-top">
         <button type="button" className="side-back" onClick={leaveSettings}><Icon name="left" /><span>{t('Settings')}</span></button>
-        <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />
+        <Hide onHide={onHide} />
       </div>
+      <FindSetting shown={(list) => <div className="side-scroll">{list}</div>}>
+        {scopesFor(world).map(({ name, sections }) => (
+          <section key={name}>
+            <h2>{name}</h2>
+            <ul>{sections.map(([id, label, icon]) => <li key={id}><Row to={to.settings(id)} icon={icon} name={label} current={id === section} /></li>)}</ul>
+          </section>
+        ))}
+      </FindSetting>
+    </>
+  );
+}
+
+/** Finds a setting by name. Until something is written, what is in it is shown. */
+export function FindSetting({ shown, children }: { shown: (list: React.ReactNode) => React.ReactNode; children: React.ReactNode }) {
+  const [query, setQuery] = React.useState('');
+  const [active, setActive] = React.useState(0);
+  const found = findSettings(useWorld(), query);
+  const at = Math.min(active, found.length - 1);
+  return (
+    <>
       <label className="side-search">
         <Icon name="search" />
         <input
@@ -383,33 +400,28 @@ function Scopes({ section, onHide }: { section: Section; onHide: () => void }) {
           }}
         />
       </label>
-      <div className="side-scroll">
-        {query.trim() ? (
-          <ul>
-            {found.map((entry, index) => (
-              <li key={`${entry.section}:${entry.name}`}>
-                <button type="button" className="side-row" data-active={index === at || undefined} onPointerMove={() => setActive(index)} onClick={() => openSetting(entry)}>
-                  <Icon name={entry.icon} /><span className="row-label">{entry.name}</span>
-                </button>
-              </li>
-            ))}
-            {!found.length && <li className="side-none">{t('No results')}</li>}
-          </ul>
-        ) : scopesFor(world).map(({ name, sections }) => (
-          <section key={name}>
-            <h2>{name}</h2>
-            <ul>{sections.map(([id, label, icon]) => <li key={id}><Row to={to.settings(id)} icon={icon} name={label} current={id === section} /></li>)}</ul>
-          </section>
-        ))}
-      </div>
+      {shown(query.trim() ? (
+        <ul>
+          {found.map((entry, index) => (
+            <li key={`${entry.section}:${entry.name}`}>
+              <button type="button" className="side-row" data-active={index === at || undefined} onPointerMove={() => setActive(index)} onClick={() => openSetting(entry)}>
+                <Icon name={entry.icon} /><span className="row-label">{entry.name}</span>{entry.name !== SECTION_NAMES[entry.section] && <small>{SECTION_NAMES[entry.section]}</small>}
+              </button>
+            </li>
+          ))}
+          {!found.length && <li className="side-none">{t('No results')}</li>}
+        </ul>
+      ) : children)}
     </>
   );
 }
 
 export function Sidebar({ onHide }: { onHide: () => void }) {
   const route = useRoute();
+  const narrow = useMedia(NARROW);
   if (route.page === 'docs') return <nav aria-label={t('Docs')}><DocsList doc={route.doc} onHide={onHide} /></nav>;
-  return route.page === 'settings'
-    ? <nav aria-label={t('Settings')}><Scopes section={route.section} onHide={onHide} /></nav>
+  // On a phone the settings are a page that lists them, and this is not in the way to it.
+  return route.page === 'settings' && !narrow
+    ? <nav aria-label={t('Settings')}><Scopes section={route.section ?? 'look'} onHide={onHide} /></nav>
     : <nav aria-label={t('Posts')}><Library onHide={onHide} /></nav>;
 }
