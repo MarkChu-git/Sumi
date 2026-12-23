@@ -21,6 +21,7 @@ const { pairedNotes, readHtml, settleMarkdown, withoutMarkup } = await import('.
 const { readWordPressText } = await import('../src/client/outside/wordpress.ts');
 const { readFront, readMarkdown } = await import('../src/client/outside/pages.ts');
 const { readShelf } = await import('../src/client/outside/look.ts');
+const { catchStray } = await import('../src/client/outside/folder.ts');
 const { layOut } = await import('../src/client/outside/tree.ts');
 
 const schema = getSchema(bareNodes([]));
@@ -36,6 +37,22 @@ const outline = (node: ProseMirrorNode) => {
   });
   return lines;
 };
+
+test('a file let go beside the place for it does not take the place of the app', () => {
+  const page = new EventTarget();
+  catchStray(page);
+  const drags = (kind: string, types: string[], taken = false) => {
+    const event = Object.assign(new Event(kind, { cancelable: true }), { dataTransfer: { types, dropEffect: 'copy' } });
+    if (taken) event.preventDefault();
+    page.dispatchEvent(event);
+    return [event.defaultPrevented, event.dataTransfer.dropEffect];
+  };
+  expect(drags('dragover', ['Files'])).toEqual([true, 'none']);
+  expect(drags('drop', ['Files'])).toEqual([true, 'none']);
+  // Where there is a place for it, and words on their way into a field.
+  expect(drags('dragover', ['Files'], true)).toEqual([true, 'copy']);
+  expect(drags('dragover', ['text/plain'])).toEqual([false, 'copy']);
+});
 
 test('Ghost: every card it has becomes a block', () => {
   expect(outline(read(`
