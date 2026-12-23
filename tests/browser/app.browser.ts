@@ -74,7 +74,7 @@ test('every page of the settings opens', async ({ inside: page }) => {
 });
 
 test('every list opens', async ({ inside: page }) => {
-  for (const at of ['/waiting', '/drafts', '/deferred', '/published', '/archived', '/tags', '/trash', '/s/demo-notes']) {
+  for (const at of ['/waiting', '/drafts', '/deferred', '/published', '/archived', '/tags', '/templates', '/trash', '/s/demo-notes']) {
     await page.goto(at);
     await expect(page.getByRole('main')).not.toBeEmpty();
   }
@@ -95,6 +95,44 @@ test('what stands beside a post opens', async ({ inside: page }) => {
     await head.getByRole('button', { name }).click();
     await expect(place).toBeVisible();
   }
+});
+
+test('a post begins as a template, and a part of it is kept and put in again', async ({ inside: page }) => {
+  await page.goto('/');
+  await page.getByRole('main').waitFor();
+  await page.keyboard.press('c');
+  await page.getByRole('button', { name: 'Template', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Homework' }).click();
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Homework');
+  await expect(textOf(page)).toContainText('Question 1');
+  await expect(textOf(page)).not.toContainText('{date}');
+  // Nothing to begin any more.
+  await expect(page.getByRole('button', { name: 'Template', exact: true })).toHaveCount(0);
+
+  await textOf(page).getByRole('heading', { name: 'Question 2' }).click({ clickCount: 3 });
+  await page.getByRole('button', { name: 'Save as snippet' }).click();
+  await page.getByRole('textbox', { name: 'Name of the snippet' }).fill('Another question');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Snippet saved')).toBeVisible();
+  await textOf(page).locator('p').last().click();
+  await page.keyboard.type('/another');
+  await page.getByRole('option', { name: 'Another question' }).click();
+  await expect(textOf(page).getByRole('heading', { name: 'Question 2' })).toHaveCount(2);
+
+  await page.goto('/templates');
+  await expect(page.getByRole('main').getByRole('link')).toHaveText(['Field note, {date}', 'Another question', 'How it was measured', 'Sign-off']);
+  await page.goto('/drafts');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Homework' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Another question' })).toHaveCount(0);
+});
+
+test('a post is kept as a template to begin others as', async ({ inside: page }) => {
+  await page.goto('/p/demo-ready');
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Save as template' }).click();
+  await page.getByRole('button', { name: 'Open' }).click();
+  await expect(page.getByText('are filled in when used')).toBeVisible();
+  await expect(page.locator('.head').getByRole('button', { name: 'Publish' })).toHaveCount(0);
 });
 
 test.describe('on a phone', () => {

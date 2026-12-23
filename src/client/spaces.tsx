@@ -38,7 +38,7 @@ export const STARTS: { id: string; name: string; icon: IconName; set: Manner }[]
   ['diary', t('Diary'), { kind: 'notes', sort: 'date', steps: false }],
 ] satisfies [string, string, Manner][]).map(([id, name, set]) => ({ id, name, icon: markOf(set), set }));
 
-export const isNote = ({ sync }: World, post: Post): boolean => sync.spaces.find((space) => space.id === post.space)?.kind === 'notes';
+export const isNote = ({ sync }: World, post: Post): boolean => Boolean(post.keptAs) || sync.spaces.find((space) => space.id === post.space)?.kind === 'notes';
 
 /** What stands under a space's name, in this order. Where the titles stand there themselves, only what is not among them. */
 export const shelvesOf = (space: Manner): Exclude<Shelf, 'all'>[] => (space.kind === 'site' ? isByHand(space) ? ['waiting', 'archived'] : ['waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] : ['archived']);

@@ -839,6 +839,10 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 [data-found] { animation: named 1.8s var(--ease); }
 @keyframes named { from, 60% { background-color: var(--accent-soft); } }
 
+.kept { max-width: 960px; margin: 0 auto; padding: 0 32px 96px; }
+.kept h2 { padding: 20px 0 6px; font-size: 13px; font-weight: 550; line-height: 20px; color: var(--ink-3); }
+.kept .tag-list { max-width: none; padding: 0; }
+
 /* What was deleted: only names, so nothing in a row leads anywhere. */
 .trash-list li { height: auto; min-height: 48px; }
 .trash-what { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-width: 0; padding: 8px 0; }
@@ -1838,7 +1842,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .menu.ed-floating { animation: open 160ms var(--ease); }
 .ed-floating { position: absolute; top: 0; left: 0; font: 450 13px/20px var(--sans); }
 .ed-bar { display: flex; align-items: center; gap: 1px; max-width: calc(100vw - 24px); padding: 3px; border-radius: 9px; background: var(--raise); color: var(--ink-2); box-shadow: var(--shadow); animation: open 140ms var(--ease) 80ms both; }
-.ed-bar[data-mode='link'] { animation: none; }
+.ed-bar:is([data-mode='link'], [data-mode='name']) { animation: none; }
 .ed-bar button { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 14px; white-space: nowrap; }
 .ed-bar button:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 .ed-bar button[aria-pressed='true'] { background: var(--press); color: var(--ink); }
@@ -2405,6 +2409,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .sets h1 { min-height: 44px; margin-bottom: -4px; padding-left: 0; font-size: 28px; font-weight: 650; line-height: 36px; letter-spacing: -.015em; }
   .trash-what { display: grid; }
   .tag-list { padding: 6px 20px calc(72px + var(--foot)); }
+  .kept { padding: 0 20px calc(72px + var(--foot)); }
   .set-row:not(.set-tall, .site-top) { min-height: 56px; }
   .blocks .pics { --in-row: 2; }
   .set-row .button { height: 38px; }
@@ -2467,7 +2472,11 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .prop-name { min-height: 38px; }
   .prop-tall .prop-name { min-height: 26px; }
   .chip { height: 32px; }
-  .ed-bar button { min-width: 40px; height: 40px; }
+  /* All of them in one row on the narrowest phone: each is a little narrower, and what opens a menu goes without its arrow. */
+  .ed-bar button { min-width: min(40px, calc((100vw - 64px) / 11)); height: 40px; padding: 0; }
+  .ed-bar form button { padding: 0 10px; }
+  .ed-bar-kind .icon:last-child { display: none; }
+  .ed-bar-line { margin: 0 2px; }
   /* Nothing hovers here, so what waits for a pointer cannot. */
   .credit .button { opacity: 1; }
   .cover .ed-tools { opacity: 1; visibility: visible; }

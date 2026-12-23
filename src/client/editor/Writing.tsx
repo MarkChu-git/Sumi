@@ -8,7 +8,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
-import { dirOf } from '#core/shared/model.ts';
+import { dirOf, MAIN } from '#core/shared/model.ts';
 import { photoBlock } from '#core/shared/pictures.ts';
 import { LINED, type Picture } from '#core/shared/text/cards.ts';
 import { Code, CodeColours } from './Code.tsx';
@@ -19,11 +19,12 @@ import { t } from '#core/shared/words.ts';
 import { isNarrow } from '../ui/sheet.ts';
 import { api } from '../api.ts';
 import { useShell } from '../shell.ts';
-import { useDraws, useSettings, useWorld } from '../library.tsx';
+import { useDraws, useKeptAs, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
 import { usePrefs } from '../prefs.ts';
 import { hasArrived, keep, keepNow, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
+import { keepSnippet, keepsIn, snippetCalled } from '../templates.ts';
 import { say, useLatest } from '../ui/ui.tsx';
 import { insertBlock } from './blocks.ts';
 import { Callout, Press, Toggle } from './cards/Boxes.tsx';
@@ -61,7 +62,8 @@ import { Remarker } from './Remarker.tsx';
 import { Heard } from './heard.ts';
 import { placeHere, Remarks, showRemarks, type Shown } from './remarks.ts';
 import { Slash, SlashMenu, slashItems, type SlashItem, type SlashOptions } from './Slash.tsx';
-import { Toolbar, type ToolbarHandle } from './Toolbar.tsx';
+import { nameFor, picked, snippetItems } from './snippets.ts';
+import { Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
 
 /** What a text can hold by itself. */
 const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule', 'math', 'inline-math', 'references']);
@@ -138,7 +140,8 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
     const place = editor && remarks ? placeHere(editor.view, doc.getXmlFragment('default')) : null;
     if (place) remarks!.onRemark?.(place);
   });
-  const { sync, library } = useWorld();
+  const world = useWorld();
+  const { sync, library } = world;
   const targets = React.useMemo(() => (bare ? NO_TARGETS : targetsIn({ sync, library }, body.split(':')[0]!, lang)), [sync, library, body, lang, bare]);
   const named = React.useCallback((ed: Editor) => citeItems(ed, targetItems(targets)), [targets]);
   const leadsTo = useLatest((address: string) => targets.at(address));
@@ -257,9 +260,25 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
   const { shown, active = null } = remarks ?? {};
   React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);
 
+  // What was kept to be put in again, and what is to be.
+  const own = body.split(':')[0]!;
+  const snippets = useKeptAs('snippet');
+  const mine = React.useMemo(() => (bare ? [] : snippetItems(world, snippets, own, lang)), [bare, world, snippets, own, lang]);
+  const keepsHere = !bare && editable && keepsIn(world, space ?? MAIN) !== null;
+  const keepIt = React.useMemo<Keep | undefined>(() => (keepsHere ? {
+    name: () => nameFor(editor),
+    isTaken: (name) => snippetCalled(world, name) !== undefined,
+    keep: (name) => {
+      const content = picked(editor);
+      if (content) void keepSnippet(world, name, sync.posts.find(({ id }) => id === own), content);
+      else say(t('That did not work, try again'), { bad: true });
+    },
+  } : undefined), [keepsHere, editor, world, sync, own]);
+  const askName = React.useCallback(() => toolbar.current?.keepSnippet(), []);
+
   const items = React.useMemo(
-    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits))),
-    [credit, openHelp, blocks, music, credits, bare],
+    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits))).toSpliced(-1, 0, ...mine),
+    [credit, openHelp, blocks, music, credits, bare, mine],
   );
 
   React.useLayoutEffect(() => { itemsNow.current = items; });
@@ -297,11 +316,11 @@ export function Writing({ body, doc, lang, editable = true, scroller, bare = fal
       {editable && <div className="ed-rest" aria-hidden="true" onMouseDown={goOn} />}
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
-      {ready && editable && <Toolbar editor={editor} handle={toolbar} targets={targets} onRemark={remarks && remark} />}
+      {ready && editable && <Toolbar editor={editor} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
       {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
       {ready && editable && <Formula editor={editor} />}
-      {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} />}
+      {ready && editable && <Insert editor={editor} items={items} host={host} scroller={scroller} onKeep={keepIt && askName} />}
       {ready && editable && <Tables editor={editor} host={host} />}
       {ready && editable && <Fill editor={editor} blocks={blocks} />}
       {picking && (

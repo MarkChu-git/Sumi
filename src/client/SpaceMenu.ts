@@ -22,7 +22,9 @@ export function spaceMenu(world: World, space: Space, { named = true, left = fal
   // Only a stand-in for where something is that was shared by itself.
   if (isLent(space.id)) return [];
   const { sync } = world;
-  const mine = sync.posts.filter((post) => post.space === space.id);
+  const inside = sync.posts.filter((post) => post.space === space.id);
+  // What is kept to be used again is not in sight there, so it is not in the way either.
+  const mine = inside.filter((post) => !post.keptAs);
   const out = space.kind === 'site';
   const live = mine.some((post) => post.live);
   const set = (change: Partial<Space>) => () => sync.update('space', space.id, change);
@@ -49,7 +51,11 @@ export function spaceMenu(world: World, space: Space, { named = true, left = fal
     index >= 0 && index < others.length - 1 && { id: 'down', label: t('Move down'), icon: 'lower', apart: index === 0, run: swap(1) },
     space.id !== MAIN && {
       id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: mine.length > 0, hint: mine.length ? t('Not empty') : undefined,
-      run: () => { if (left) go(to.shelf()); remove(sync, 'space', space.id); },
+      run: () => {
+        if (left) go(to.shelf());
+        for (const { id, keptAs } of inside) if (keptAs) sync.update('post', id, { space: MAIN }, true);
+        remove(sync, 'space', space.id);
+      },
     },
   ];
   const runs = allows(world, 'manage', 'all');
