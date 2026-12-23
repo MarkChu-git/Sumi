@@ -1,0 +1,34 @@
+// The parts everything else is made of are in packages/ui. Here they are told what to say.
+
+import { locale, t } from '#core/shared/words.ts';
+import { speak } from '#ui/index.ts';
+
+export * from '#ui/index.ts';
+
+speak({
+  then: t('then'), cancel: t('Cancel'), actions: t('Actions'),
+  icon: t('Icon'), emoji: t('Another emoji'), none: t('None'),
+  shade: t('Shade'), hue: t('Hue'), hex: t('Hex'), dropper: t('Pick from the screen'),
+  strength: (s, v) => t('Saturation {s}, brightness {v}', { s, v }),
+});
+
+// --- Time, said the way people say it ------------------------------------------------
+
+const RELATIVE_FORMAT = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+// A thin line of air between figures and Han, as in the rest of the interface.
+const RELATIVE = { format: (n: number, unit: Intl.RelativeTimeFormatUnit) => RELATIVE_FORMAT.format(n, unit).replace(/(\d)(?=\p{Script=Han})/gu, '$1 ') };
+export function ago(date: string, now = Date.now()): string {
+  const minutes = Math.trunc((Date.parse(date) - now) / 60_000);
+  if (minutes > -1) return t('just now');
+  if (minutes > -60) return RELATIVE.format(minutes, 'minute');
+  if (minutes > -60 * 24) return RELATIVE.format(Math.trunc(minutes / 60), 'hour');
+  // By the calendar: what was written last night was written yesterday.
+  const days = Math.round((new Date(date).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 60_000 / 60 / 24);
+  if (days > -7) return RELATIVE.format(days, 'day');
+  return day(date);
+}
+const year = (date: string) => (new Date(date).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' } as const);
+export const day = (date: string) => new Intl.DateTimeFormat(locale, {
+  ...year(date), month: 'long', day: 'numeric',
+}).format(new Date(date));
+export const moment = (date: string) => new Intl.DateTimeFormat(locale, { ...year(date), month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(date));

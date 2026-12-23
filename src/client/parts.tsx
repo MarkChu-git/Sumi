@@ -1,0 +1,316 @@
+// Pieces several pages share.
+
+import type { UseQueryResult } from '@tanstack/react-query';
+import * as React from 'react';
+
+import { authorLook } from '#core/shared/face/address.ts';
+import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '#core/shared/model.ts';
+import { listed, t } from '#core/shared/words.ts';
+import { mergeText } from '#merge/index.ts';
+import type { Permission } from './api.ts';
+import { Portrait } from './face/FacePicker.tsx';
+import { Icon, type IconName } from '#ui/icons.tsx';
+import { useLastRelease, useNews, useRoom, useToday, useWorld } from './library.tsx';
+import { prefs } from './prefs.ts';
+import type { Shelf } from './route.ts';
+import { Segments } from '#ui/Segments.tsx';
+import { Button, day, Menu, moment, Pop, say } from './ui/ui.tsx';
+
+export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), pages: t('Pages'), unlisted: t('Unlisted'), archived: t('Archived') };
+/** What stands in a part of the list. What was put away is only among its own. */
+export const inShelf = (shelf: Exclude<Shelf, 'waiting'>, post: Post, today: string): boolean => {
+  if (shelf === 'archived' || post.archivedAt) return shelf === 'archived' && Boolean(post.archivedAt);
+  if (shelf === 'deferred' || isDeferred(post, today)) return (shelf === 'deferred' || shelf === 'all') && isDeferred(post, today);
+  return shelf === 'all' || (shelf === 'drafts' ? !post.live : shelf === 'published' ? Boolean(post.live) : post.visibility === (shelf === 'pages' ? 'page' : 'unlisted'));
+};
+
+/** When it came out, or was last touched. */
+export const dateOf = (post: Post): string => (post.live ? post.publishedAt! : post.updatedAt);
+const rankOf = (post: Post, steps: boolean) => (post.archivedAt ? 6 : isDeferred(post) ? 5 : post.live ? 4 : post.due ? -1 : steps ? 3 - STAGES.indexOf(post.stage) : 0);
+/** Two of the same moment, always the same way round: a browser and the server keep them in orders of their own. */
+const byName = (a: Post, b: Post) => (a.id < b.id ? -1 : 1);
+/** What is still being written first, the furthest along on top where there are `steps`, then what is out, and in each the latest. What was put off goes by when it is back. */
+export function inOrder(posts: readonly Post[], steps = true): Post[] {
+  const rank = new Map(posts.map((post) => [post, rankOf(post, steps)]));
+  return posts.toSorted((a, b) => rank.get(a)! - rank.get(b)! || (rank.get(a) === 5 && a.deferred.localeCompare(b.deferred)) || (rank.get(a) === -1 && a.due!.at.localeCompare(b.due!.at)) || dateOf(b).localeCompare(dateOf(a)) || byName(a, b));
+}
+/** What stays in here by when it was begun: a diary is not shuffled by reading it again. */
+export const byDay = (posts: readonly Post[]): Post[] => posts.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt) || byName(a, b));
+
+/** Han text is counted by the character, the rest by the word. */
+export const lengthOf = (n: number, lang: string) => (/^(?:zh|ja)/u.test(lang) ? t('{n} character|{n} characters', { n }) : t('{n} word|{n} words', { n }));
+
+/** What an author looks like: as they do here, when they are one of those who sign in. */
+export function Face({ of, size = 20 }: { of: Pick<Author, 'id' | 'person' | 'avatar'>; size?: number }) {
+  return <Portrait look={authorLook(of, useWorld().library.faces ?? {})} size={size} />;
+}
+
+/** A name on the left, what can be set on the right. */
+export function Row({ icon, name, field, children }: { icon?: IconName; name: string; field?: string; children: React.ReactNode }) {
+  return <div className="prop" data-field={field}><span className="prop-name">{icon && <Icon name={icon} />}<span>{name}</span></span><div className="prop-value">{children}</div></div>;
+}
+
+export type Standing = Stage | 'deferred' | 'due' | 'live' | 'news' | 'going' | 'trouble' | 'archived';
+export const STATE_NAMES: Record<Standing, string> = {
+  idea: t('Idea'), writing: t('Writing@stage'), revising: t('Revising'), ready: t('Ready'), deferred: t('Deferred'), due: t('Scheduled'), live: t('Live'), news: t('Unpublished changes'), going: t('Going live'), trouble: t('Did not go live'), archived: t('Archived'),
+};
+
+/** Until when something is out of the way, or was. */
+export const untilWords = (deferred: string): string => (deferred === 'someday' ? t('Deferred')
+  : deferred === dayOf() ? t('Deferred until today') : t('Deferred until {day}', { day: day(`${deferred}T00:00`) }));
+
+/** What it is called when it is at that point. What goes nowhere is not ready for anything, only done. */
+export const stageName = (stage: Stage, { kind }: Pick<Space, 'kind'>) => (stage === 'ready' && kind === 'notes' ? t('Done@stage') : STATE_NAMES[stage]);
+
+/** How far along a post is, or once it is out how it stands with its readers, in one word. */
+export function useStanding(post: Post): Standing {
+  const today = useToday();
+  const news = useNews(post);
+  const release = useLastRelease(post.id);
+  const room = useRoom(post);
+  if (post.archivedAt) return 'archived';
+  if (release && post.live?.release === release.id) {
+    if (release.state === 'sent') return 'going';
+    if (release.state === 'failed' || release.state === 'late') return 'trouble';
+  }
+  if (post.due) return post.due.trouble ? 'trouble' : 'due';
+  // Only what is to go out can be put off, and only where that is said is it said how far along something is.
+  if (!post.live) return room.kind === 'site' && isDeferred(post, today) ? 'deferred' : hasSteps(room) ? post.stage : 'writing';
+  return news ? 'news' : 'live';
+}
+
+/** How much of its ring is filled, in quarters. */
+const FULL: Partial<Record<Standing, number>> = { writing: 2, revising: 3, ready: 4 };
+
+export function Dot({ state }: { state: Standing }) {
+  return (
+    <svg className="dot" data-state={state} viewBox="0 0 14 14" width="14" height="14" role="img" aria-label={STATE_NAMES[state]}>
+      <circle cx="7" cy="7" r="5.25" />
+      {FULL[state] && <circle cx="7" cy="7" r="1.5" pathLength="4" strokeDasharray={`${FULL[state]} 4`} className="dot-pie" />}
+      {state === 'deferred' && <path d="M7 4.2V7l1.900 1.300" />}
+      {state === 'due' && <path d="M7 9.700V4.500M4.800 6.600 7 4.400l2.200 2.200" />}
+      {state === 'archived' && <path d="M4.800 7h4.400" />}
+      {state === 'live' && <path d="m4.6 7.2 1.7 1.7 3.2-3.6" />}
+      {(state === 'news' || state === 'trouble') && <circle cx="7" cy="7" r="2" className="dot-in" />}
+    </svg>
+  );
+}
+
+export function PostDot({ post }: { post: Post }) {
+  const standing = useStanding(post);
+  const room = useRoom(post);
+  return tellsState(room) ? <Dot state={standing} /> : <Icon name="posts" />;
+}
+
+/** The same in a word. Only a draft whose day has come says so. */
+export function useStandingWords(post: Post): string {
+  const standing = useStanding(post);
+  const room = useRoom(post);
+  const back = isBack(post, useToday()) && room.kind === 'site';
+  if (post.due) return post.due.trouble ? t('Did not go out on time') : t('Goes out {when}', { when: moment(post.due.at) });
+  if (back || standing === 'deferred') return untilWords(post.deferred);
+  if (standing === 'writing' && !hasSteps(room)) return t('Draft');
+  return STAGES.includes(standing as Stage) ? stageName(standing as Stage, room) : STATE_NAMES[standing];
+}
+
+/** A one-line field that keeps what is typed to itself until it is done. */
+export function Line({ value, onSave, label, placeholder, prefix, lang, check, autoFocus, onLeave, ref }: {
+  value: string;
+  onSave: (value: string) => void;
+  label: string;
+  placeholder?: string;
+  prefix?: string;
+  lang?: string;
+  /** Says what is wrong with it, or gives it back as it should be. */
+  check?: (value: string) => { bad: string } | { good: string };
+  autoFocus?: boolean;
+  /** Done with, saved or not. */
+  onLeave?: () => void;
+  ref?: React.Ref<HTMLInputElement>;
+}) {
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const [bad, setBad] = React.useState<string | null>(null);
+  const save = () => {
+    if (draft === null) { onLeave?.(); return; }
+    const checked = check ? check(draft.trim()) : { good: draft.trim() };
+    if ('bad' in checked) {
+      setBad(checked.bad);
+      return;
+    }
+    if (checked.good !== value) onSave(checked.good);
+    setDraft(null);
+    onLeave?.();
+  };
+  return (
+    <span className="line" data-bad={bad ? '' : undefined}>
+      {prefix && <span className="line-prefix">{prefix}</span>}
+      <input
+        ref={ref}
+        value={draft ?? value}
+        aria-label={label}
+        aria-invalid={bad ? true : undefined}
+        placeholder={placeholder}
+        lang={lang}
+        spellCheck={false}
+        autoComplete="off" data-1p-ignore=""
+        autoFocus={autoFocus}
+        onChange={(event) => { setBad(null); setDraft(event.target.value); }}
+        onBlur={save}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === 'Enter') event.currentTarget.blur();
+          if (event.key === 'Escape' && draft !== null) {
+            event.stopPropagation();
+            setBad(null);
+            setDraft(null);
+          }
+        }}
+      />
+      {bad && <span className="line-bad" role="alert">{bad}</span>}
+    </span>
+  );
+}
+
+export { FIELD_NAMES } from './names.ts';
+
+/** Where a place in a line is after others wrote in it. */
+function follow(was: string, now: string, at: number): number {
+  let start = 0;
+  while (start < was.length && was[start] === now[start]) start += 1;
+  if (at <= start) return at;
+  let end = 0;
+  while (end < was.length - start && end < now.length - start && was[was.length - 1 - end] === now[now.length - 1 - end]) end += 1;
+  return Math.max(start, at >= was.length - end ? at + now.length - was.length : now.length - end);
+}
+
+/** Text that grows with what is in it and is saved as it is typed. */
+export function Area({ value, onChange, label, placeholder, lang, className = '', lines, fixed, onDown, onBlur, ref }: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  placeholder?: string;
+  lang?: string;
+  className?: string;
+  /** Can go over more than one. */
+  lines?: boolean;
+  /** Only to be read. */
+  fixed?: boolean;
+  /** Enter, or ↓ from the end: on to whatever comes next. */
+  onDown?: () => void;
+  onBlur?: () => void;
+  ref?: React.RefObject<HTMLTextAreaElement | null>;
+}) {
+  const own = React.useRef<HTMLTextAreaElement>(null);
+  const field = ref ?? own;
+  const composing = React.useRef(false);
+  /** What stood here when the composing began. */
+  const from = React.useRef(value);
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const shown = draft ?? value;
+  // Somebody else may write in it too, and must not take the caret along.
+  const caret = React.useRef({ text: value, start: 0, end: 0 });
+  const note = (element: HTMLTextAreaElement) => { caret.current = { text: element.value, start: element.selectionStart, end: element.selectionEnd }; };
+  React.useLayoutEffect(() => {
+    const [element, { text, start, end }] = [field.current, caret.current];
+    if (!element || text === shown) return;
+    if (document.activeElement === element) element.setSelectionRange(follow(text, shown, start), follow(text, shown, end));
+    note(element);
+  }, [shown, field]);
+  React.useLayoutEffect(() => {
+    const element = field.current;
+    if (!element || CSS.supports('field-sizing', 'content')) return;
+    const fit = () => {
+      element.style.height = 'auto';
+      element.style.height = `${element.scrollHeight}px`;
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(element.parentElement!);
+    return () => watch.disconnect();
+  }, [shown, field]);
+  const clean = (text: string) => (lines ? text : text.replace(/\s*\n\s*/gu, ' '));
+  return (
+    <textarea
+      ref={field}
+      rows={1}
+      lang={lang}
+      // It goes by the first letter, whatever language the post says it is in.
+      dir="auto"
+      className={`area ${className}`}
+      data-lines={lines || undefined}
+      value={shown}
+      readOnly={fixed}
+      placeholder={placeholder}
+      aria-label={label}
+      spellCheck={prefs().spell && !lang?.startsWith('zh')}
+      // Half-typed pinyin is nobody else's business yet.
+      onCompositionStart={(event) => { composing.current = true; from.current = value; setDraft(event.currentTarget.value); }}
+      onCompositionEnd={(event) => {
+        composing.current = false;
+        setDraft(null);
+        const text = clean(event.currentTarget.value);
+        onChange(mergeText(from.current, text, value) ?? text);
+      }}
+      onSelect={(event) => note(event.currentTarget)}
+      onChange={(event) => { note(event.target); if (composing.current) setDraft(event.target.value); else onChange(clean(event.target.value)); }}
+      onBlur={onBlur}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || event.keyCode === 229 || lines) return;
+        const { selectionStart, selectionEnd, value: text } = event.currentTarget;
+        const atEnd = selectionStart === text.length && selectionEnd === text.length;
+        if (event.key === 'Enter' || (event.key === 'ArrowDown' && atEnd && onDown)) {
+          event.preventDefault();
+          onDown?.();
+        }
+      }}
+    />
+  );
+}
+
+export { Segments as Tabs };
+
+export type Level = Permission;
+/** What an agent may do. */
+export const MAY: Record<Level, string> = { read: t('Read@may'), suggest: t('Suggest@may'), write: t('Edit@may'), publish: t('Full@may') };
+/** None is lit when it is something in between. */
+export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; names?: Record<Level, string>; onChange: (level: Level) => void }) =>
+  <Segments label={t('Permission')} className="levels" value={value} options={Object.entries(names) as [Level, string][]} onChange={onChange} />;
+
+// --- Rows of settings ------------------------------------------------------------
+
+export { Choose, Group, SetRow } from '#ui/Rows.tsx';
+
+/** Any of several, behind a button that says which. The menu stays while they are ticked. `always`: what is among them in any case. */
+export function ChooseAny<Id extends string>({ label, on, options, always, onChange }: {
+  label: string;
+  on: Readonly<Record<Id, boolean>>;
+  options: readonly (readonly [Id, string, IconName])[];
+  /** What is there whatever is ticked. */
+  always?: string;
+  onChange: (id: Id, on: boolean) => void;
+}) {
+  // The first name begins the line, and the others are in the middle of it.
+  const [first, ...more] = [...(always ? [always] : []), ...options.filter(([id]) => on[id]).map(([, name]) => name)];
+  const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : first === undefined ? t('Off') : more.length > 2 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => name.toLowerCase())]);
+  return (
+    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" size={12} /></Button>}>
+      {() => <Menu many onDone={() => {}} items={options.map(([id, name, icon]) => ({ id: `is-${id}`, label: name, icon, checked: on[id], run: () => onChange(id, !on[id]) }))} />}
+    </Pop>
+  );
+}
+
+/** In place of what the server was asked and did not say. Without a network it comes by itself later. */
+export function NoAnswer({ to: asked }: { to: Pick<UseQueryResult, 'data' | 'isError' | 'isPaused' | 'refetch'> }) {
+  if (asked.data !== undefined || !(asked.isPaused || asked.isError)) return null;
+  return <p className="set-note set-none">{asked.isPaused ? t('Offline') : <>{t('Did not load')}<Button kind="plain" onClick={() => void asked.refetch()}>{t('Try again')}</Button></>}</p>;
+}
+
+export function Copied({ name, text }: { name: string; text: string }) {
+  return (
+    <div className="set-copy">
+      <span>{name}</span>
+      <code>{text}</code>
+      <Button icon="copy" label={t('Copy {name}', { name })} onClick={() => void navigator.clipboard.writeText(text).then(() => say(t('Copied')))} />
+    </div>
+  );
+}

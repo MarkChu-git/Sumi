@@ -1,0 +1,29 @@
+// The demo as a public site. In production it runs from a build of its own that
+// lies in this folder too, so that it finds the posts beside it.
+
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { configFrom } from '#core/server/config.ts';
+import { DATA, pagesFrom } from '#core/server/machine.ts';
+import { shared } from './share.ts';
+import { elsewhere, onlyTo } from './elsewhere.ts';
+import { Visitors } from './visitors.ts';
+import { endWhenStuck } from './watch.ts';
+
+const folder = join(DATA, 'visitors-demo');
+mkdirSync(folder, { recursive: true });
+// Nothing of the environment but where it stands: no keys, no buckets.
+const { ORIGIN, PORT, ADDRESS_HEADER } = process.env;
+const config = configFrom({}, { ORIGIN, PORT });
+// Songs, the names of models, and what is behind a DOI.
+let visitors: Visitors | null = null;
+onlyTo(['itunes.apple.com', 'models.dev', 'doi.org', 'api.crossref.org', 'data.crosscite.org'], elsewhere, async (address) => await visitors?.look(address) ?? null);
+visitors = await Visitors.start(folder, config, shared(pagesFrom(join(import.meta.dir, '../dist')), config.origin), { addressIn: ADDRESS_HEADER || null });
+const server = visitors.serve(config.port);
+setInterval(() => visitors.sweep(), 5 * 60_000);
+setInterval(() => void visitors.keepTime(), 1000);
+endWhenStuck();
+console.log(`The demo is on ${config.origin} (port ${server.port}), with ${visitors.count} visitors`);
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { void server.stop(true); visitors.stop(); process.exit(0); });

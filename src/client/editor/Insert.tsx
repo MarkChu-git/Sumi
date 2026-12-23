@@ -1,0 +1,161 @@
+// What stands beside a line: the + with all that `/` offers, for whoever does
+// not know about `/`, and the handle that drags the block or opens its menu.
+
+import type { Editor } from '@tiptap/core';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import * as React from 'react';
+
+import { t } from '#core/shared/words.ts';
+import { openMenu } from '#ui/Over.tsx';
+import { Button, Menu, Pop, useLatest, type MenuItem } from '../ui/ui.tsx';
+import { blockMenu, isTexty } from './menu.ts';
+import type { SlashItem } from './Slash.tsx';
+
+interface Place { pos: number; top: number }
+
+/** The block of the text that a height falls in, and where its first line stands. */
+function placeOf(editor: Editor, pos: number, host: HTMLElement): Place | null {
+  const dom = editor.view.nodeDOM(pos);
+  if (!(dom instanceof HTMLElement)) return null;
+  const box = dom.getBoundingClientRect();
+  const { lineHeight, paddingTop } = getComputedStyle(dom);
+  // The middle of the first line; of a picture, its upper edge.
+  const line = editor.state.doc.nodeAt(pos)?.isTextblock && dom.tagName !== 'FIGURE' ? Number.parseFloat(lineHeight) || 28 : 28;
+  return { pos, top: Math.round(box.top - host.getBoundingClientRect().top + Number.parseFloat(paddingTop) + line / 2) };
+}
+
+function blockAt(editor: Editor, y: number): number | null {
+  let found: number | null = null;
+  editor.state.doc.forEach((_node, pos) => {
+    const dom = editor.view.nodeDOM(pos);
+    if (dom instanceof HTMLElement && dom.getBoundingClientRect().top - 8 <= y) found = pos;
+  });
+  return found;
+}
+
+/** `bare`: without the buttons. The menu of a block is still there. */
+export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor: Editor; bare?: boolean; onKeep?: () => void; items: SlashItem[]; host: React.RefObject<HTMLElement | null>; scroller: HTMLElement | null }) {
+  const [place, setPlace] = React.useState<Place | null>(null);
+  const [open, setOpen] = React.useState(false);
+  const [held, setHeld] = React.useState<MenuItem[] | null>(null);
+  const pointed = React.useRef<number | null>(null);
+
+  const look = useLatest(() => {
+    if (open || held || !host.current) return;
+    const { $from, empty } = editor.state.selection;
+    const blank = empty && $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0;
+    // The empty line being written on, before whatever the pointer rests on.
+    const pos = blank && editor.isFocused ? $from.before() : pointed.current;
+    setPlace((before) => {
+      const next = pos === null || pos >= editor.state.doc.content.size ? null : placeOf(editor, pos, host.current!);
+      return before?.pos === next?.pos && before?.top === next?.top ? before : next;
+    });
+  });
+
+  React.useEffect(() => {
+    const element = host.current!;
+    const over = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      // On its way to a button the pointer may stray over another block's height.
+      if ((event.target as Element).closest('.ed-insert')) return;
+      const { top, bottom } = element.getBoundingClientRect();
+      pointed.current = event.clientY < top - 8 || event.clientY > bottom ? null : blockAt(editor, event.clientY);
+      look();
+    };
+    const away = () => { pointed.current = null; look(); };
+    // The whole width of the page: the buttons stand outside the text.
+    const field = scroller ?? element;
+    field.addEventListener('pointermove', over);
+    /** Text keeps the browser's own menu, with its spelling and its paste. */
+    const menu = (event: MouseEvent) => {
+      const pos = blockAt(editor, event.clientY);
+      const node = pos === null ? null : editor.state.doc.nodeAt(pos);
+      if (node && !isTexty(node) && !(event.target as Element).closest('input, textarea, a[href]') && (editor.state.selection.empty || editor.state.selection instanceof NodeSelection)) openMenu(event, blockMenu(editor, pos!, onKeep));
+    };
+    element.addEventListener('contextmenu', menu);
+    field.addEventListener('pointerleave', away);
+    editor.on('transaction', look);
+    editor.on('focus', look);
+    editor.on('blur', look);
+    const watch = new ResizeObserver(look);
+    watch.observe(element);
+    look();
+    return () => {
+      field.removeEventListener('pointermove', over);
+      field.removeEventListener('pointerleave', away);
+      element.removeEventListener('contextmenu', menu);
+      editor.off('transaction', look);
+      editor.off('focus', look);
+      editor.off('blur', look);
+      watch.disconnect();
+    };
+  }, [editor, host, scroller, look]);
+
+  const run = (item: SlashItem) => {
+    const node = place && editor.state.doc.nodeAt(place.pos);
+    if (!node) return;
+    const { tr } = editor.state;
+    if (node.isTextblock && !(item.turns && node.content.size)) tr.setSelection(TextSelection.create(tr.doc, place.pos + 1 + node.content.size));
+    else if (node.isAtom && !item.turns) tr.setSelection(NodeSelection.create(tr.doc, place.pos));
+    else {
+      // An empty line of its own, for what turns the line it is on into something.
+      const after = place.pos + node.nodeSize;
+      tr.insert(after, editor.schema.nodes.paragraph!.create());
+      tr.setSelection(TextSelection.create(tr.doc, after + 1));
+    }
+    editor.view.dispatch(tr);
+    editor.view.focus();
+    item.run(editor);
+  };
+
+  const drag = (event: React.DragEvent) => {
+    const { view } = editor;
+    const dom = place && view.nodeDOM(place.pos);
+    if (!(dom instanceof HTMLElement)) return;
+    const node = editor.state.doc.nodeAt(place!.pos)!;
+    // The whole block, whatever its text: that is what the drop has to move.
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, place!.pos)));
+    const slice = view.state.selection.content();
+    const { dom: copy, text } = view.serializeForClipboard(slice);
+    event.dataTransfer.clearData();
+    event.dataTransfer.setData('text/html', copy.innerHTML);
+    event.dataTransfer.setData('text/plain', text || node.textContent);
+    event.dataTransfer.effectAllowed = 'copyMove';
+    const box = dom.getBoundingClientRect();
+    event.dataTransfer.setDragImage(dom, 0, Math.min(event.clientY - box.top, 40));
+    view.dragging = { slice, move: true };
+  };
+
+  if (bare || (!place && !open && !held)) return null;
+  return (
+    <div className="ed-insert" data-fold={(place && editor.state.doc.nodeAt(place.pos)?.type.name === 'toggle') || undefined} style={{ top: place?.top }}>
+      <Pop
+        label={t('Insert')}
+        open={open}
+        onOpen={(next) => { setOpen(next); if (!next) requestAnimationFrame(look); }}
+        // The caret stays where it is until something is chosen.
+        button={(props) => <Button icon="plus" label={t('Insert here')} onMouseDown={(event) => event.preventDefault()} {...props} />}
+      >
+        {(close) => <Menu items={items.map((item) => ({ id: item.id, label: item.label, icon: item.icon, hint: item.hint, apart: item.apart, run: () => run(item) }))} onDone={close} />}
+      </Pop>
+      <Pop
+        label={t('Block')}
+        open={held !== null}
+        onOpen={(next) => { setHeld(next && place ? blockMenu(editor, place.pos, onKeep) : null); if (!next) requestAnimationFrame(look); }}
+        button={(props) => (
+          <Button
+            icon="grip"
+            className="ed-grip"
+            label={t('Drag to move, click for more')}
+            draggable
+            onDragStart={drag}
+            onDragEnd={() => { editor.view.dragging = null; if (place) editor.view.focus(); }}
+            {...props}
+          />
+        )}
+      >
+        {(close) => <Menu items={held ?? []} onDone={close} />}
+      </Pop>
+    </div>
+  );
+}

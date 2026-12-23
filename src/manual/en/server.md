@@ -1,0 +1,66 @@
+# Running it
+
+What to know once Inkstone runs. How to get there is under [Installing Inkstone](install.md).
+
+## Backups
+
+**With Docker** everything is in the `/data` volume: the database, the files in `media/`, and whole copies of the database in `backups/`: one a day for the last 14 days, unless you choose otherwise under **Settings, Data**. A copy on the same disk does not help when the disk fails: [add a cloud drive](backups.md#add-a-drive), or copy that folder to another machine regularly.
+
+A copy can be [gone back to](backups.md#go-back) from the settings. When Inkstone does not start any more, stop it, put the copy in the place of `inkstone.db`, delete `inkstone.db-wal` and `inkstone.db-shm` if they are there, and start it again.
+
+**On Cloudflare** the database can be taken back to any moment of the last 30 days.
+
+On both, **Settings, Data** gives you everything as files. The data folder holds keys, so keep every copy of it to yourself.
+
+## Update
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+If the first line says that it was denied, there is no finished image yet, and Docker built yours from the source. Then it is `docker compose up -d --build` alone.
+
+On Cloudflare it is `git pull`, `bun install` and `bun run deploy`. Make a backup first.
+
+**Settings, Data** says at its end which version runs, and when a newer one is out. When you open that page, the server looks at the [releases](https://github.com/TuuHub/inkstone/releases) on GitHub, once a day at most, and tells them nothing of your library. `UPDATES=off` stops that. To hear of a new version by mail, choose **Watch, Custom, Releases** on GitHub.
+
+## Move to another address
+
+Change `ORIGIN` in `.env` and run `docker compose up -d`, or in `wrangler.jsonc` and deploy. Pictures, faces and links between posts get the new address by themselves. Passkeys belong to the old one: [sign in with a link](account.md#locked-out) and add a new one.
+
+## Move to another server
+
+With a cloud drive, [start again from there](backups.md#start-again-on-another-server). Without one, take the whole folder along. On the old server:
+
+```sh
+docker compose stop
+docker compose cp inkstone:/data inkstone-data
+```
+
+Bring `inkstone-data`, `compose.yaml` and `.env` to the new one, and run this beside them:
+
+```sh
+docker compose create
+docker compose cp inkstone-data/. inkstone:/data
+docker compose run --rm --user root inkstone chown -R bun:bun /data
+docker compose up -d
+```
+
+The third line lets Inkstone write to what was copied. Everybody signs in as before. Leave the old one off, and delete `inkstone-data` once the new one runs.
+
+## Settings from outside
+
+All of these are optional. On Cloudflare they are vars and secrets.
+
+| Variable | What it is for |
+| --- | --- |
+| `UNSPLASH_ACCESS_KEY` | Search for pictures on Unsplash |
+| `ASK_URL`, `ASK_KEY`, `ASK_MODEL` | A model that answers in the writing help. Any service with an OpenAI-style chat address. |
+| `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
+| `UPDATES` | `off`: never look for a [newer version](#update) |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A [bucket](storage.md) from the start. `S3_REGION`, `S3_PREFIX` and `S3_PUBLIC_URL` if you need them. |
+
+With Docker, a variable that is not in `compose.yaml` yet has to be added there under `environment`. The values of those that are go into `.env`.
+
+A bucket connected in the app goes before one set here.

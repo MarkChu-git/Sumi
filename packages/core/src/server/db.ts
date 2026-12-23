@@ -1,0 +1,450 @@
+// The tables, and the little that the rest asks of a database. Whether that is
+// a file on a machine or the storage of an object at the edge is not its business.
+
+export interface Query<Row, Given extends unknown[]> {
+  all(...given: Given): Row[];
+  get(...given: Given): Row | null;
+  run(...given: Given): { changes: number };
+}
+
+export interface Database {
+  query<Row = unknown, Given extends unknown[] = unknown[]>(sql: string): Query<Row, Given>;
+  /** All of it, or none. */
+  transaction<Result>(work: () => Result): () => Result;
+  exec(sql: string): unknown;
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS records (
+  model TEXT NOT NULL,
+  id TEXT NOT NULL,
+  fields TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (model, id)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS about (id TEXT NOT NULL) STRICT;
+INSERT INTO about (id) SELECT lower(hex(randomblob(8))) WHERE NOT EXISTS (SELECT 1 FROM about);
+
+/* Each start of the server, and how far the log and the texts were by then. A
+   page that knows of more than its last start allows, or of a start that is
+   not here, has seen a future this copy was put back from. */
+CREATE TABLE IF NOT EXISTS runs (
+  n INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  sync INTEGER NOT NULL,
+  rev INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS log (
+  sync INTEGER PRIMARY KEY AUTOINCREMENT,
+  tx TEXT UNIQUE,
+  model TEXT NOT NULL,
+  record TEXT NOT NULL,
+  op TEXT NOT NULL,
+  fields TEXT NOT NULL,
+  by TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS body_updates (
+  rev INTEGER PRIMARY KEY AUTOINCREMENT,
+  body TEXT NOT NULL,
+  data BLOB NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS body_updates_body ON body_updates (body, rev);
+
+CREATE TABLE IF NOT EXISTS bodies (
+  body TEXT PRIMARY KEY,
+  rev INTEGER NOT NULL,
+  state BLOB NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS versions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  body TEXT NOT NULL,
+  title TEXT NOT NULL,
+  state BLOB NOT NULL,
+  /** Whose writing came next, which is what this version undoes. */
+  before TEXT NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS versions_body ON versions (body, id);
+
+CREATE TABLE IF NOT EXISTS agent_edits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  post TEXT NOT NULL,
+  body TEXT,
+  before BLOB,
+  data BLOB,
+  fields TEXT,
+  by TEXT NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
+/* What readers get: the post as it stood when it was sent out. */
+CREATE TABLE IF NOT EXISTS published (
+  post TEXT PRIMARY KEY,
+  space TEXT NOT NULL DEFAULT 'default',
+  release TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  content TEXT NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
+/* Posts that were deleted, with what was said beside them, as they stood in records.
+   Their texts and versions stay where they are. Under top is the one it was deleted with, or itself. */
+CREATE TABLE IF NOT EXISTS trash (
+  model TEXT NOT NULL,
+  id TEXT NOT NULL,
+  fields TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  top TEXT NOT NULL,
+  by TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (model, id)
+) STRICT;
+
+/* Changes that came to a post after it was deleted. The log does not have them, as nobody was told,
+   but one that is sent once more must not be made once more. */
+CREATE TABLE IF NOT EXISTS late (
+  tx TEXT PRIMARY KEY,
+  post TEXT NOT NULL,
+  fields TEXT NOT NULL,
+  sent TEXT
+) STRICT;
+
+/* The addresses posts went out under, also those they no longer have. */
+CREATE TABLE IF NOT EXISTS addresses (
+  space TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  post TEXT NOT NULL,
+  PRIMARY KEY (space, slug)
+) STRICT;
+CREATE INDEX IF NOT EXISTS addresses_post ON addresses (post);
+
+/* How a site is told, and what it is known by. */
+CREATE TABLE IF NOT EXISTS sites (
+  space TEXT PRIMARY KEY,
+  hook TEXT,
+  key TEXT
+) STRICT;
+
+/* Whoever is told when a post of a site is out, and what they have not heard yet. */
+CREATE TABLE IF NOT EXISTS listeners (
+  id TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  url TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  owned INTEGER NOT NULL DEFAULT 0,
+  told_at TEXT,
+  trouble TEXT
+) STRICT;
+CREATE TABLE IF NOT EXISTS notices (
+  id TEXT PRIMARY KEY,
+  listener TEXT NOT NULL,
+  said TEXT NOT NULL
+) STRICT;
+
+/* The pages a site built from files was given, each by the post it shows. */
+CREATE TABLE IF NOT EXISTS filed (
+  space TEXT NOT NULL,
+  path TEXT NOT NULL,
+  post TEXT NOT NULL,
+  /* Of what was put there, to tell when somebody else has changed it. */
+  hash TEXT NOT NULL,
+  PRIMARY KEY (space, path)
+) STRICT;
+
+/* Buckets that files lie in, or did. New ones go to the one in use, if any. */
+CREATE TABLE IF NOT EXISTS buckets (
+  id TEXT PRIMARY KEY,
+  address TEXT NOT NULL,
+  region TEXT NOT NULL,
+  prefix TEXT NOT NULL,
+  key TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  public TEXT NOT NULL,
+  used INTEGER NOT NULL
+) STRICT;
+
+/* Pictures, sound and film: how large each is and where it lies. */
+CREATE TABLE IF NOT EXISTS files (
+  name TEXT PRIMARY KEY,
+  size INTEGER NOT NULL,
+  place TEXT NOT NULL
+) STRICT;
+
+/* A picture in a few dozen points, to stand in its place until it is there. */
+CREATE TABLE IF NOT EXISTS previews (
+  name TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  bytes BLOB NOT NULL
+) STRICT;
+
+/* A text as an agent last had it before it, block by block. */
+CREATE TABLE IF NOT EXISTS seen (
+  agent TEXT NOT NULL,
+  body TEXT NOT NULL,
+  version TEXT NOT NULL,
+  blocks TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (agent, body, version)
+) STRICT;
+
+/* What was written for one place in a text, made into a page of its own. */
+CREATE TABLE IF NOT EXISTS widgets (
+  name TEXT PRIMARY KEY,
+  page TEXT NOT NULL,
+  title TEXT NOT NULL,
+  notes TEXT NOT NULL,
+  /** How tall it is at each of a few widths. */
+  sizes TEXT
+) STRICT;
+
+/* Reading out: what was chosen, and whose keys there are. Those are left out of every copy. */
+CREATE TABLE IF NOT EXISTS speech (choice TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS speech_keys (
+  maker TEXT PRIMARY KEY,
+  key TEXT NOT NULL
+) STRICT;
+
+/* Which models each maker offers, as it said last. */
+CREATE TABLE IF NOT EXISTS speech_models (
+  maker TEXT PRIMARY KEY,
+  names TEXT NOT NULL,
+  at INTEGER NOT NULL
+) STRICT;
+
+/* The latest release of Inkstone, as it was found last. One at most. */
+CREATE TABLE IF NOT EXISTS newest (
+  version TEXT NOT NULL,
+  url TEXT NOT NULL,
+  at INTEGER NOT NULL
+) STRICT;
+
+/* One stretch of a text as it was read out, under all that it was made of. */
+CREATE TABLE IF NOT EXISTS speech_takes (
+  key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  seconds REAL NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
+/* Lines that were read out to hear how it sounds. */
+CREATE TABLE IF NOT EXISTS speech_tries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  take TEXT NOT NULL,
+  text TEXT NOT NULL,
+  voice TEXT NOT NULL,
+  style TEXT NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
+/* How a text is to be read, stretch by stretch. */
+CREATE TABLE IF NOT EXISTS speech_plans (
+  body TEXT PRIMARY KEY,
+  plan TEXT NOT NULL
+) STRICT;
+
+/* All of a text in one file, and from when to when each stretch is heard. */
+CREATE TABLE IF NOT EXISTS speech_wholes (
+  key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  seconds REAL NOT NULL,
+  parts TEXT NOT NULL
+) STRICT;
+
+/* What was made, and for how many dollars, where that is known. */
+CREATE TABLE IF NOT EXISTS speech_spent (
+  at TEXT NOT NULL,
+  by TEXT NOT NULL,
+  body TEXT,
+  seconds REAL NOT NULL,
+  cost REAL
+) STRICT;
+CREATE INDEX IF NOT EXISTS speech_spent_at ON speech_spent (at);
+
+/* Songs that were looked up, so that a post can go out while their catalogue is away. */
+CREATE TABLE IF NOT EXISTS songs (
+  key TEXT PRIMARY KEY,
+  song TEXT NOT NULL,
+  at INTEGER NOT NULL
+) STRICT;
+
+/* Whoever signs in. The first of them is "owner", which is also how the log names them. */
+CREATE TABLE IF NOT EXISTS people (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password TEXT,
+  created_at TEXT NOT NULL,
+  /* What they look like: shared/face/address.ts. Empty is for People to settle. */
+  avatar TEXT,
+  /* As for agents. */
+  may TEXT NOT NULL DEFAULT 'publish',
+  without TEXT,
+  spaces TEXT,
+  /* What was shared with them one by one: shared/may.ts. */
+  places TEXT,
+  /* Whether they may put something to agents that see more than they do. */
+  agents INTEGER NOT NULL DEFAULT 0,
+  /* Not before they have said who they are. */
+  met INTEGER NOT NULL DEFAULT 1,
+  /* How far the log was when what they may see last changed: a copy from before then is not theirs any more. */
+  let_in INTEGER NOT NULL DEFAULT 0,
+  /* They are gone, but what they wrote still says who it was. */
+  left_at TEXT
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS sessions (
+  hash TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS links (
+  hash TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* How each of them likes it here: shared/prefs.ts. */
+CREATE TABLE IF NOT EXISTS prefs (
+  person TEXT PRIMARY KEY,
+  kept TEXT NOT NULL
+) STRICT;
+
+/* Ways to look at a post that is not out yet. */
+CREATE TABLE IF NOT EXISTS drafts (
+  hash TEXT PRIMARY KEY,
+  post TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS passkeys (
+  id TEXT PRIMARY KEY,
+  public_key BLOB NOT NULL,
+  counter INTEGER NOT NULL,
+  transports TEXT NOT NULL,
+  created_at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS agents (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  hash TEXT NOT NULL UNIQUE,
+  may TEXT NOT NULL,
+  /* A list, or nothing for all of them. */
+  spaces TEXT,
+  created_at TEXT NOT NULL,
+  seen_at TEXT
+) STRICT;
+
+/* What an agent asked to do and waits for the owner's word, and what came of it. */
+CREATE TABLE IF NOT EXISTS wants (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL,
+  tool TEXT NOT NULL,
+  input TEXT NOT NULL,
+  /* The one it is about, if it is about one. */
+  post TEXT,
+  at INTEGER NOT NULL,
+  /* waits, doing, done, failed or no */
+  state TEXT NOT NULL DEFAULT 'waits',
+  said TEXT,
+  said_at INTEGER,
+  heard_at INTEGER
+) STRICT;
+
+/* What a script asked for with a key of its own, so that the same request sent again counts once. */
+CREATE TABLE IF NOT EXISTS once (
+  agent TEXT NOT NULL,
+  key TEXT NOT NULL,
+  asked TEXT NOT NULL,
+  said TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (agent, key)
+) STRICT;
+
+/* Where an agent can fetch all it may read, for a while. */
+CREATE TABLE IF NOT EXISTS takeouts (
+  hash TEXT PRIMARY KEY,
+  agent TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* Where an agent wants to be told of something, and how far it has been told. */
+CREATE TABLE IF NOT EXISTS hooks (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL,
+  name TEXT NOT NULL,
+  wanted TEXT NOT NULL,
+  url TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  told INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* Whoever said something on a note they had a link to. */
+CREATE TABLE IF NOT EXISTS guests (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+) STRICT;
+
+/* Apps that introduced themselves, so that an agent can be let in with a click. */
+CREATE TABLE IF NOT EXISTS oauth_clients (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  redirects TEXT NOT NULL,
+  created_at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS oauth_tokens (
+  hash TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  client TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+`;
+
+/** What a table made by an earlier version lacks. */
+const SINCE: Record<string, Record<string, string>> = {
+  // How often the whole of it is copied, and how many copies stay.
+  about: { home: 'TEXT', copies: 'TEXT' },
+  sessions: { device: "TEXT NOT NULL DEFAULT ''", created_at: 'TEXT', seen_at: 'TEXT', person: "TEXT NOT NULL DEFAULT 'owner'" },
+  links: { person: "TEXT NOT NULL DEFAULT 'owner'" },
+  passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
+  people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT', places: 'TEXT', agents: 'INTEGER NOT NULL DEFAULT 0', met: 'INTEGER NOT NULL DEFAULT 1' },
+  agents: { spaces: 'TEXT', without: 'TEXT', asks: 'TEXT' },
+  // What it was for, in the agent's words.
+  agent_edits: { why: "TEXT NOT NULL DEFAULT ''" },
+  published: { space: "TEXT NOT NULL DEFAULT 'default'" },
+  // at: when it was last put here. lean: whether it was made smaller under the name it had. 'no': that would not have helped. 'now': it was under way.
+  files: { at: 'TEXT', lean: 'TEXT' },
+  // What the change took the place of, what its writer sent where it came to something else, and what they had where that was something else.
+  log: { was: 'TEXT', sent: 'TEXT', had: 'TEXT' },
+  late: { was: 'TEXT', had: 'TEXT' },
+  // Who wrote in a text last, and when.
+  bodies: { by: 'TEXT', at: 'TEXT' },
+  body_updates: { by: 'TEXT', at: 'TEXT' },
+  // The keys that open, for a while also those before the last one.
+  // And a repository, its key, and how pages in it are written.
+  sites: { ring: 'TEXT', outlet: 'TEXT' },
+  // timed: put by only because time had passed, so that it may be thinned out later. wrote: when the last letter in it was written. packed: its state is deflated. rev: which state of the text here it is. name: what somebody called it, which keeps it for good.
+  versions: { timed: 'INTEGER', wrote: 'TEXT', packed: 'INTEGER', rev: 'INTEGER', name: 'TEXT' },
+};
+
+/** Makes what is not there yet. */
+export function prepare<Of extends Database>(db: Of): Of {
+  db.exec(SCHEMA);
+  for (const [table, columns] of Object.entries(SINCE)) {
+    const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
+    for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+  }
+  // Whatever was out before addresses were kept.
+  db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
+  return db;
+}

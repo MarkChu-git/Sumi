@@ -1,0 +1,253 @@
+// The things that can be done from more than one place.
+
+import * as React from 'react';
+
+import { below, hasSteps, isByHand, isLent, MAIN, newLangs, type Post, type PostFields } from '#core/shared/model.ts';
+import type { Ability, Permission } from '#core/shared/may.ts';
+import { t, titled } from '#core/shared/words.ts';
+import { api } from './api.ts';
+import type { World } from './library.tsx';
+import { prefs } from './prefs.ts';
+import { allows, publicUrl, titleOf } from './library.tsx';
+import { addressOf, go, openPost, to } from './route.ts';
+import { KEYS } from './shortcuts.ts';
+import { isNote, lastIn, moveTo, notesIn, openTo, place as put, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
+import { deferItems, stageItems } from './stage.tsx';
+import { keepAsTemplate, newAs } from './templates.ts';
+import { sure } from '#ui/Over.tsx';
+import { say, type MenuItem } from './ui/ui.tsx';
+import { canGoBack, goBackHere, remove, undoing } from './undo.ts';
+
+const failed = () => say(t('That did not work, try again'), { bad: true });
+
+/** `set.space`: the space it begins in, the first site when left out. `set.under`: the one it lies under there. Gives its id, or null where nobody may begin one. */
+export function newPost(world: World, set: Partial<PostFields> = {}): string | null {
+  const { sync } = world;
+  if (!allows(world, 'write', set.space ?? MAIN)) return null;
+  const { lang, langs } = newLangs(sync.settings);
+  const space = sync.spaces.find(({ id }) => id === (set.space ?? MAIN));
+  const note = space?.kind === 'notes';
+  const author = note ? undefined : sync.settings.authors.find(({ id }) => id === prefs().author);
+  // A note comes in the one language it is written in.
+  const post = sync.createPost({ lang, langs: note ? [] : langs, ...(author ? { authors: [author.id] } : {}), ...(space && isByHand(space) ? { order: lastIn(world, space.id, set.under) } : {}), ...set });
+  go(to.post(post));
+  return post;
+}
+
+export function archive({ sync }: World, post: Post): void {
+  sync.update('post', post.id, { archivedAt: new Date().toISOString() });
+  say(t('Archived'), { icon: 'archive', action: undoing(sync, () => sync.update('post', post.id, { archivedAt: null })) });
+}
+
+export async function copyUrl(world: World, post: Post, lang?: string): Promise<void> {
+  await navigator.clipboard.writeText(publicUrl(world, post, lang));
+  say(t('Copied'));
+}
+
+/** Readers lose the page the moment this is done, so it asks first. */
+export async function takeDown(post: Post): Promise<void> {
+  if (!await sure(t('Unpublish {title}?', { title: titled(titleOf(post)) }), t('Unpublish'), t('Readers can no longer open it. The post stays here as a draft'), t('Leave it up'))) return;
+  await api.unpublish(post.id).then(() => say(t('Unpublished')), failed);
+}
+
+export async function removePost(world: World, post: Post): Promise<void> {
+  const { sync } = world;
+  // The server keeps what readers can still see.
+  if (below(sync.posts, post.id).some(({ live }) => live)) { say(t('Unpublish what lies under it first'), { bad: true }); return; }
+  if (post.live) {
+    // Readers lose the page at once. Undo brings the post back, as a draft.
+    if (!await sure(t('Unpublish and delete {title}?', { title: titled(titleOf(post)) }), t('Delete'), t('Readers can no longer open it'))) return;
+    try {
+      await api.unpublish(post.id);
+      // The server keeps what readers can still see; it has to say first that they cannot.
+      for (let tries = 0; sync.posts.find(({ id }) => id === post.id)?.live; tries += 1) {
+        if (tries > 50) throw new Error('late');
+        await new Promise((resolve) => { window.setTimeout(resolve, 100); });
+      }
+    } catch {
+      failed();
+      return;
+    }
+  }
+  const here = openPost() === post.id;
+  if (here) go(post.keptAs ? to.templates() : post.under ? to.post(post.under) : to.shelf('all', post.space));
+  // The server takes those under it along.
+  const along = below(sync.posts, post.id).map(({ id }) => id);
+  remove(sync, 'post', post.id, {
+    along,
+    said: along.length ? t('Moved to the trash, with {n} page under it|Moved to the trash, with {n} pages under it', { n: along.length }) : post.title.trim() ? t('Moved to the trash') : undefined,
+    back: () => { if (here) go(to.post(post.id)); },
+  });
+}
+
+/** Hands a file over that was made in the page. */
+export function save(file: Blob, name: string): void {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+export const download = (address: string) => { const link = document.createElement('a'); link.href = address; link.download = ''; link.click(); };
+
+/** A post whose publish panel is to be open once its page is there. */
+let publishing: string | null = null;
+export const takePublishing = (post: string): boolean => {
+  const mine = publishing === post;
+  if (mine) publishing = null;
+  return mine;
+};
+
+export const openPublishing = (post: Post): void => { publishing = post.id; go(to.post(post.id)); };
+
+/** A thread in the margin to begin at. */
+let beginAt: { post: string; remark: string } | null = null;
+export const takeThread = (post: string): string | null => {
+  const mine = beginAt?.post === post ? beginAt.remark : null;
+  if (mine) beginAt = null;
+  return mine;
+};
+export const openAt = (post: Post, body: string, remark: string): void => {
+  beginAt = { post: post.id, remark };
+  go(to.text(post, body.split(':')[1] ?? post.lang));
+};
+
+/** And one whose title is to be picked out. */
+let naming: string | null = null;
+export const takeTitling = (post: string): boolean => {
+  const mine = naming === post;
+  if (mine) naming = null;
+  return mine;
+};
+
+/** Its title is there already, and is to be written over. */
+export const toName = (post: string): void => { naming = post; };
+
+/** What each of them takes. The others are for whoever can see the post. */
+const TAKES: Record<string, Permission | Ability> = {
+  name: 'write', undo: 'write', redo: 'write', under: 'write', move: 'write', back: 'write', status: 'write', defer: 'write', archive: 'write', pin: 'write', hide: 'write', show: 'write', down: 'publish', delete: 'delete', template: 'write',
+};
+/** What has to do with where it is, which somebody it was shared with alone is not told of. */
+const PLACED = new Set(['under', 'move', 'back', 'defer', 'archive', 'pin', 'hide', 'show', 'copy']);
+type Here = { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void; /** Left out where the text is not in sight. */ onFind?: () => void };
+
+/** Laid out here. Where that cannot be done, or a letter would be missing, the browser prints it. */
+export async function takePdf(post: Post, lang: string): Promise<void> {
+  const hush = say(t('Making the PDF…'), { stays: true });
+  const { makePdf } = await import('./paper/paper.ts');
+  const made = await makePdf(post.id, lang).catch((error: unknown) => { console.error('pdf', error); return null; });
+  hush();
+  if (made && !made.lacks) { save(new Blob([made.pdf], { type: 'application/pdf' }), `${titleOf(post, lang).replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').trim().slice(0, 80) || 'untitled'}.pdf`); return; }
+  say(t('Print to save it as a PDF'), { action: { label: t('Print'), run: () => void window.open(`/api/export/${post.id}?as=pdf&lang=${encodeURIComponent(lang)}`, '_blank') } });
+}
+
+/** As a file, in the language that is in sight. Markdown has all of them. */
+const exportItems = (post: Post, lang = post.lang): MenuItem[] => {
+  const as = (kind: string) => `/api/export/${post.id}?as=${kind}&lang=${encodeURIComponent(lang)}`;
+  return [
+    { id: 'pdf', label: 'PDF', run: () => void takePdf(post, lang) },
+    { id: 'word', label: 'Word', run: () => download(as('word')) },
+    { id: 'typst', label: 'Typst', run: () => download(as('typst')) },
+    { id: 'markdown', label: 'Markdown', run: () => download(`/api/export/${post.id}`) },
+  ];
+};
+
+/** ⌘Z for whoever has no keys, there while there is something to go back to. */
+const stepsBack = ({ sync }: World): MenuItem[] => [
+  ...(canGoBack(sync, 'undo') ? [{ id: 'undo', label: t('Undo'), icon: 'undo', run: () => goBackHere(sync, 'undo') }] satisfies MenuItem[] : []),
+  ...(canGoBack(sync, 'redo') ? [{ id: 'redo', label: t('Redo'), icon: 'redo', run: () => goBackHere(sync, 'redo') }] satisfies MenuItem[] : []),
+];
+
+/** All that can be done with a post, the same in every list and on its own page. */
+export const postMenu = (world: World, post: Post, here?: Here): MenuItem[] =>
+  itemsFor(world, post, here).filter(({ id }) => (id !== 'delete' || !post.live || allows(world, 'publish', post)) && allows(world, TAKES[id] ?? 'read', post) && !(isLent(post.space) && PLACED.has(id)));
+
+function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
+  const { sync } = world;
+  const offline = sync.status === 'offline';
+  const place = to.post(post.id);
+  const note = isNote(world, post);
+  const space = spacesOf(world).find(({ id }) => id === post.space);
+  const steps = Boolean(space && hasSteps(space));
+  const under: MenuItem[] = space && isByHand(space) ? [{ id: 'under', label: t('New page under it'), icon: 'plus', keys: KEYS.under, run: () => newPost(world, { space: post.space, under: post.id }) }] : [];
+  // Beside which it lies, where that is anybody's doing.
+  const row = space && isByHand(space) && !post.archivedAt ? notesIn(sync.posts, space.id, post.under) : [];
+  const at = row.findIndex(({ id }) => id === post.id);
+  const order: MenuItem[] = row.length < 2 ? [] : [
+    { id: 'up', label: t('Move up'), icon: 'up', disabled: at === 0, run: () => void put(world, post.id, row[at - 1]!, 'before') },
+    { id: 'lower', label: t('Move down'), icon: 'lower', disabled: at === row.length - 1, run: () => void put(world, post.id, row[at + 1]!, 'after') },
+  ];
+  const spaces = openTo(world);
+  // Readers have what is live from where it is.
+  const elsewhere: MenuItem[] = post.live || !spaces.some(({ id }) => id !== post.space) ? [] : spaces.map((space, index) => (
+    { id: space.id, label: spaceName(space), icon: React.createElement(SpaceIcon, { space }), apart: index === 0 && order.length > 0, checked: space.id === post.space, run: () => void moveTo(world, post, space) }));
+  const goes = [...order, ...elsewhere];
+  const move: MenuItem[] = !goes.length ? [] : [{ id: 'move', label: order.length ? t('Move') : t('Move to'), icon: 'folder', keys: KEYS.move, apart: true, more: goes }];
+  const name: MenuItem = { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: here?.onName ?? (() => { naming = post.id; go(place); }) };
+  if (post.keptAs) {
+    return [
+      ...(here ? [] : [
+        { id: 'edit', label: t('Open'), icon: 'posts', keys: KEYS.open, run: () => go(place) },
+        { id: 'tab', label: t('Open in new tab'), icon: 'apart', keys: KEYS.tab, run: () => void window.open(addressOf(place), '_blank') },
+      ] satisfies MenuItem[]),
+      { ...name, apart: !here },
+      ...(post.keptAs === 'template' && openTo(world).length ? [{ id: 'begin', label: t('New from this'), icon: 'compose', run: () => void newAs(world, post) }] satisfies MenuItem[] : []),
+      ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
+      ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
+      { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removePost(world, post) },
+    ];
+  }
+  const again: MenuItem = { id: 'template', label: t('Save as template'), icon: 'template', run: () => void keepAsTemplate(world, post) };
+  if (note) {
+    return [
+      ...(here ? [] : [
+        { id: 'edit', label: t('Open'), icon: 'posts', keys: KEYS.open, run: () => go(place) },
+        { id: 'tab', label: t('Open in new tab'), icon: 'apart', keys: KEYS.tab, run: () => void window.open(addressOf(place), '_blank') },
+      ] satisfies MenuItem[]),
+      { ...name, apart: !here },
+      ...under,
+      ...(here?.onFind ? [{ id: 'find', label: allows(world, 'write', post) ? t('Find@menu') : t('Find'), icon: 'search', keys: KEYS.find, tile: true, run: here.onFind }] satisfies MenuItem[] : []),
+    ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
+      { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
+      again,
+      ...(steps && !post.archivedAt ? [{ id: 'status', label: t('Status'), icon: 'done', keys: KEYS.status, apart: true, more: stageItems(world, post) }] satisfies MenuItem[] : []),
+      ...move,
+      post.archivedAt
+        ? { id: 'back', label: t('Unarchive'), icon: 'archive', keys: KEYS.archive, apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
+        : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, apart: !move.length, run: () => { archive(world, post); if (here) go(to.shelf('all', post.space)); } },
+      { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removePost(world, post) },
+    ];
+  }
+  return [
+    ...(here ? [] : [
+      { id: 'edit', label: t('Open'), icon: 'posts', keys: KEYS.open, run: () => go(place) },
+      { id: 'tab', label: t('Open in new tab'), icon: 'apart', keys: KEYS.tab, run: () => void window.open(addressOf(place), '_blank') },
+    ] satisfies MenuItem[]),
+    { ...name, apart: !here },
+    ...under,
+    { id: 'copy', label: t('Copy link'), icon: 'link', keys: KEYS.copy, disabled: !post.slug, run: () => void copyUrl(world, post, here?.lang) },
+    ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', keys: KEYS.page, run: () => void window.open(publicUrl(world, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
+    ...(here?.onFind ? [{ id: 'find', label: allows(world, 'write', post) ? t('Find@menu') : t('Find'), icon: 'search', keys: KEYS.find, tile: true, run: here.onFind }] satisfies MenuItem[] : []),
+    ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
+    { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
+    again,
+    ...(post.live || post.archivedAt ? [] : [
+      ...(steps ? [{ id: 'status', label: t('Status'), icon: 'done', keys: KEYS.status, apart: true, more: stageItems(world, post) }] satisfies MenuItem[] : []),
+      { id: 'defer', label: t('Defer'), icon: 'clock', keys: KEYS.defer, apart: !steps, more: deferItems(world, post) },
+    ] satisfies MenuItem[]),
+    { id: 'pin', label: post.featured ? t('Unpin') : t('Pin'), icon: 'pin', keys: KEYS.pin, apart: true, run: () => sync.update('post', post.id, { featured: !post.featured }) },
+    post.visibility === 'public'
+      ? { id: 'hide', label: t('Make unlisted'), icon: 'hidden', keys: KEYS.unlisted, run: () => sync.update('post', post.id, { visibility: 'unlisted' }) }
+      : { id: 'show', label: post.visibility === 'page' ? t('Make a post') : t('Make public'), icon: 'eye', keys: KEYS.unlisted, run: () => sync.update('post', post.id, { visibility: 'public' }) },
+    ...move,
+    ...(post.live
+      ? [{ id: 'down', label: t('Unpublish'), icon: 'lower', keys: KEYS.unpublish, apart: true, disabled: offline, run: () => void takeDown(post) }] satisfies MenuItem[]
+      : [
+        ...(post.archivedAt ? [] : [{ id: 'publish', label: t('Publish…'), icon: 'upload', keys: KEYS.publish, apart: true, run: here?.onPublish ?? (() => openPublishing(post)) }] satisfies MenuItem[]),
+        post.archivedAt
+          ? { id: 'back', label: t('Unarchive'), icon: 'archive', keys: KEYS.archive, apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
+          : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, run: () => { archive(world, post); if (here) go(to.shelf('all', post.space)); } },
+      ] satisfies MenuItem[]),
+    { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: Boolean(post.live) && offline, run: () => void removePost(world, post) },
+  ];
+}

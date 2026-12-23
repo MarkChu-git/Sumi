@@ -1,0 +1,82 @@
+import { Extension } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+
+import type { DirectiveGrammar } from '#core/shared/text/grammar.ts';
+import { findProblems, type Finding } from '#core/shared/text/problems.ts';
+
+// Says what is wrong with a hand-written `[!…]` or `[^1]` where it is written.
+// The paragraph the caret is in is left alone: half a directive is not a
+// mistake yet, it is someone typing. Footnotes that are right look like ones:
+// readers see their number, and so does whoever writes, until the caret is there.
+
+const NOTE = /^\s*\[\^[^\]\r\n]+\]:/u;
+const REFERENCE = /\[\^[^\]\r\n]+\]/gu;
+
+/** What is written for a footnote. With a number once there is both a mark and a note. */
+interface Mark { from: number; to: number; label: boolean; number?: number }
+interface Notes { marks: Mark[]; whole: Decoration[] }
+
+export function footnotes(doc: ProseMirrorNode): Notes {
+  const whole: Decoration[] = [];
+  const found: (Mark & { name: string })[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.spec.code) return false;
+    if (!node.isTextblock) return true;
+    const text = node.textBetween(0, node.content.size, undefined, '\ufffc');
+    if (!text.includes('[^')) return false;
+    const label = text.match(NOTE)?.[0] ?? '';
+    if (label) whole.push(Decoration.node(pos, pos + node.nodeSize, { class: 'ed-note' }));
+    for (const match of text.matchAll(REFERENCE)) {
+      const from = pos + 1 + match.index;
+      const name = match[0].slice(2, -1).trim();
+      if (match.index >= label.length) found.push({ from, to: from + match[0].length, label: false, name });
+      else found.push({ from: pos + 1, to: pos + 1 + label.length, label: true, name });
+    }
+    return false;
+  });
+  // By where each is first used, which is how a page counts them.
+  const noted = new Set(found.flatMap(({ label, name }) => (label ? [name] : [])));
+  const used = new Set(found.flatMap(({ label, name }) => (!label && noted.has(name) ? [name] : [])));
+  const numbers = new Map([...used].map((name, index) => [name, index + 1]));
+  return { whole, marks: found.map(({ name, ...mark }) => ({ ...mark, number: numbers.get(name) })) };
+}
+
+const drawn = ({ from, to, label, number }: Mark, near: boolean): Decoration =>
+  Decoration.inline(from, to, { class: label ? 'ed-note-label' : 'ed-reference', ...(number && !near && { 'data-number': label ? `${number}.` : String(number) }) });
+
+export const Lint = Extension.create<{ grammar: () => DirectiveGrammar }>({
+  name: 'directiveLint',
+
+  addOptions() {
+    return { grammar: () => ({}) };
+  },
+
+  addProseMirrorPlugins() {
+    const { grammar } = this.options;
+    let last: { doc: ProseMirrorNode; rules: DirectiveGrammar; found: Finding[]; notes: Notes } | null = null;
+    return [
+      new Plugin({
+        key: new PluginKey('directiveLint'),
+        props: {
+          decorations(state) {
+            const rules = grammar();
+            if (last?.doc !== state.doc || last.rules !== rules) last = { doc: state.doc, rules, found: findProblems(state.doc, rules), notes: footnotes(state.doc) };
+            const { from: caretFrom, to: caretTo } = state.selection;
+            const seen = new Set<number>();
+            const decorations = last.found.flatMap(({ from, to, message, shown }) => {
+              if (shown || (caretFrom >= from && caretTo <= to) || seen.has(from)) return [];
+              seen.add(from);
+              return [
+                Decoration.node(from - 1, to + 1, { class: 'ed-lint', 'data-issue': message }),
+                Decoration.inline(from, to, { class: 'ed-lint-text' }),
+              ];
+            });
+            return DecorationSet.create(state.doc, [...last.notes.whole, ...last.notes.marks.map((mark) => drawn(mark, caretFrom <= mark.to && caretTo >= mark.from)), ...decorations]);
+          },
+        },
+      }),
+    ];
+  },
+});

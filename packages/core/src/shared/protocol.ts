@@ -1,0 +1,241 @@
+// The one socket between a browser and the server.
+//
+// Fields travel as transactions and come back as a log. Each change the server
+// takes gets the next number; a browser remembers the last number it has and
+// asks for what came after. A change says what its writer had before them, so
+// that two made apart both count: see merge.ts.
+//
+// Text travels as Yjs updates in binary frames, so two edits of one paragraph
+// made apart both survive.
+
+import * as decoding from 'lib0/decoding';
+import * as encoding from 'lib0/encoding';
+
+import type { Ability, Lent, Permission } from './may.ts';
+import type { ModelName, Remark, SettingsFields, Writable } from './model.ts';
+import type { Prefs } from './prefs.ts';
+
+/**
+ * Raised whenever a text may hold something it could not before, or the log
+ * may speak of a record a page has not heard of. An editor
+ * takes what it does not know for damage and deletes it, so a page from before
+ * then is sent for the new one instead of being given a text.
+ */
+export const BLOCKS = 11;
+
+type Fields = Record<string, unknown>;
+export type Op = 'create' | 'update' | 'delete';
+
+export interface Tx {
+  /**
+   * Sent again after a lost answer, so the server must know it by name. With `.1`, `.2` behind it, it is
+   * the same change as its writer went on with it, when another tab may have sent it as it was before.
+   */
+  id: string;
+  model: Writable;
+  record: string;
+  op: Op;
+  set: Fields;
+  /** What its writer had before them in those fields. Without it the change lands as it is. */
+  was?: Fields;
+  /** The part of it that they knew to be there already when they went on. `was` has that in it. */
+  from?: number;
+  at: string;
+}
+
+/** Which change that is, whichever part of it. */
+export const changeOf = (id: string): string => id.split('.', 1)[0]!;
+/** How often its writer had gone on with it before it was sent. */
+export const partOf = (id: string): number => Number(id.split('.')[1] ?? 0);
+/** The name of a change that its writer goes on with. */
+export const goneOn = (id: string): string => `${changeOf(id)}.${partOf(id) + 1}`;
+
+export interface SyncAction {
+  sync: number;
+  tx: string | null;
+  model: ModelName;
+  record: string;
+  op: Op;
+  set: Fields;
+  /** The id of a person (`owner` is the first), or the name an agent goes by. */
+  by: string;
+  /** To its writer alone: what they sent, and what they had before them. Another of their tabs may have gone on with it. */
+  made?: { set: Fields; was: Fields };
+}
+
+export interface Snapshot {
+  model: ModelName;
+  record: Fields & { id: string };
+}
+
+/** Someone other than the person at this screen is at work on a post. */
+export interface Presence {
+  by: string;
+  post: string;
+  doing: 'reading' | 'writing';
+}
+
+/** Where the caret stands in a text and what is picked, as places in the shared document. */
+export type Caret = [anchor: string, head: string];
+
+/** Somebody has a text open. It is told to those who may see the post, and never stored. */
+export interface Whereabouts {
+  /** The text they have open, or null when they left. */
+  body: string | null;
+  /** Left out while they only look. */
+  caret?: Caret;
+}
+
+/** An agent that can answer in the margin, and whether a word to it would reach it now. */
+export interface AgentState {
+  name: string;
+  /** The spaces it is let into, or null for all of them. */
+  spaces: string[] | null;
+  listens: boolean;
+}
+
+/** Something an agent may do only when the owner says yes. */
+export interface Want {
+  id: string;
+  /** What it goes by. */
+  agent: string;
+  /** The operation, by its name there, and what it was given. Long words are cut short, and keys left out. */
+  what: string;
+  given: Record<string, unknown>;
+  post: string | null;
+  at: string;
+}
+
+/** Who the person at this screen is here, and what the others go by. It comes before anything else, and again when it changes. */
+export interface You {
+  id: string;
+  may: Permission;
+  without: Ability[];
+  /** The spaces they are let into, or null for all there are and will be. Whatever a page has from others is not theirs to keep. */
+  spaces: string[] | null;
+  /** The spaces and posts that were shared with them one by one, each with a level of its own. */
+  places: Record<string, Lent>;
+  /** The name of everybody who writes or wrote here and whom they are to know of, by id. */
+  people: Record<string, string>;
+  /** What each looks like: shared/face/address.ts. */
+  faces: Record<string, string>;
+}
+
+/** A post that was deleted and can still be had back. `along`: how many lay under it and went with it. */
+export interface Thrown { id: string; title: string; space: string; by: string; at: string; along: number }
+
+export type FromClient =
+  /** `run` and `rev`: which life of the server this page last spoke to, and the newest text it had from it. */
+  | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number }
+  | { type: 'ping' }
+  | ({ type: 'here' } & Whereabouts)
+  | { type: 'tx'; tx: Tx };
+
+export type FromServer =
+  | { type: 'you'; you: You }
+  /** They may not write in this text, or not any more. What they wrote in it has not been taken. */
+  | { type: 'barred'; body: string }
+  /** `gone` is there when this library was put back to an older copy of itself: what was deleted on purpose. */
+  | { type: 'all'; db: string; run: string; sync: number; records: Snapshot[]; bodies: Record<string, number>; gone?: string[] }
+  | { type: 'since'; run: string; sync: number; actions: SyncAction[]; bodies: Record<string, number> }
+  | { type: 'sync'; actions: SyncAction[] }
+  | { type: 'refused'; tx: string; reason: string }
+  /** The server could not put a change by, though nothing is wrong with it. `of` is a tx or a text. */
+  | { type: 'stuck'; of: string }
+  | { type: 'pong' }
+  /** This page is of an earlier version and has to be loaded again. */
+  | { type: 'old' }
+  | { type: 'presence'; presence: Presence }
+  /** `line` is one page of theirs: somebody can have two. */
+  | ({ type: 'here'; line: string; by: string } & Whereabouts)
+  | { type: 'agents'; agents: AgentState[] }
+  /** How the person at this screen likes it, on every screen of theirs. */
+  | { type: 'prefs'; prefs: Prefs }
+  /** All that waits for the owner's word, whenever that changes. Nobody else is told. */
+  | { type: 'wants'; wants: Want[] }
+  /** The deleted posts they could have back, the latest first, whenever that changes. */
+  | { type: 'trash'; trash: Thrown[] };
+
+export const BODY = {
+  /** Browser: here is what I have (a state vector). */
+  ask: 0,
+  /** Server: here is what you lack, and what I have. */
+  answer: 1,
+  /** Either way: a change. */
+  update: 2,
+  /**
+   * Server: your change number n is on disk, as this revision. Revision 0: its
+   * post is not here. `by` is `left` when something in it, or in what was here,
+   * found no place in the text and is among the versions.
+   */
+  ack: 3,
+  /** Browser: put this among the versions, `by` being its name. Server: done. */
+  keep: 4,
+} as const;
+
+export interface BodyFrame {
+  kind: number;
+  body: string;
+  /** The browser's own count, sent back in the ack. */
+  number: number;
+  /** The text's revision on the server. */
+  rev: number;
+  /** Who made the change. In one from a browser: when it was written, if that was a while ago. */
+  by: string;
+  data: Uint8Array;
+  /** `answer`: the server's state vector. `update` from a browser: the text as it stood there before it was brought together with the server's, if both were written in. */
+  vector: Uint8Array;
+}
+
+const NONE = new Uint8Array();
+
+export function writeBody(frame: Partial<BodyFrame> & Pick<BodyFrame, 'kind' | 'body'>): Uint8Array<ArrayBuffer> {
+  const out = encoding.createEncoder();
+  encoding.writeVarUint(out, frame.kind);
+  encoding.writeVarString(out, frame.body);
+  encoding.writeVarUint(out, frame.number ?? 0);
+  encoding.writeVarUint(out, frame.rev ?? 0);
+  encoding.writeVarString(out, frame.by ?? '');
+  encoding.writeVarUint8Array(out, frame.data ?? NONE);
+  encoding.writeVarUint8Array(out, frame.vector ?? NONE);
+  return encoding.toUint8Array(out) as Uint8Array<ArrayBuffer>;
+}
+
+export function readBody(bytes: Uint8Array): BodyFrame {
+  const input = decoding.createDecoder(bytes);
+  return {
+    kind: decoding.readVarUint(input),
+    body: decoding.readVarString(input),
+    number: decoding.readVarUint(input),
+    rev: decoding.readVarUint(input),
+    by: decoding.readVarString(input),
+    // Copies: the frame's own buffer is reused by the socket.
+    data: decoding.readVarUint8Array(input).slice(),
+    vector: decoding.readVarUint8Array(input).slice(),
+  };
+}
+
+// --- Guests ------------------------------------------------------------------------
+//
+// Whoever comes by a link asks over plain requests, and is told only what is here.
+
+/** `guest.id` is `me` for one's own, and for the others a number that says nothing. */
+export interface GuestRemark extends Pick<Remark, 'id' | 'parent' | 'quote' | 'text' | 'by' | 'guest' | 'createdAt' | 'updatedAt'> {
+  /** Where it stands in the text given here. Null when it is about the whole, or `lost` when its words are gone. */
+  at: { from: number; to: number } | 'lost' | null;
+}
+export interface GuestNote {
+  of: Pick<SettingsFields, 'name' | 'logo' | 'logoInk' | 'accent' | 'font'>;
+  note: { title: string; lang: string; updatedAt: string };
+  text: object;
+  /** The space, where all of one was shared. */
+  space: string;
+  /** All that the link leads to, in order, with the shared one first. Empty when it is alone. */
+  pages: { id: string; title: string; lang: string; under: string }[];
+  /** Which of them this is. */
+  page: string;
+  /** The name they go by, once they have said something. */
+  me: string | null;
+  /** Null where nothing can be said. */
+  remarks: GuestRemark[] | null;
+}

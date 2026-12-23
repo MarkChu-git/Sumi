@@ -1,0 +1,118 @@
+// What is looked at rather than asked for: the built-in reader, drafts, shared
+// notes, and what a phone wants to know to put the app on its screen.
+
+import { createHash } from 'node:crypto';
+import { Hono } from 'hono';
+
+import { MAIN } from '../../shared/model.ts';
+import type { House } from '../app.ts';
+import { borrow, WEAR, type Said } from '../borrow.ts';
+import { feedOf, mapOf } from '../feed.ts';
+import { shownBy } from '../pages.ts';
+import { scriptsFor, FOLLOW, renderList, renderPost } from '../reader.ts';
+import type { Published } from '../release.ts';
+import { isKind } from '../sheets/index.ts';
+import { asSheet } from './posts.ts';
+
+const READER_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src *; frame-src https: ${origin}/widget/; style-src 'unsafe-inline' ${origin}/faces/; font-src ${origin}/assets/; base-uri 'none'; form-action 'none'`;
+/** A draft is shown in a frame, and says when it is there. */
+const DRAFT_POLICY = (origin: string) => `${READER_POLICY(origin)}; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(FOLLOW).digest('base64')}'; frame-ancestors 'self'`;
+
+// No post can be called one of these: there is no dot in an address.
+const FEED = 'feed.xml';
+const MAP = 'sitemap.xml';
+
+
+/** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
+const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
+
+export const views = ({ config, store, sites, releases, drafts, sheets, guests, outside, cards, shelf, pages, guard }: House) => {
+  const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, {
+    status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers },
+  });
+  const xml = (body: string, type: string) => new Response(body, { headers: { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' } });
+  const nothing = () => html('<!doctype html><title>404</title>404', 404);
+  const whole = (published: Published) => outside(cards.give(shelf.give(published, { draws: new Set() })));
+  function show(published: Published, lang: string, isDraft = false): Response {
+    const post = whole(published);
+    const text = post.texts[lang];
+    if (!text) return nothing();
+    return html(renderPost(post, lang, text, config, store.settings, isDraft), 200, isDraft ? { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' } : {});
+  }
+
+  const saidOf = (post: Published, lang: string): Said => {
+    const { title, html, seo: { description } } = post.texts[lang]!;
+    return { title, html, description, publishedAt: post.publishedAt, shareImage: post.shareImage, lang };
+  };
+  /** The draft on a page of the site it is for. Null when there is none to be had. */
+  async function lent(published: Published, lang: string, here: string): Promise<Response | null> {
+    const { space } = store.get('post', published.id)!;
+    const filed = sites.outlet(space) !== null;
+    // A site that is given files makes its page of the Markdown in them.
+    const said = (post: Published, code: string) => {
+      const out = saidOf(whole(post), code);
+      return filed ? { ...out, html: shownBy(outside(shelf.whole(post.texts[code]!), code)) } : out;
+    };
+    const now = said(published, lang);
+    const end = scriptsFor(now.html, config.origin);
+    for await (const { page, url, post, lang: code } of drafts.lent(published.id, lang)) {
+      const body = borrow(page, url, here, said(post, code), now, end);
+      if (body) return html(body, 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': LENT_POLICY(config.origin, new URL(url).origin), 'X-Robots-Tag': 'noindex' });
+    }
+    return null;
+  }
+
+  const read = (id: string, slug?: string, lang?: string): Response => {
+    const space = store.get('space', id);
+    if (!space) return nothing();
+    const settings = { ...store.settings, ...(space.id !== MAIN && space.name ? { name: space.name } : {}) };
+    const home = `${config.origin}/read${space.id === MAIN ? '' : `/~${space.id}`}`;
+    if (!slug) return html(renderList(releases.published(space.id), settings, `${home}/${FEED}`));
+    if (slug === FEED) {
+      const posts = releases.published(space.id).map((post) => outside(shelf.give(post, { draws: new Set(), plain: true })));
+      return xml(feedOf(posts, { name: settings.name, home, feed: `${home}/${FEED}` }), 'application/atom+xml');
+    }
+    if (slug === MAP) return xml(mapOf(releases.published(space.id)), 'application/xml');
+    const post = releases.publishedAs(slug, space.id);
+    if (post && post.slug !== slug) return new Response(null, { status: 301, headers: { Location: `${home}/${encodeURIComponent(post.slug)}${lang ? `/${encodeURIComponent(lang)}` : ''}`, 'Cache-Control': 'no-cache' } });
+    return post ? show(post, lang ?? post.lang) : nothing();
+  };
+
+  return new Hono()
+    // Sites other than the first stand under a name of their own.
+    .get('/read/:space{~[^/]+}/:slug?/:lang?', ({ req }) => read(req.param('space').slice(1), req.param('slug'), req.param('lang')))
+    .get('/read/:slug?/:lang?', ({ req }) => read(MAIN, req.param('slug'), req.param('lang')))
+    // A post by the key to it, as the reader will show it once it is out.
+    .get('/draft/:key/:lang?', async ({ req }) => {
+      const as = req.query('as');
+      const taken = isKind(as) ? drafts.post(req.param('key')) : null;
+      if (taken && isKind(as)) return asSheet(sheets, taken, req.param('lang') ?? taken.lang, as, config.origin);
+      const post = await drafts.read(req.param('key'));
+      if (!post) return nothing();
+      const wanted = req.param('lang');
+      const lang = wanted && post.texts[wanted] ? wanted : post.lang;
+      return await lent(post, lang, config.origin + new URL(req.url).pathname) ?? show(post, lang, true);
+    })
+    // The app's own page, saying which note it is to whatever shows a link before it is opened.
+    .get('/n/:key?/:page?', async ({ req }) => {
+      const note = guests.lent(req.param('key') ?? '', req.param('page'));
+      const { name } = store.settings;
+      const quote = (text: string) => text.replace(/[&<>"]/gu, (letter) => `&#${letter.charCodeAt(0)};`);
+      // What asks for a code says nothing of itself before it has it.
+      const face = note && !note.shared.code && guests.face(note.post);
+      const head = Object.entries(face ? { title: face.title || name, site_name: name, description: face.opening } : {})
+        .map(([property, content]) => (content ? `<meta property="og:${property}" content="${quote(content)}">` : '')).join('');
+      const page = (await pages.index())
+        .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(face ? `${face.title || name} - ${name}` : name)}</title>${head}`)
+        .replace(/<link rel="manifest"[^>]*>/u, '');
+      return new Response(page, { status: note ? 200 : 404, headers: { ...guard(), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+    })
+    // Installed on a phone or a desk, the app goes by the owner's name and mark.
+    .get('/app.webmanifest', () => {
+      const { name, logo } = store.settings;
+      return Response.json({
+        name, short_name: name, start_url: '/', display: 'standalone', background_color: '#f7f6f4', theme_color: '#f7f6f4',
+        icons: logo ? [{ src: logo, sizes: 'any' }] : [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
+      }, { headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache' } });
+    });
+};
