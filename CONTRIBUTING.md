@@ -27,10 +27,6 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 There are none yet. A tag such as `v0.1.0` on main would build the image for x86 and ARM and put it up as `ghcr.io/markchu-git/sumi`. The packages in `packages` still carry the names of Inkstone, so nothing here puts them on npm.
 
-## Changes from Inkstone
-
-`git remote add upstream https://github.com/TuuHub/inkstone`, then `git fetch upstream && git merge upstream/main`. What would be as good for Inkstone is better sent there first.
-
 ## Where things are
 
 | | |
