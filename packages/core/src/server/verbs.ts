@@ -78,7 +78,7 @@ const object = (value: unknown, name: string): Input => {
 };
 /** What of `write` is the text itself. */
 /** Said here and not in what every agent hears, since few texts have them. */
-const PAPER = 'Formulas are TeX: $x$, or $$ on lines of their own. [@key] cites a work in the fenced block "bibtex references", which stands at the end. "$$ {#eq:x}", a line ": caption {#tbl:x}" under a table and "caption {#fig:x}" on a picture give a number; [@eq:x] refers to it.';
+const PAPER = 'TeX: $x$, or $$ on its own lines. [@key] cites a work in the fenced block "bibtex references", which stands at the end. "$$ {#eq:x}", a line ": caption {#tbl:x}" under a table and "caption {#fig:x}" on a picture give a number; [@eq:x] refers to it.';
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
@@ -151,7 +151,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
           case 'text': if (!input.post) throw new Mistake('Say what: post, setup, version, widget or guide. find shows the posts.'); return [{ name: 'read_post', input: post }];
           case 'preview': return [{ name: 'preview_post', input: post }];
           case 'file': return [input.post === undefined ? { name: 'export_all', input: {} } : { name: 'export_post', input: post }];
-          case 'word': case 'pdf': if (!input.post) throw new Mistake('Say which post.'); return [{ name: 'export_post', input: { ...post, as: input.as } }];
+          case 'word': case 'pdf': case 'typst': if (!input.post) throw new Mistake('Say which post.'); return [{ name: 'export_post', input: { ...post, as: input.as } }];
           case 'speech': return [{ name: 'read_speech', input: post }];
           default: throw new Mistake('as is text, preview, file, word, pdf or speech.');
         }
@@ -164,7 +164,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
       properties: {
         post: [string('The one to change: its title, slug or id. A new one when left out, which needs a title.'), 'edit_post', 'set_post'],
         lang: [...LANG],
-        markdown: [string(`The whole text. ${PAPER}`)],
+        markdown: [string(`The whole text. Align lines in :::center or :::right. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
         version: [string('With markdown for a text that is there: the version read or your last write gave you. What others wrote since stays.'), 'edit_post'],
         why: [of('set_post', 'why')],

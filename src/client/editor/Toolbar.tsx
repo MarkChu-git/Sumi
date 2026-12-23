@@ -7,7 +7,8 @@ import * as React from 'react';
 import { LINED } from '#core/shared/text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '../icons.tsx';
-import { Menu, Pop, useTip } from '../ui/ui.tsx';
+import { Menu, Pop, useTip, type MenuItem } from '../ui/ui.tsx';
+import { alignAt, setAlign, SIDES } from './align.ts';
 import { useFloating } from './floating.ts';
 import { find, type Targets } from './posts.ts';
 import { BOXES, Glyph, kindAt, LISTS, TEXTS, turnInto } from './menu.ts';
@@ -206,6 +207,7 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
         from: selection.from,
         to: selection.to,
         kind: kindAt(ed),
+        align: alignAt(ed.state),
         caption: LINED.has(selection.$from.parent.type.name),
         plain: selection.$from.parent.type.spec.marks === '',
         bold: ed.isActive('bold'),
@@ -285,7 +287,12 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
     <BarButton label={label} shortcut={shortcut} on={now[id]} onClick={() => editor.chain().focus().toggleMark(id).run()}>{face}</BarButton>
   );
 
-  const turns = (name: 'text' | 'list', label: string, face: React.ReactNode, of: (typeof TEXTS)[]) => (
+  const side = SIDES.find(({ align }) => align === now.align);
+  const sides: MenuItem[] = !side ? [] : [{
+    id: 'align', label: t('Align'), icon: side.icon, apart: true,
+    more: SIDES.map(({ id, label, icon, align }) => ({ id, label, icon, checked: align === now.align, run: () => { setAlign(editor, align); editor.view.focus(); } })),
+  }];
+  const turns = (name: 'text' | 'list', label: string, face: React.ReactNode, of: (typeof TEXTS)[], more: MenuItem[] = []) => (
     <Pop
       label={label}
       className="ed-bar-menu"
@@ -296,9 +303,9 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
       {(close) => (
         <Menu
           onDone={close}
-          items={of.flatMap((part, at) => part.map((turn, row) => ({
+          items={[...of.flatMap((part, at) => part.map((turn, row) => ({
             id: turn.id, label: turn.label, icon: turn.icon, hint: turn.hint, checked: turn.id === now.kind, apart: at > 0 && row === 0, run: () => turnInto(editor, turn, now.kind),
-          })))}
+          }))), ...more]}
         />
       )}
     </Pop>
@@ -322,7 +329,7 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
         <>
           {!now.caption && (
             <>
-              {turns('text', t('Text style'), <Glyph>Aa</Glyph>, [TEXTS, BOXES])}
+              {turns('text', t('Text style'), <Glyph>Aa</Glyph>, [TEXTS, BOXES], sides)}
               {turns('list', t('List'), <Icon name={now.kind === 'ordered' ? 'ordered' : now.kind === 'task' ? 'task' : 'bullet'} />, [LISTS])}
               <i className="ed-bar-line" />
             </>

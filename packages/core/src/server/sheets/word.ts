@@ -67,10 +67,12 @@ const said = (sizes: (src: string) => Picture | undefined): Turn => (element, in
   const { tagName } = element;
   const id = attr(element, 'id');
   const named = id ? ` id="${escape(id)}"` : '';
+  const align = attr(element, 'style').match(/text-align:\s*(center|right)/u)?.[1];
+  const aligned = align ? ` style="text-align:${align}"` : '';
   // The title above it is the only one of its size.
-  if (/^h[2-6]$/u.test(tagName)) return `<h${Math.min(3, Number(tagName[1]) - 1)}${named}>${inside()}</h${Math.min(3, Number(tagName[1]) - 1)}>`;
+  if (/^h[2-6]$/u.test(tagName)) return `<h${Math.min(3, Number(tagName[1]) - 1)}${named}${aligned}>${inside()}</h${Math.min(3, Number(tagName[1]) - 1)}>`;
   // Set flush, a line that is broken by hand would be drawn out over the whole width.
-  if (tagName === 'p' && !has(element, 'leads') && find(element, (one) => one.tagName === 'br')) return `<p class="lines"${named}>${inside()}</p>`;
+  if (tagName === 'p' && !has(element, 'leads') && find(element, (one) => one.tagName === 'br')) return `<p class="lines"${named}${aligned}>${inside()}</p>`;
   if (tagName === 'style' || tagName === 'script') return '';
   if (tagName === 'img') return fitted(element, sizes);
   if (tagName === 'figcaption') return `<p class="caption">${inside()}</p>`;

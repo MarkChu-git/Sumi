@@ -25,6 +25,14 @@ export interface Files {
   elsewhere: number;
   moving: { done: number; of: number } | null;
   failed: number;
+  takes?: {
+    spaces: { space: string; files: number; bytes: number }[];
+    largest_posts: { post: string; title: string; files: number; bytes: number }[];
+    trash: { files: number; bytes: number };
+    unused: { files: number; bytes: number };
+    can_shrink: { files: number; bytes: number };
+  };
+  shrinking: { done: number; of: number; saved: number } | null;
   kept: string;
   bucket?: { address: string; folder: string; public: string };
 }
@@ -251,7 +259,7 @@ export interface Operations {
     drop_key?: boolean;
   }, how?: How): Promise<Space & { new_key?: string; reads_from: string; notify?: { id: string; secret?: string }; sent?: number }>;
 
-  /** Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. Says how it stands when nothing is given. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen. */
+  /** Where pictures, sound and film are kept: on this server, or in a bucket that speaks S3, such as Cloudflare R2. When nothing is given, says how it stands and what takes the room. A bucket is tried before it is used. Addresses in texts stay the same whatever is chosen. */
   connect_storage(input?: {
     /** Address of the S3 API, such as https://<account>.r2.cloudflarestorage.com. */
     endpoint?: string;
@@ -273,6 +281,8 @@ export interface Operations {
     again?: string;
     /** Brings the files that lie elsewhere to where new ones go. Goes on by itself; ask again to see how far it is. */
     move?: boolean;
+    /** Makes pictures that are larger than a page can show smaller. Their addresses stay. Goes on by itself. */
+    shrink?: boolean;
   }, how?: How): Promise<Files>;
 
   /** A new draft, which nobody but the owner sees until it is published; or a new note, when space is one for notes. */
@@ -442,14 +452,14 @@ export interface Operations {
   /** Everything you may read here as one zip: a Markdown file for each text, the pictures and sound beside them, and what Markdown cannot say as JSON. Gives an address to fetch it from. Whoever has that can, for an hour. */
   export_all(input?: Record<string, never>, how?: How): Promise<{ url: string; note: string }>;
 
-  /** The post or note as a file, as the owner gets it from Export: a Markdown file with its fields on top, or an address for a Word document or for pages that print themselves, to be kept as a PDF. */
+  /** The post or note as a file, as the owner gets it from Export: a Markdown file with its fields on top, or an address for a Word document, for Typst source, or for pages that print themselves, to be kept as a PDF. */
   export_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
     /** Which language of it. The post's own when left out. */
     lang?: string;
     /** markdown when left out. */
-    as?: 'markdown' | 'word' | 'pdf';
+    as?: 'markdown' | 'word' | 'pdf' | 'typst';
   }, how?: How): Promise<{ name?: string; markdown?: string; url?: string; note?: string }>;
 
   /** The AI models by the names that credits use. */

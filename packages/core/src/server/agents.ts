@@ -943,7 +943,7 @@ export class Agents {
       },
       {
         name: 'export_post',
-        description: 'The post or note as a file, as the owner gets it from Export: a Markdown file with its fields on top, or an address for a Word document or for pages that print themselves, to be kept as a PDF.',
+        description: 'The post or note as a file, as the owner gets it from Export: a Markdown file with its fields on top, or an address for a Word document, for Typst source, or for pages that print themselves, to be kept as a PDF.',
         needs: 'read',
         properties: { post: POST, lang: LANG, as: string('markdown when left out.', { enum: ['markdown', ...KINDS] }) },
         required: ['post'],
@@ -951,7 +951,7 @@ export class Agents {
           const post = this.post(input, agent);
           const lang = this.lang(input, post);
           if (!isKind(input.as)) return { name: this.exports.name(post, lang), markdown: this.exports.markdown(post, lang) };
-          return { url: this.drafts.file(post.id, lang, input.as), note: input.as === 'word' ? 'A Word document. Whoever has the address can fetch it for twelve hours.' : 'Give this address to the owner. Opened in a browser it asks to be printed, and Save as PDF keeps it. It opens for twelve hours.' };
+          return { url: this.drafts.file(post.id, lang, input.as), note: input.as !== 'pdf' ? `${input.as === 'word' ? 'A Word document' : 'main.typ, in a zip with its pictures if it has any'}. Whoever has the address can fetch it for twelve hours.` : 'Give this address to the owner. Opened in a browser it asks to be printed, and Save as PDF keeps it. It opens for twelve hours.' };
         },
       },
       {

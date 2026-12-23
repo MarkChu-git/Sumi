@@ -106,8 +106,11 @@ export class Exports {
     const media = new Set<string>();
     const local = (text: string, up: string) => {
       if (!withMedia) return text;
-      for (const name of this.media(text)) media.add(name);
-      return text.replaceAll(`${this.config.origin}/media/`, `${up}media/`);
+      for (const name of this.media(text)) {
+        media.add(name);
+        text = text.replaceAll(`${this.config.origin}/media/${name}`, `${up}media/${this.files.called(name)}`);
+      }
+      return text;
     };
     const texts = posts.flatMap((post) => langsOf(post).map((lang): Entry => {
       const folder = this.folder(post);
@@ -126,7 +129,7 @@ export class Exports {
     };
     const files = await Promise.all([...media].map(async (name): Promise<Entry[]> => {
       const file = await this.files.open(name);
-      return file ? [{ path: `media/${name}`, bytes: file }] : [];
+      return file ? [{ path: `media/${this.files.called(name)}`, bytes: file }] : [];
     }));
     const blocks = this.store.list('block').map((block): Entry => ({ path: `blocks/${block.name}.html`, bytes: writeBlock(block), at: block.updatedAt }));
     return [...texts, ...blocks, { path: 'inkstone.json', bytes: local(JSON.stringify(whole, null, 1), '') }, ...files.flat()];

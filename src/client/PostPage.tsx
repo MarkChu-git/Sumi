@@ -6,7 +6,7 @@ import type { Issue } from '#core/shared/checks.ts';
 import { authorsOf, bodyId, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
 import type { Caret } from '#core/shared/protocol.ts';
 import { listed, t } from '#core/shared/words.ts';
-import { openAt, postMenu, takePublishing, takeThread, takeTitling } from './actions.ts';
+import { openAt, postMenu, takePdf, takePublishing, takeThread, takeTitling } from './actions.ts';
 import { Changes, type Looking } from './Changes.tsx';
 import { takeBegun, useSpeaksFor } from './conventions.tsx';
 import { Cover, CoverPicker } from './Cover.tsx';
@@ -25,6 +25,7 @@ import { Head } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
 import { Area, Face, lengthOf } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
+import { Paper } from './paper/Paper.tsx';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
@@ -96,9 +97,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   /** Counts how often it was asked for, so that asking again brings the caret back to it. */
   const [finding, setFinding] = React.useState(0);
   const [view, setView] = React.useState<View | null>(null);
-  const [last, setLast] = useKeptAs<View>('preview', 'page', ['page', 'phone', 'beside']);
-  /** As it was last looked at, where there is room for that. */
-  const usual = narrow || (last === 'beside' && !wide) ? 'page' : last;
+  const [last, setLast] = useKeptAs<View>('preview', 'page', ['page', 'phone', 'beside', 'paper']);
+  /** Next to the text: always the one way to see pages, where there is room. */
+  const split = view === 'beside' || (view === 'paper' && wide);
   const [aside, setAside] = useWidth('aside', ASIDE);
   const [picking, setPicking] = React.useState(false);
   const title = React.useRef<HTMLTextAreaElement>(null);
@@ -106,6 +107,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // A note has no readers, so there is nothing to put out or to look at.
   const room = useRoom(post);
   const note = room.kind === 'notes';
+  /** As it was last looked at, where there is room for that. A note is on no site, so what there is to see is how it lies on paper. */
+  const usual: View = note ? 'paper' : narrow || (last === 'beside' && !wide) ? 'page' : last;
   const speaksFor = useSpeaksFor(post);
   /** Where it is listed. */
   const list = post.keptAs ? to.templates() : to.shelf('all', post.space);
@@ -157,7 +160,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     }, 60);
   };
 
-  const here = { lang, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); }, onFind: view === null || view === 'beside' ? () => setFinding((n) => n + 1) : undefined };
+  const here = { lang, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); }, onFind: view === null || view === 'beside' || (view === 'paper' && wide) ? () => setFinding((n) => n + 1) : undefined };
   const openPanel = () => {
     if (narrow) { setSheet(panelOpen ? null : 'panel'); return; }
     setSide(panelOpen ? 'none' : 'panel');
@@ -175,7 +178,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     ...(note || !publishes ? [] : [
       { id: 'publish', label: t('Publish'), keys: KEYS.publish, run: here.onPublish },
     ]),
-    ...(note || !writes ? [] : [
+    ...(!writes ? [] : [
       { id: 'preview', label: t('Preview'), keys: KEYS.preview, run: () => setView(view ? null : usual) },
     ]),
     { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openPanel },
@@ -259,12 +262,13 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         )}
         {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
         {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
-        {!note && writes && (!narrow || view) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
+        {writes && (!narrow || view) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
+        {!narrow && here.onFind && <Button icon="search" label={t('Find and replace')} shortcut={KEYS.find} onClick={here.onFind} />}
         {!narrow && !post.keptAs && <Share post={post} />}
         {!note && publishes && <Publish post={post} reading={reading} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />}
         <More post={post} here={here} narrow={narrow} first={[
           { id: 'panel', label: t('Properties'), icon: 'panel', tile: true, keys: KEYS.properties, run: openPanel },
-          ...(!note && writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
+          ...(writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
           ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), icon: 'wave', apart: true, run: openSpeech }] satisfies MenuItem[] : []),
           ...(threads.length > 0 ? [{ id: 'comments', label: `${t('Comments@margin')} ${threads.length}`, icon: 'comment', tile: true, run: () => { if (!docked) openMargin(); } }] satisfies MenuItem[] : []),
         ]} />
@@ -273,9 +277,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {!narrow && <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />}
       </Head>
       {writes && narrow && <Changes {...changes} />}
-      {view && !narrow && <Views view={view} wide={wide} onView={(next) => { if (next) setLast(next); setView(next); }} onOpen={() => openPreview(post, lang)} />}
-      <div className="desk" data-side={narrow ? undefined : view === 'beside' ? 'none' : side} data-beside={(besideOpen && view !== 'beside') || undefined} data-view={view ?? undefined}>
-        {besideOpen && view !== 'beside' && <Original post={post} />}
+      {view && !narrow && <Views view={view} wide={wide} note={note} onView={(next) => { if (next && !note) setLast(next); setView(next); }} onOpen={() => openPreview(post, lang)} onTake={() => void takePdf(post, lang)} />}
+      <div className="desk" data-side={narrow ? undefined : split ? 'none' : side} data-beside={(besideOpen && !split) || undefined} data-view={view === 'paper' ? (split ? 'beside' : 'page') : view ?? undefined}>
+        {besideOpen && !split && <Original post={post} />}
         <div ref={setScroller} className="scroll spread">
           <div className="page">{finding > 0 && editor && scroller && <FindBar key={body} asked={finding} editor={editor} scroller={scroller} onClose={() => setFinding(0)} />}<article className="column">
             <Cover post={post} fixed={!writes} onChange={() => setPicking(true)} onDown={() => title.current?.focus()} />
@@ -336,7 +340,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
           </article></div>
           {!narrow && <Margin {...margin} shown={marginOpen} />}
         </div>
-        {view && <Preview post={post} lang={lang} view={view} />}
+        {view && (view === 'paper' ? <Paper post={post} lang={lang} beside={split} /> : <Preview post={post} lang={lang} view={view} />)}
         {!narrow && (panelOpen || speechOpen || marginOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={() => (panelOpen ? openPanel() : setSide('none'))} />}
         {!narrow && <aside className="panel" aria-label={column === 'speech' ? t('Speech') : t('Properties')} inert={!panelOpen && !speechOpen}>{column === 'panel' ? panelNode : speechOpen && !view && <SpeechPanel key={body} post={post} lang={lang} editor={editor} />}</aside>}
       </div>
@@ -434,15 +438,16 @@ function Saved({ post, onHistory }: { post: Post; onHistory: () => void }) {
 }
 
 /** How wide to look at it, and where. */
-function Views({ view, wide, onView, onOpen }: { view: View; wide: boolean; onView: (view: View | null) => void; onOpen: () => void }) {
+function Views({ view, wide, note, onView, onOpen, onTake }: { view: View; wide: boolean; note: boolean; onView: (view: View | null) => void; onOpen: () => void; onTake: () => void }) {
   return (
     <div className="views">
-      <div className="tabs" role="group" aria-label={t('Preview')}>
+      {!note && <div className="tabs" role="group" aria-label={t('Preview')}>
         <button type="button" aria-pressed={view === 'page'} onClick={() => onView('page')}><Icon name="screen" />{t('Desktop')}</button>
         <button type="button" aria-pressed={view === 'phone'} onClick={() => onView('phone')}><Icon name="phone" />{t('Phone')}</button>
         {wide && <button type="button" aria-pressed={view === 'beside'} onClick={() => onView('beside')}><Icon name="split" />{t('Side by side')}</button>}
-      </div>
-      <Button icon="out" label={t('Open in new tab')} onClick={onOpen} />
+        <button type="button" aria-pressed={view === 'paper'} onClick={() => onView('paper')}><Icon name="file" />PDF</button>
+      </div>}
+      {view === 'paper' ? <Button icon="down-tray" label={t('Download')} onClick={onTake} /> : <Button icon="out" label={t('Open in new tab')} onClick={onOpen} />}
       <Button icon="close" label={t('Back to writing')} onClick={() => onView(null)} />
     </div>
   );

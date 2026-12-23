@@ -20,6 +20,7 @@ import { bring } from './bring.ts';
 import { Backups } from './Copies.tsx';
 import { Pic, Pics, SwitchRow } from './parts.tsx';
 import { Storage } from './Storage.tsx';
+import { Usage } from './Usage.tsx';
 
 // --- In --------------------------------------------------------------------------------------
 
@@ -181,7 +182,7 @@ export function Data() {
   const world = useWorld();
   return (
     <>
-      {allows(world, 'manage', 'all') && <Storage />}
+      {allows(world, 'manage', 'all') && <><Storage /><Usage /></>}
       {world.library.owner && <Backups />}
       <Import />
       <Export />
