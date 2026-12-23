@@ -16,9 +16,9 @@ const { shared } = await import('../demo/share.ts');
 const { elsewhere, onlyTo } = await import('../demo/elsewhere.ts');
 const { OLD_POSTS } = await import('../demo/old-blog.ts');
 const { Visitors } = await import('../demo/visitors.ts');
-const { configFrom } = await import('../src/server/config.ts');
-const { pagesFrom } = await import('../src/server/machine.ts');
-const { BLOCKS } = await import('../src/shared/protocol.ts');
+const { configFrom } = await import('#core/server/config.ts');
+const { pagesFrom } = await import('#core/server/machine.ts');
+const { BLOCKS } = await import('#core/shared/protocol.ts');
 const { RealSocket } = await import('./fakes.ts');
 
 const real = globalThis.fetch;
