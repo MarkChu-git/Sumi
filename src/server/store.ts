@@ -6,7 +6,7 @@ import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, L
 import { bring, holds, pick, wentOn } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
-import { overruledBy, takesAway } from '../shared/text/lost.ts';
+import { lostIn, overruledBy, takesAway } from '../shared/text/lost.ts';
 import type { Database } from './db.ts';
 
 type Fields = Record<string, unknown>;
@@ -697,20 +697,25 @@ export class Store {
   /**
    * The text with a change in it, and whether that took away words its writer
    * cannot have known of, as when a paragraph is turned into a heading while
-   * somebody else goes on in it.
+   * somebody else goes on in it. `lost`: how it stood with words in it whose
+   * place was gone before they came, if nobody else is going to notice.
    */
-  private bring(body: string, data: Uint8Array): { doc: Y.Doc | null; unseen: boolean } {
+  private bring(body: string, data: Uint8Array): { doc: Y.Doc | null; unseen: boolean; lost: Uint8Array[] } {
     const rev = this.revOf(body);
     const there = this.open.get(body);
     // Taken out first: a change that then does not reach the disk was never made.
     this.open.delete(body);
-    const takes = rev > 0 && takesAway(data);
+    // Whoever writes in a text hears what others took out of it, and puts by what that cost them. Not so in the trash.
+    const takes = rev > 0 && (this.hush || takesAway(data));
     const doc = there?.rev === rev ? there.doc : takes ? this.doc(body) : null;
-    if (!doc) return { doc, unseen: false };
+    if (!doc) return { doc, unseen: false, lost: [] };
     const work = () => Y.applyUpdate(doc, data);
-    if (takes) return { doc, unseen: overruledBy(doc, [data], work).gone };
+    if (takes) {
+      const { gone, unborn, late } = overruledBy(doc, [data], work);
+      return { doc, unseen: gone, lost: this.hush && (unborn || late.length) ? lostIn([this.body(body).state, data]) : [] };
+    }
     work();
-    return { doc, unseen: false };
+    return { doc, unseen: false, lost: [] };
   }
 
   private revOf(body: string): number {
@@ -736,10 +741,11 @@ export class Store {
     // Throws on bytes that are not an update, before they reach the disk.
     Y.decodeUpdate(data);
     let moved: SyncAction | null = null;
-    const { doc, unseen } = this.bring(body, data);
+    const { doc, unseen, lost } = this.bring(body, data);
     const rev = this.db.transaction(() => {
       const now = this.now();
       if (unseen) this.addVersion(body, post, this.body(body).state, by);
+      for (const state of lost) this.addVersion(body, post, state, 'merge');
       try { this.keepVersion(body, post, by, now); } catch (error) { console.error('No version kept:', body, error); }
       const written = this.db.query<{ rev: number }, [string, Uint8Array, string | null, string | null]>(
         'INSERT INTO body_updates (body, data, by, at) VALUES (?, ?, ?, ?) RETURNING rev',

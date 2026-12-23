@@ -413,7 +413,7 @@ export class Sync {
       this.pending = this.pending.map((other) => (other === last ? entry : other));
       this.keepPending(entry, last.tx.id);
     } else {
-      entry = { order: ++this.order, tx: { id: crypto.randomUUID(), model, record, op, set, ...(was ? { was } : {}), at } };
+      entry = { order: this.turn(), tx: { id: crypto.randomUUID(), model, record, op, set, ...(was ? { was } : {}), at } };
       this.pending = [...this.pending, entry];
       this.keepPending(entry);
     }
@@ -450,6 +450,15 @@ export class Sync {
     // Others wrote the same words over since. This screen has theirs yet to show, so they cannot count as seen.
     const { over } = bring(was, set, now);
     return pick(now, keys.filter((key) => !(key in over)));
+  }
+
+  /**
+   * Behind all that was changed in this browser so far. The clock is the same in every tab, while a count would start
+   * anew in one just opened: what it makes of another's work would lie beneath that, and have it twice.
+   */
+  private turn(): number {
+    this.order = Math.max(this.order + 1, Date.now());
+    return this.order;
   }
 
   private keepPending(entry: PendingTx, inPlaceOf?: string): void {
@@ -566,7 +575,7 @@ export class Sync {
       const found = overruledBy(text.doc, updates, work);
       if (found.gone) keep.push(before);
       // Two tabs put it there and neither lived to see what the one did to the other.
-      settled = open && found.unborn;
+      settled = open && (found.unborn || found.late.length > 0);
       if (settled) keep.push(...lostIn(updates));
     } else work();
     if (unfit) keep.push(Y.encodeStateAsUpdate(text.doc));
@@ -639,8 +648,8 @@ export class Sync {
       // The next comparison would name these words as if whoever threw them out had read them.
       const unborn = found.unborn && rev !== null && (owes || text.near);
       if (found.own || ((owes || text.near) && found.gone) || unborn || unfit) before = state ?? Y.encodeStateAsUpdate(text.doc);
-      // Written in another tab into what was thrown out in this one. The disk has the rest, and perhaps not this yet.
-      else if (rev === null && found.unborn) void this.disk.text(body).then(({ updates }) => { for (const lost of lostIn([...updates, update])) this.putBy(body, {}, lost, true); }, () => undefined);
+      // Written in another tab into what was thrown out in this one, or before this one had caught up with it. The disk has the rest, and perhaps not this yet.
+      if (found.late.length || (rev === null && found.unborn && !before)) void this.disk.text(body).then(({ updates }) => { for (const lost of lostIn([...updates, ...found.late, update])) this.putBy(body, {}, lost, true); }, () => undefined);
     } else work();
     // From a tab, it is on the disk already.
     const known = rev === null ? {} : { rev, update };
@@ -1164,7 +1173,7 @@ export class Sync {
     const rest = Object.fromEntries(Object.entries(set).filter(([key]) => !refused.includes(key)));
     // Two browsers brought back the same post: whatever differs is a change to it. One that says how it knew it changes nothing.
     if (op === 'create' && reason === 'exists' && model !== 'remark') { if (!was) this.update(model, record, rest); } else if (refused.some((key) => key in set) && (op === 'create' || Object.keys(rest).length)) {
-      const entry: PendingTx = { order: ++this.order, tx: { id: crypto.randomUUID(), model, record, op, set: rest, ...(was ? { was } : {}), at } };
+      const entry: PendingTx = { order: this.turn(), tx: { id: crypto.randomUUID(), model, record, op, set: rest, ...(was ? { was } : {}), at } };
       this.pending = [...this.pending, entry];
       this.keepPending(entry);
       this.sendPending();
@@ -1185,7 +1194,7 @@ export class Sync {
     if (mine.some(({ tx }) => tx.op === 'delete') || (begun && !known)) return;
     if (!begun) {
       const set = writable(model, known ? record : mine.reduce((now, { tx }) => laid(now, tx), record));
-      const order = known ? Math.min(this.order + 1, ...this.pending.map((entry) => entry.order)) - 1 : ++this.order;
+      const order = known ? Math.min(this.order + 1, ...this.pending.map((entry) => entry.order)) - 1 : this.turn();
       const entry: PendingTx = { order, tx: { id: crypto.randomUUID(), model, record: record.id, op: 'create', set, ...(known ? { was: set } : {}), at: String(record.createdAt) } };
       this.pending = [...this.pending, entry].sort(inTurn);
       this.keepPending(entry);
