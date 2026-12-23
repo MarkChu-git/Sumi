@@ -3,6 +3,8 @@ title: "雨季总会再来"
 summary: "只写一场雨：从云里出发，落到水面、窗上和屋檐，最后停在一双晾着的鞋旁边。"
 date: 2026-06-18T21:40:00+08:00
 lang: zh
+cover: /example/cloud.webp
+coverAlt: 云层下的海，远处有光
 tags: [{ slug: rain, name: 雨, names: { zh: 雨, en: Rain } }, { slug: field-notes, name: 手记, names: { zh: 手记, en: Field notes } }]
 authors: [{ name: 阿檐 }]
 ---

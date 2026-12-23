@@ -37,19 +37,6 @@ export const dressed = (html: string): string => tight(html)
 /** Markdown wants a space after some notes; Chinese does not. */
 const tight = (html: string): string => html.replace(/(<\/sup>) (?=[\p{Script=Han}《「“])/gu, '$1');
 
-/** The first words of a long one. */
-export function openingOf(html: string): string[] {
-  const top = tight(html).split(/<h[1-6][\s>]/u, 1)[0]!;
-  const paragraphs = [...top.replace(/<(blockquote|ul|ol|figure|details|table|div)[\s>][\s\S]*?<\/\1>/gu, '').matchAll(/<p>([\s\S]*?)<\/p>/gu)].map(([, words]) => words!.replace(/<sup>[\s\S]*?<\/sup>/gu, '').replace(/<\/?a(?:\s[^>]*)?>/gu, '').trim()).filter((words) => words && !words.startsWith('<img'));
-  const taken: string[] = [];
-  for (const paragraph of paragraphs) {
-    taken.push(paragraph);
-    const { signs, words } = lengthOf(taken.join(' '));
-    if (taken.length === 3 || (taken.length > 1 && signs + words * 1.7 > 150)) break;
-  }
-  return taken;
-}
-
 export const contentsOf = (html: string) => [...html.matchAll(/<h2[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/gu)]
   .filter(([, id]) => id !== 'footnote-label').map(([, id, words]) => ({ id: id!, words: words!.replace(/<sup>[\s\S]*?<\/sup>/gu, '').replace(/<(?!\/?(?:em|code)\b)[^>]+>/gu, '') }));
 

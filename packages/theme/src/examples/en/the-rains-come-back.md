@@ -3,6 +3,8 @@ title: "The Rains Come Back"
 summary: "One rain, from start to finish: out of the cloud, onto glass and eaves, and at last beside a pair of drying shoes."
 date: 2026-06-18T21:40:00+08:00
 lang: en
+cover: /example/cloud.webp
+coverAlt: The sea under heavy clouds, light in the distance
 tags: [{ slug: rain, name: Rain, names: { zh: 雨, en: Rain } }, { slug: field-notes, name: Field notes, names: { zh: 手记, en: Field notes } }]
 authors: [{ name: Yan }]
 translated: true

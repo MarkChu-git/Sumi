@@ -11,10 +11,10 @@ const { data } = page;
 const lang = around(data.lang);
 const others = othersOf(page, await getCollection('pages'));
 ---
-<Page lang={lang} title={data.title} summary={data.summary} image={data.image} noindex={data.noindex} here={pageHref(page)} others={others.map((other) => ({ lang: other.data.lang, href: pageHref(other) }))}>
+<Page lang={lang} title={data.title} summary={data.summary} image={data.image} noindex={data.noindex} others={others.map((other) => ({ lang: other.data.lang, href: pageHref(other) }))}>
   <main class="w" id="text" lang={data.lang === lang ? undefined : tongue(data.lang)}>
     <header class="head"><h1>{data.title}</h1></header>
-    <article class="run prose" set:html={withNotes(dressed(htmlOf(page)), wordsIn(data.lang))} />
+    <article class="prose post" set:html={withNotes(dressed(htmlOf(page)), wordsIn(data.lang))} />
   </main>
   <script>import '../scripts/post.ts';</script>
 </Page>

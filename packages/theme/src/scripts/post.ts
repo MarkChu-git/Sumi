@@ -25,7 +25,7 @@ if (here) {
   look();
 }
 
-const room = matchMedia('(min-width: 1140px)');
+const room = matchMedia('(min-width: 1180px)');
 for (const ref of document.querySelectorAll<HTMLAnchorElement>('.ref a')) {
   ref.addEventListener('click', (event) => {
     const beside = ref.parentElement!.nextElementSibling;

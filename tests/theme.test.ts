@@ -1,6 +1,6 @@
 // The theme in packages/theme: what it does to a post before it is shown.
 import { expect, test } from 'bun:test';
-import { contentsOf, dressed, isShort, minutesOf, openingOf, plainOf, withNotes } from '../packages/theme/src/text.ts';
+import { contentsOf, dressed, isShort, minutesOf, plainOf, withNotes } from '../packages/theme/src/text.ts';
 
 const words = { notes: 'Notes', note: 'Note', back: 'Back to the text' };
 const mark = (label: string, number: number) => `<sup><a href="#user-content-fn-${label}" id="user-content-fnref-${label}" data-footnote-ref="" aria-describedby="footnote-label">${number}</a></sup>`;
@@ -31,10 +31,6 @@ test('what is read whole in a list', () => {
   expect(isShort(`<p>${'雨'.repeat(161)}</p>`, 160)).toBe(false);
   expect(isShort('<h2>Parts</h2><p>Few words</p>', 160)).toBe(false);
   expect(isShort('<div class="ink-block"><p>Rain?</p></div>', 160)).toBe(false);
-});
-
-test('the opening ends before the first heading and leaves marks and links out', () => {
-  expect(openingOf(`<p>One <a href="/x">link</a>${mark('a', 1)}</p><blockquote><p>Quote</p></blockquote><p>Two</p><h2>Part</h2><p>Three</p>`)).toEqual(['One link', 'Two']);
 });
 
 test('contents, words and minutes', () => {

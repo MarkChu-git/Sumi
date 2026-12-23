@@ -1,7 +1,6 @@
 import { satteri } from '@astrojs/markdown-satteri';
 import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
-import { fileURLToPath } from 'node:url';
 import { createCssVariablesTheme } from 'shiki';
 
 import { blog } from './src/blog.ts';
@@ -16,6 +15,4 @@ export default defineConfig({
     processor: satteri({ features: { smartPunctuation: false } }),
     shikiConfig: { theme: createCssVariablesTheme({ name: 'ink', variablePrefix: '--code-', fontStyle: true }) },
   },
-  // Only the letters of the face that was chosen go to readers.
-  vite: { resolve: { alias: { '#face': fileURLToPath(new URL(`./src/styles/${blog.face}.css`, import.meta.url)) } } },
 });

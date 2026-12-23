@@ -32,8 +32,8 @@ const credit = data.coverBy;
     <header class="head">
       <h1>{data.title}</h1>
       <p class="meta">
-        {data.authors.map(({ name, link }) => <span>{/^https?:/u.test(link) ? <a href={link} rel="author">{name}</a> : name}</span>)}
         <time datetime={data.date.toISOString()}>{dateOf(data.date, data.lang)}</time>
+        {data.authors.map(({ name, link }) => <span>{/^https?:/u.test(link) ? <a href={link} rel="author">{name}</a> : name}</span>)}
         <span>{wordsIn(data.lang).minutes(minutesOf(raw))}</span>
       </p>
     </header>
@@ -41,10 +41,10 @@ const credit = data.coverBy;
       {contents.length > 1 && (
         <nav class="here" aria-label={say.contents}><div>{contents.map(({ id, words }) => <a href={`#${id}`} set:html={words} />)}</div></nav>
       )}
-      <article class="run prose">
+      <article class="prose">
         {data.cover && (
           <figure class="cover">
-            <img src={data.cover} srcset={sizesOf(data.cover)} sizes="(max-width: 660px) 100vw, 612px" alt={data.coverAlt} fetchpriority="high" />
+            <img src={data.cover} srcset={sizesOf(data.cover)} width="1600" height="900" sizes="(max-width: 684px) 100vw, 640px" alt={data.coverAlt} fetchpriority="high" />
             {(data.coverLine || credit) && <figcaption>{data.coverLine}{data.coverLine && credit && ' · '}{credit && (/^https?:/u.test(credit.url) ? <a href={credit.url}>{credit.name}</a> : credit.name)}</figcaption>}
           </figure>
         )}
