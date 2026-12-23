@@ -130,7 +130,7 @@ export function openDoc(id: string, at = ''): void {
   set({ id, at: placeOf(at) });
 }
 
-/** The question mark. Nothing where there is no page to open, or for those who want none. */
+/** The question mark. Nothing where there is no page to open, or for somebody who wants none. */
 export function Ask({ of, at, onOpen }: { of: string; at?: string; onOpen?: () => void }) {
   const shown = React.useSyncExternalStore(subscribe, () => open?.id === of);
   const { asks } = usePrefs();

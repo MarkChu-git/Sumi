@@ -937,6 +937,10 @@ export interface Operations {
     accent?: string | null;
     /** What is there when Inkstone is opened. */
     opens?: 'last' | 'all' | 'waiting' | 'new';
+    /** The question marks that open the manual. */
+    help_buttons?: boolean;
+    /** What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space. */
+    sidebar_hides?: string[];
     /** Posts lie closer together in the list. */
     list_is_dense?: boolean;
     /** Their covers. */
@@ -967,19 +971,15 @@ export interface Operations {
     spelling?: boolean;
     /** Straight quotes, -- and ... become what they stand for as they are typed. */
     smart_punctuation?: boolean;
-    /** Where the headings of the text come up beside it, or off. */
-    outline?: 'left' | 'right' | 'off';
-    /** Comes up over selected words. The shortcuts work without it. */
-    formatting_bar?: boolean;
-    /** The + and the handle beside a line. / inserts without them. */
-    line_buttons?: boolean;
-    /** The question marks that open the manual. */
-    help_buttons?: boolean;
+    /** The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them. */
+    floating_tools?: boolean;
     /** The id of who a new post is by, or null for the first of them. */
     author?: string | null;
   }, how?: How): Promise<{
     accent: string | null;
     opens: 'all' | 'last' | 'new' | 'waiting';
+    help_buttons: boolean;
+    sidebar_hides: string[];
     list_is_dense: boolean;
     list_covers: boolean;
     list_excerpts: boolean;
@@ -995,10 +995,7 @@ export interface Operations {
     length: boolean;
     spelling: boolean;
     smart_punctuation: boolean;
-    outline: 'left' | 'off' | 'right';
-    formatting_bar: boolean;
-    line_buttons: boolean;
-    help_buttons: boolean;
+    floating_tools: boolean;
     author: string | null;
   }>;
 

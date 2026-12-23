@@ -9,6 +9,9 @@ export interface Prefs {
   /** What is there when Inkstone is opened anew. */
   opens: 'last' | 'all' | 'waiting' | 'new';
 
+  /** What is left out of the sidebar: rows by their names, spaces by their ids. */
+  hidden: string[];
+
   // The list of posts.
   dense: boolean;
   covers: boolean;
@@ -32,24 +35,30 @@ export interface Prefs {
   spell: boolean;
   /** Curly quotes, dashes and ellipses for the straight ones typed. */
   quotes: boolean;
-  // What comes up around the text by itself.
-  outline: 'left' | 'right' | 'off';
-  /** Over words that are selected. */
-  bar: boolean;
-  /** The + and the handle beside a line. */
-  handles: boolean;
+  /** What comes up by itself: the bar over selected words, the + and the handle beside a line. */
+  tools: boolean;
   /** The question marks that open the manual. */
   asks: boolean;
   /** Who a new post is by. Null for whoever comes first. */
   author: string | null;
+
+  // What belongs to a screen, as it was last chosen on one of that kind: it is
+  // where a new browser begins, or one that has forgotten.
+  desk: Screen;
+  touch: Screen;
 }
 
+/** By the names a browser keeps them under. */
+export const ON_SCREEN = ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties'] as const;
+export type OnScreen = (typeof ON_SCREEN)[number];
+export type Screen = Partial<Record<OnScreen, string>>;
+
 export const NEW_PREFS: Prefs = {
-  accent: null, opens: 'last',
+  accent: null, opens: 'last', hidden: [],
   dense: false, covers: true, openings: true, tags: true,
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
   focus: 'off', typewriter: false, count: true, spell: true, quotes: true,
-  outline: 'left', bar: true, handles: true, asks: true, author: null,
+  tools: true, asks: true, author: null, desk: {}, touch: {},
 };
 
 export const SIZES = { least: 14, most: 22, step: 1 };
@@ -61,14 +70,20 @@ type Check = { is: string; good: (value: unknown) => boolean };
 const yes: Check = { is: 'true or false', good: (value) => typeof value === 'boolean' };
 const one = (...of: (string | null)[]): Check => ({ is: `one of ${of.map((each) => each ?? 'null').join(', ')}`, good: (value) => of.includes(value as string) });
 const within = ({ least, most }: { least: number; most: number }): Check => ({ is: `${least} to ${most}`, good: (value) => typeof value === 'number' && value >= least && value <= most });
+const screen: Check = {
+  is: `any of ${ON_SCREEN.join(', ')}, each a word or a number`,
+  good: (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
+    && Object.entries(value).every(([name, kept]) => (ON_SCREEN as readonly string[]).includes(name) && typeof kept === 'string' && /^[a-z\d]{1,12}$/u.test(kept)),
+};
 export const PREFS: Record<keyof Prefs, Check> = {
   accent: { is: '#rrggbb, empty for ink, or null for the library\'s', good: (value) => value === null || value === '' || /^#[\da-f]{6}$/u.test(String(value)) },
   opens: one('last', 'all', 'waiting', 'new'),
+  hidden: { is: 'a list of what to leave out, each by its name or id', good: (value) => Array.isArray(value) && value.length <= 200 && value.every((each) => typeof each === 'string' && each.length > 0 && each.length <= 64) },
   dense: yes, covers: yes, openings: yes, tags: yes,
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
   focus: one('off', 'sentence', 'paragraph'), typewriter: yes, count: yes, spell: yes, quotes: yes,
-  outline: one('left', 'right', 'off'), bar: yes, handles: yes, asks: yes,
+  tools: yes, asks: yes, desk: screen, touch: screen,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };
 

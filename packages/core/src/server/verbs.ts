@@ -97,7 +97,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'find',
       leads: Object.values(PLACES).map(({ name }) => name),
-      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are what is said in the margin, with suggestions still waiting, not what readers write.',
+      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are those in the margin, waiting suggestions too, not those of readers.',
       properties: {
         in: [string('What to look through. posts, notes among them, when left out.', { enum: places })],
         words: [string('What to look for. In posts: words in the title, slug or text. In photos: what one should show, best in English. In songs: title or artist. In works, to cite one: its DOI, arXiv number or address.')],
@@ -160,7 +160,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'write',
       leads: ['create_post', 'edit_post', 'set_post'],
-      description: () => 'Writes a new draft or note, or changes the text and the fields of the one given: at once, in the owner\'s sight, and they can take it back. Always say why. For small changes give edits; each find must occur exactly once in the Markdown that read returned. Readers see nothing of it. To translate, give lang with title and markdown.',
+      description: () => 'Writes a new draft or note, or changes the text and the fields of the one given: at once, in the owner\'s sight, and they can take it back. Always say why. For small changes give edits; each find must occur exactly once in the Markdown from read. Readers see nothing of it. To translate, give lang with title and markdown.',
       properties: {
         post: [string('The one to change: its title, slug or id. A new one when left out, which needs a title of its own.'), 'edit_post', 'set_post'],
         lang: [...LANG],
@@ -232,7 +232,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'publish',
       leads: ['publish_post', 'retry_release', 'unpublish_post', 'share_note'],
-      description: () => 'Puts a post before readers, or the changes made since it went out, now or at a time. Also takes it back from them. Only when the owner asked for it. Without the permission this asks them.',
+      description: () => 'Puts a post, or its changes since it went out, before readers, now or at a time. Also takes it back. Only when the owner asked for it. Without the permission this asks them.',
       properties: {
         post: [POST],
         at: [of('publish_post', 'at'), 'publish_post'],

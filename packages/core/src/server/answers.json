@@ -2556,6 +2556,15 @@
       "waiting"
      ]
     },
+    "help_buttons": {
+     "type": "boolean"
+    },
+    "sidebar_hides": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
     "list_is_dense": {
      "type": "boolean"
     },
@@ -2621,21 +2630,7 @@
     "smart_punctuation": {
      "type": "boolean"
     },
-    "outline": {
-     "type": "string",
-     "enum": [
-      "left",
-      "off",
-      "right"
-     ]
-    },
-    "formatting_bar": {
-     "type": "boolean"
-    },
-    "line_buttons": {
-     "type": "boolean"
-    },
-    "help_buttons": {
+    "floating_tools": {
      "type": "boolean"
     },
     "author": {
@@ -2648,6 +2643,8 @@
    "required": [
     "accent",
     "opens",
+    "help_buttons",
+    "sidebar_hides",
     "list_is_dense",
     "list_covers",
     "list_excerpts",
@@ -2663,10 +2660,7 @@
     "length",
     "spelling",
     "smart_punctuation",
-    "outline",
-    "formatting_bar",
-    "line_buttons",
-    "help_buttons",
+    "floating_tools",
     "author"
    ]
   },

@@ -3,6 +3,7 @@
 import { t } from '#core/shared/words.ts';
 import type { IconName } from './icons.tsx';
 import { allows, type World } from './library.tsx';
+import { prefs } from './prefs.ts';
 import { go, to, type Section } from './route.ts';
 
 /** Whose each setting is: this person's, or everybody's who writes here. */
@@ -36,7 +37,8 @@ const ROWS: [Section, string, string][] = [
   ['look', t('Interface size'), 'size scale zoom zihao daxiao 大小 缩放'],
   ['look', t('Interface language'), 'language interface english chinese yuyan 英文 中文 双语'],
   ['look', t('Open at start'), 'start open home qidong shouye 首页 主页'],
-  ['look', t('Help buttons'), 'help question mark docs manual bangzhu 问号 文档 手册'],
+  ['look', t('Hidden in sidebar'), 'sidebar hide show customize restore cebianlan yincang huifu 侧边栏 恢复 自定义'],
+  ['look', t('Help buttons'), 'help question mark docs manual bangzhu shuoming 问号 说明 文档 手册'],
   ['look', t('Post list'), 'list density cover excerpt tags liebiao midu fengmian 密度 封面 摘要'],
   ['write', t('Writing font'), 'font face serif kai mono ziti 宋体 楷体'],
   ['write', t('Font size'), 'font size text zihao 大小'],
@@ -46,9 +48,7 @@ const ROWS: [Section, string, string][] = [
   ['write', t('Space between Chinese and Latin'), 'space pangu cjk latin jianju 盘古之白 空格'],
   ['write', t('Focus mode'), 'focus zhuanzhu sentence paragraph 句子 段落'],
   ['write', t('Typewriter scrolling'), 'typewriter scroll center daziji gundong 居中'],
-  ['write', t('Outline'), 'outline headings contents toc dagang mulu 目录 标题 小节'],
-  ['write', t('Formatting bar'), 'formatting bar toolbar bubble selection geshi gongjulan 工具栏 浮动'],
-  ['write', t('Line buttons'), 'line buttons plus insert handle drag block xingshou 加号 拖动 手柄'],
+  ['write', t('Floating tools'), 'formatting bar toolbar bubble plus insert handle drag fudong gongjulan 工具栏 格式 加号 拖动'],
   ['write', t('Word count'), 'word count characters zishu 字符'],
   ['write', t('Spell check'), 'spell check pinxie 语法'],
   ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号'],
@@ -93,7 +93,7 @@ const ROWS: [Section, string, string][] = [
 export function findSettings(world: World, query: string): Found[] {
   const words = query.trim().toLowerCase();
   if (!words) return [];
-  return ROWS.filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
+  return ROWS.filter(([, name]) => name !== t('Hidden in sidebar') || prefs().hidden.length > 0).filter(([section, name, more]) => opensTo(world, section) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
     .map(([section, name]) => ({ section, name, icon: ICONS[section] }));
 }
 
