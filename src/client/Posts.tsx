@@ -8,8 +8,9 @@ import { newPost, postMenu } from './actions.ts';
 import { Contents } from './Contents.tsx';
 import type { Glimpse } from './glimpses.ts';
 import { Icon } from './icons.tsx';
+import { Jobs } from './Jobs.tsx';
 import { allows, titleOf, useGlimpses, usePosts, useRoom, useTags, useToday, useWorld } from './library.tsx';
-import { byNeed, type Need } from './needs.ts';
+import { byNeed, wholes, type Need } from './needs.ts';
 import { Head } from './Head.tsx';
 import { byDay, dateOf, Dot, inOrder, inShelf, SHELF_NAMES, STATE_NAMES, useStanding, useStandingWords, type Standing } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
@@ -164,6 +165,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const within = (id: Shelf) => (id === 'waiting' ? posts.filter((post) => needs.has(post.id)) : posts.filter((post) => inShelf(id, post, today)));
   const shown = within(shelf);
   const asked = shelf === 'waiting' ? wants : [];
+  const jobs = shelf === 'waiting' ? wholes(shown.filter((post) => allows(world, 'write', post))) : [];
   const writes = allows(world, 'write', at);
   const begin = () => newPost(world, { space: at });
   // On a phone there are more of them than fit.
@@ -195,7 +197,8 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
         {shown.length || asked.length ? (
           <div className="entries" {...howListed(prefs)}>
             <Wants wants={asked} />
-            {shelf === 'all' && isByHand(space) && tellsState(space) && !isLent(at) ? <Contents space={space} /> : <Entries posts={shown} space={space} shelf={shelf} named={asked.length > 0} />}
+            <Jobs jobs={jobs} />
+            {shelf === 'all' && isByHand(space) && tellsState(space) && !isLent(at) ? <Contents space={space} /> : <Entries posts={shown} space={space} shelf={shelf} named={asked.length + jobs.length > 0} />}
           </div>
         ) : (
           <div className="blank blank-ink">

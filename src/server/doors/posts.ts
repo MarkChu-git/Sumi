@@ -35,7 +35,7 @@ export const posts = (house: House) => {
   };
 
   /** Whoever may publish it has looked at what an agent did, or at what all did, so that no longer keeps it from going out at its time. */
-  const agreed = (c: Context<Env>, by?: string) => { const post = store.get('post', c.req.param('id')!); if (post && mayAt(c.get('me'), 'publish', post)) schedule.agree(post.id, by); };
+  const agreed = (c: Context<Env>, by?: string) => { const post = store.get('post', c.req.param('id')!); if (post && mayAt(c.get('me'), 'publish', post) && !unread.parts(post.id).some((part) => part.by === by)) schedule.agree(post.id, by); };
 
   const share = async (c: Context<Env, '/:id'>, model: 'post' | 'space') => {
     const { open, remarks, under, code } = await sent<{ open: boolean; remarks: boolean; under: boolean; code: boolean }>(c);
@@ -72,9 +72,19 @@ export const posts = (house: House) => {
       const address = drafts.open(id, String(lang ?? store.get('post', id)?.lang ?? ''));
       return address ? json({ url: address }) : no(404);
     })
-    // What agents changed that nobody has looked at yet, all of it or one agent's: kept, taken back, or how the text was without it.
-    .post('/posts/:id/keep', writes, written, inside, async (c) => { const by = one((await sent<{ by: string }>(c)).by); unread.keep(c.req.param('id'), by); agreed(c, by); return done(); })
-    .post('/posts/:id/take-back', writes, written, inside, async (c) => { const by = one((await sent<{ by: string }>(c)).by); unread.takeBack(c.req.param('id'), c.get('me').id, by); agreed(c, by); return done(); })
+    // What agents changed that nobody has looked at yet, all of it, one agent's, or what that one did for one matter: kept, taken back, or how the text was without it.
+    .post('/posts/:id/keep', writes, written, inside, async (c) => {
+      const { by, why } = await sent<{ by: string; why: string }>(c);
+      unread.keep(c.req.param('id'), one(by), one(why));
+      agreed(c, one(by));
+      return done();
+    })
+    .post('/posts/:id/take-back', writes, written, inside, async (c) => {
+      const { by, why } = await sent<{ by: string; why: string }>(c);
+      unread.takeBack(c.req.param('id'), c.get('me').id, one(by), one(why));
+      agreed(c, one(by));
+      return done();
+    })
     .post('/posts/:id/without', reads, seen, inside, async (c) => {
       const { body, by } = await sent<{ body: string; by: string }>(c);
       const doc = unread.without(c.req.param('id'), String(body ?? ''), one(by));
