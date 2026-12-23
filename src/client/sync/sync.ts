@@ -18,7 +18,7 @@ import { BLOCKS, BODY, changeOf, goneOn, partOf, readBody, writeBody, type Agent
 import { bring, pick, wentOn } from '../../shared/merge.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '../../shared/text/lost.ts';
 import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx } from './disk.ts';
-import { renew, staysNew } from './renew.ts';
+import { renewSoon, staysNew } from './renew.ts';
 
 type Fields = Record<string, unknown>;
 type AnyRecord = Fields & { id: string };
@@ -167,15 +167,16 @@ export class Sync {
   static async start(url: string, mend: Mend = () => ({ mended: false, lost: false }), person?: string): Promise<Sync> {
     const sync = new Sync(await Disk.open(person), url, mend, person);
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
-    const [records, pending, bodies, last, db, you] = await Promise.all([
-      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<You>('you'),
+    const [records, pending, bodies, last, db, known] = await Promise.all([
+      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'),
     ]);
     // After the rest, as another tab writes it down before the rest: to know more than that life of the server did would
     // say that it was put back.
     const run = await sync.disk.get<string>('run');
     sync.db = db ?? '';
     sync.run = run ?? '';
-    sync.you = you ?? null;
+    // As another build of the app understood it, it is of no use to this one. The server says it again in a moment.
+    sync.you = known?.by === import.meta.url ? known.you : null;
     // A copy made by an earlier version lacks the fields that came since.
     for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
     sync.pending = pending;
@@ -188,7 +189,7 @@ export class Sync {
     sync.tabs.onmessage = ({ data }) => sync.hearTab(data as FromTab);
     sync.connect();
     // The line that was there belongs to a network that may be gone.
-    window.addEventListener('online', () => { if (sync.old) void renew(); sync.drop(); sync.connect(true); });
+    window.addEventListener('online', () => { if (sync.old) void renewSoon(); sync.drop(); sync.connect(true); });
     window.addEventListener('offline', () => sync.drop());
     // A phone puts the page to sleep and the socket dies quietly.
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync.connect(true); sync.ping(); } });
@@ -1118,7 +1119,7 @@ export class Sync {
         this.pinged = false;
         break;
       case 'old':
-        void renew();
+        void renewSoon();
         break;
       case 'here':
         for (const listener of this.heres) listener(message);
@@ -1363,7 +1364,7 @@ export class Sync {
       return;
     }
     this.you = you;
-    void this.disk.set('you', you);
+    void this.disk.set('known', { by: import.meta.url, you });
     if (you.spaces) {
       const reach = { spaces: you.spaces, places: you.places ?? {} };
       this.shutPosts(this.posts.filter((post) => !seesPost(reach, post)).map(({ id }) => id));
