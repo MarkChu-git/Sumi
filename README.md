@@ -5,7 +5,9 @@
   </picture>
 </h1>
 
-<p align="center">An open source writing app: a quiet place to write, and a way out to your own site.</p>
+<p align="center"><b>Keep your site. Change where you write.</b></p>
+
+<p align="center">TuuHub Inkstone is an open source writing app on your own server. Write with people and agents, and publish to the site you already have.</p>
 
 <p align="center">
   <a href="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -32,9 +34,9 @@
 
 ## What it does
 
-- **Writes anywhere.** Your library is in the browser and on your server at once. Go offline, keep typing, and it catches up later.
+- **Publishes to the site you have.** Next.js, Astro, Hugo, Hexo, or anything that can read JSON. It watches the page until the post is really live. No site yet? Use the pages that come with it.
 - **Shows what readers get.** Pictures, galleries, tables, footnotes and blocks of your own look on the page as they will on your site.
-- **Publishes to the site you have.** Next.js, Astro, Hugo, Hexo, or anything that can read JSON. It watches the page until the post is really live.
+- **Writes anywhere.** Your library is in the browser and on your server at once. Go offline, keep typing, and it catches up later.
 - **Works with others.** Write in the same text with people, or let Claude and ChatGPT in over MCP. What an agent changes is marked, and can be taken back.
 - **Keeps your notes.** Notes live beside your posts and never go out by accident.
 - **Stays yours.** One container or your own Cloudflare account. Bring posts from WordPress, Ghost or Markdown, and take everything with you as files.

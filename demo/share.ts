@@ -20,12 +20,12 @@ const MAKER = { '@type': 'Organization', name: 'TuuHub', url: 'https://tuuhub.co
 const SAYS: Record<Tongue, { title: string; about: string; docs: string }> = {
   en: {
     title: 'Inkstone - Self-hosted blog editor',
-    about: 'A quiet place to write, on a server of your own. Publish to Next.js, Astro, Hugo, Hexo or any other site, write offline, and let AI agents help.',
+    about: 'Keep your site, change where you write. A self-hosted writing app for Next.js, Astro, Hugo, Hexo or any other site, with people, AI agents, or offline.',
     docs: 'Inkstone docs',
   },
   zh: {
     title: 'Inkstone - 自托管博客编辑器',
-    about: '放在自己服务器上的写作工具。文章可以发布到 Next.js、Astro、Hugo、Hexo 或任何网站，断网也能写，还可以让 AI 帮忙。',
+    about: '换个地方写，网站不用换。放在自己服务器上的写作工具，发布到 Next.js、Astro、Hugo、Hexo 或任何网站，断网也能写，AI 改过的地方都能撤回。',
     docs: 'Inkstone 文档',
   },
 };
