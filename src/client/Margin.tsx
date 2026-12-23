@@ -163,8 +163,8 @@ function useBeside(post: string): string[] {
 
 /**
  * Who it would be put to: the agent that is in this thread, or was asked last,
- * or listens. What somebody else said is answered to them, and a person is only
- * asked by choosing them. Null for nobody.
+ * or listens. Between people it is nobody, as they hear of it anyway, and a person
+ * is only asked by choosing them. Null for nobody.
  */
 function useAsk(post: string, thread?: Thread) {
   const world = useWorld();
@@ -175,9 +175,10 @@ function useAsk(post: string, thread?: Thread) {
   const agents = writes ? all : NOBODY;
   const [picked, setPicked] = React.useState<string | null>();
   const here = (name: string | null | undefined) => agents.some((agent) => agent.name === name);
-  const said = thread ? [thread.first, ...thread.answers].reverse() : [];
-  const inside = said.flatMap(({ by, asks }) => [by, asks]).find(here);
-  const toPerson = said[0] !== undefined && isPerson(said[0].by) && !isMe(world, said[0].by);
+  /** The others in it, whoever came last first. */
+  const others = (thread ? [thread.first, ...thread.answers].reverse() : []).flatMap(({ by, asks }) => [by, ...(asks === null ? [] : [asks])]).filter((who) => !isMe(world, who));
+  const inside = others.find(here);
+  const toPerson = others[0] !== undefined && isPerson(others[0]);
   const last = localStorage.getItem(ASKED);
   const usual = toPerson ? null : inside ?? (last === '' ? null : here(last) ? last : (agents.find(({ listens }) => listens) ?? agents[0])?.name ?? null);
   const asks = picked === undefined || (picked && !here(picked) && !beside.includes(picked)) ? usual : picked;
