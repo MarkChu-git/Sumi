@@ -12,6 +12,8 @@ Text copied from Word, Google Docs or a web page keeps its titles, lists, tables
 
 A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
 
+What a camera writes beside a picture, a video or a recording, such as where and when it was taken, is taken out before it is sent. What you see and hear stays the same. For video and sound this covers MP4, MOV and M4A, not other kinds or MP3.
+
 Photos from an iPhone (HEIC) are turned into WebP as you add them, by the browser itself. Where the computer has no decoder for them, as on some with Linux, you are asked for a JPEG.
 
 The panel for pictures begins with those your posts already show, the last used first. Type to find one by what it shows or by the title of its post.
