@@ -49,7 +49,7 @@ const steps = (of: Verb[], name: string, input: object) => of.find((verb) => ver
 
 /** One way to ask for each operation, with everything it takes. */
 const WAYS: Record<string, [verb: string, input: Any][]> = {
-  list_posts: [['find', { words: 'rain', space: 's', under: 'u', status: 'draft', stage: 'x', changed_since: '2026-01-01', limit: 3 }]],
+  list_posts: [['find', { words: 'rain', space: 's', under: 'u', status: 'draft', stage: 'x', changed_since: '2026-01-01', limit: 3 }], ['find', { kept_as: 'template' }]],
   list_comments: [['find', { in: 'comments', post: 'p', for_me: true, closed: true }]],
   list_versions: [['find', { in: 'versions', post: 'p', lang: 'en' }]],
   list_spaces: [['find', { in: 'spaces', words: 'notes' }], ['read', { setup: 'space' }]],
@@ -70,7 +70,7 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   get_settings: [['read', { setup: 'settings' }]],
   how_to_make_a_block: [['read', { guide: 'block' }]],
   how_to_make_a_widget: [['read', { guide: 'widget' }]],
-  create_post: [['write', { title: 'T', markdown: 'M', lang: 'en', space: 's' }]],
+  create_post: [['write', { title: 'T', markdown: 'M', lang: 'en', space: 's' }], ['write', { title: 'T', from: 'f', kept_as: 'snippet' }]],
   edit_post: [['write', { post: 'p', lang: 'en', edits: [], markdown: 'M', version: 'v', why: 'w' }]],
   set_post: [['write', { post: 'p', lang: 'en', title: 'T', archived: true, why: 'w' }]],
   suggest_edits: [['comment', { post: 'p', lang: 'en', notes: [{ on: 'a', instead: 'b', text: 'c' }] }]],

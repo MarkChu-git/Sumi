@@ -67,7 +67,8 @@ export function pickBlock(editor: Editor, pos: number): void {
   editor.view.dispatch(tr.setSelection(selection));
 }
 
-export function blockMenu(editor: Editor, pos: number): MenuItem[] {
+/** `onKeep`: keeps the block to be put in again. Left out where nothing can be kept. */
+export function blockMenu(editor: Editor, pos: number, onKeep?: () => void): MenuItem[] {
   const { doc } = editor.state;
   const node = doc.nodeAt(pos);
   if (!node) return [];
@@ -88,6 +89,7 @@ export function blockMenu(editor: Editor, pos: number): MenuItem[] {
       more: SIDES.map(({ id, label, icon: name, align }): MenuItem => ({ id, label, icon: name, checked: align === alignAt(editor.state), run: act(() => setAlign(editor, align)) })),
     }] : []),
     { id: 'twice', label: t('Duplicate'), icon: 'copy', run: act(() => editor.view.dispatch(editor.state.tr.insert(pos + node.nodeSize, node))) },
+    ...(onKeep ? [{ id: 'keep', label: t('Save as snippet'), icon: 'snippet' as const, run: () => { pickBlock(editor, pos); onKeep(); } }] : []),
     { id: 'up', label: t('Move up'), icon: 'up', hint: '⌥↑', apart: true, disabled: index === 0, run: act(() => editor.commands.command(moveBlock(-1))) },
     { id: 'down', label: t('Move down'), icon: 'lower', hint: '⌥↓', disabled: last, run: act(() => editor.commands.command(moveBlock(1))) },
     { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, apart: true, run: act(() => editor.view.dispatch(editor.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView())) },

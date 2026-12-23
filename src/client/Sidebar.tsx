@@ -11,7 +11,7 @@ import { DocsList } from './Docs.tsx';
 import { Portrait } from './face/FacePicker.tsx';
 import { Hide } from './Head.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { allows, homeUrl, titleOf, usePosts, useSettings, useToday, useWorld, type World } from './library.tsx';
+import { allows, homeUrl, titleOf, useKeptPosts, usePosts, useSettings, useToday, useWorld, type World } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { inShort, useNeeds } from './Waiting.tsx';
 import { useWants } from './Wants.tsx';
@@ -263,6 +263,7 @@ function Library({ onHide }: { onHide: () => void }) {
   const { openCommand, openHelp } = useShell();
   const route = useRoute();
   const trash = useTrash();
+  const [templates, snippets] = [useKeptPosts('template'), useKeptPosts('snippet')];
   const settings = useSettings();
   const spaces = useSpaces();
   // The way to the one that is open is open too.
@@ -304,6 +305,7 @@ function Library({ onHide }: { onHide: () => void }) {
         </ul>
         <ul className="side-more">
           {whole.length > 0 && shows('tags') && <li {...byRow(world, 'tags', t('Tags'))}><Row to={to.tags()} icon="tag" name={t('Tags')} current={route.page === 'tags' || route.page === 'tag'} /></li>}
+          {(templates.length + snippets.length > 0 || route.page === 'templates') && shows('templates') && <li {...byRow(world, 'templates', t('Templates'))}><Row to={to.templates()} icon="template" name={t('Templates')} current={route.page === 'templates'} /></li>}
           {(trash.length > 0 || route.page === 'trash') && shows('trash') && <li {...byRow(world, 'trash', t('Trash'))}><Row to={to.trash()} icon="trash" name={t('Trash')} current={route.page === 'trash'} /></li>}
           {shows('site') && <li {...byRow(world, 'site', t('View site'))}><a href={homeUrl(library, spaces.find(({ id }) => id === MAIN))} target="_blank" rel="noopener" className="side-row"><Icon name="globe" /><span className="row-label">{t('View site')}</span></a></li>}
         </ul>
