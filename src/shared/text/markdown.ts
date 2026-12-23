@@ -33,12 +33,31 @@ interface MarkedLike {
   defaults: { extensions?: { startBlock?: Start[]; startInline?: Start[] } | null };
   use: (extension: { tokenizer: Record<string, unknown> }) => unknown;
 }
+/**
+ * A star that nothing closes is looked for to the end of its paragraph, and so
+ * is the next. A hundred thousand letters of them would take minutes, with the
+ * server still. After this many letters read for nothing they are only stars.
+ * What short paragraphs take is not counted, so no usual text gets there.
+ */
+const PATIENCE = 5_000_000;
+const SHORT = 1000;
+const spent = new WeakMap<object, number>();
+function patiently<T>({ lexer }: Tokenizer, src: string, look: () => T | undefined): T | undefined {
+  const sofar = spent.get(lexer) ?? 0;
+  if (sofar > PATIENCE) return undefined;
+  const found = look();
+  if (!found && src.length > SHORT) spent.set(lexer, sofar + src.length);
+  return found;
+}
+
 interface Tokenizer {
   lexer: { inlineTokens: (source: string) => unknown[]; blockTokens: (source: string) => unknown[] };
   html: (source: string) => { raw: string; text: string } | undefined;
   tag: (source: string) => { raw: string } | undefined;
   link: (source: string) => unknown;
   del: (source: string, masked: string, previous?: string) => { raw: string } | undefined;
+  emStrong: (source: string, masked: string, previous?: string) => unknown;
+  lheading: (source: string) => { raw: string } | undefined;
   inlineText: (source: string) => { text: string } | undefined;
   rules: { other: Record<string, RegExp> };
 }
@@ -71,6 +90,10 @@ function paragraphOf(source: string): string {
   const end = source.search(/\n[ \t]*\n/u);
   return end < 0 ? source : source.slice(0, source.indexOf('\n', end + 1) + 1);
 }
+
+/** How far ahead of the words the next mark is looked for, and the longest there is, which may lie across that. */
+const AHEAD = 2000;
+const LONGEST_SIGN = 20;
 
 const lineOf = (source: string): string => source.slice(0, source.indexOf('\n') + 1 || undefined);
 
@@ -124,7 +147,12 @@ export function teachMarkdown(marked: unknown): void {
   const { extensions } = (marked as MarkedLike).defaults;
   const within = (part: (source: string) => string) => (start: Start) => function look(this: unknown, source: string) { return start.call(this, part(source)); };
   if (extensions?.startBlock) extensions.startBlock = extensions.startBlock.map(within(paragraphOf));
-  if (extensions?.startInline) extensions.startInline = extensions.startInline.map(within(lineOf));
+  // Not to the end of a line without end either: where nothing was found, reading goes on from there.
+  if (extensions?.startInline) extensions.startInline = extensions.startInline.map((start) => function look(this: unknown, source: string) {
+    const line = lineOf(source.slice(0, AHEAD));
+    const at = start.call(this, line);
+    return line.length < AHEAD || (typeof at === 'number' && at >= 0) ? at : AHEAD - LONGEST_SIGN;
+  });
   (marked as MarkedLike).use({
     tokenizer: {
       // `false` leaves it to the usual rule; nothing at all says it is not one.
@@ -151,11 +179,20 @@ export function teachMarkdown(marked: unknown): void {
         // Read here, since Tiptap asks a browser and the server has none.
         const [raw, name, text = ''] = src.match(MARKED) ?? [];
         if (raw && text.trim()) return { type: TOKENS[name!.toLowerCase()], raw, text: name!.toLowerCase() === 'code' ? text.replace(/&lt;/gu, '<').replace(/&gt;/gu, '>').replace(/&amp;/gu, '&') : text, tokens: this.lexer.inlineTokens(text) };
+        // One that nothing closes is not looked for again to the end of the text.
+        if (MARKS.test(token.raw) && !token.raw.startsWith('</') && !src.slice(0, 4000).includes('</')) return { type: 'text', raw: token.raw, text: token.raw };
         // The words of a tag there is no mark for are what it was about.
         return MARKS.test(token.raw) ? false : { type: 'nothing', raw: token.raw };
       },
+      // A heading with a line under it is short, and every line asks whether it begins one.
+      lheading(this: Tokenizer, src: string) {
+        const near = src.slice(0, AHEAD);
+        const token = usual(this).lheading.call(this, near);
+        return token && token.raw.length === near.length ? usual(this).lheading.call(this, src) : token;
+      },
       del(this: Tokenizer, src: string, masked: string, previous = '') {
-        const token = usual(this).del.call(this, src, masked, previous);
+        if (!src.startsWith('~')) return undefined;
+        const token = patiently(this, src, () => usual(this).del.call(this, src, masked, previous));
         if (!token || src.startsWith('~~')) return token;
         return LETTER.test([...previous].at(-1) ?? '') || LETTER.test([...src.slice(token.raw.length, token.raw.length + 2)][0] ?? '') ? undefined : token;
       },
@@ -179,12 +216,14 @@ export function teachMarkdown(marked: unknown): void {
           this.rules = rules;
         }
       },
-      emStrong(this: { lexer: { inlineTokens: (src: string) => unknown[] } }, src: string, _masked: string, previous = '') {
+      emStrong(this: Tokenizer, src: string, masked: string, previous = '') {
+        if (!/^[*_]/u.test(src)) return undefined;
+        const asUsual = () => patiently(this, src, () => usual(this).emStrong.call(this, src, masked, previous));
         const match = src.match(STRONG);
-        if (!match) return false;
+        if (!match) return asUsual();
         const text = match[1]!;
         const beside = previous.slice(-1) + text.at(0)! + text.at(-1)! + (src.slice(match[0].length).at(0) ?? '');
-        if (!wide.test(beside)) return false;
+        if (!wide.test(beside)) return asUsual();
         return { type: 'strong', raw: match[0], text, tokens: this.lexer.inlineTokens(text) };
       },
     },
