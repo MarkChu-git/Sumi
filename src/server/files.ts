@@ -5,9 +5,10 @@
 
 import { createHash } from 'node:crypto';
 
+import { clean } from 'unheic/clean';
+
 import { PAPERS } from '../shared/attachments.ts';
 import type { Part } from '../shared/crop.ts';
-import { clean } from '../shared/photo/clean.ts';
 import type { Database } from './db.ts';
 import { bucketFrom, BucketTrouble, hosted, S3, type Bucket, type BucketField, type BucketInput } from './s3.ts';
 

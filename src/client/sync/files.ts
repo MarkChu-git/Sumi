@@ -2,15 +2,15 @@
 // named `local:…`, and is kept in this browser until the server has it; then
 // every mention of that name becomes its real address.
 
+import { isHeic as beginsAsHeic, openHeic } from 'unheic';
+import { clean } from 'unheic/clean';
 import * as Y from 'yjs';
 
 import { endingOf, PAPERS } from '../../shared/attachments.ts';
 import type { Part } from '../../shared/crop.ts';
-import { clean } from '../../shared/photo/clean.ts';
 import { cutThere, measuresAt, measuresIn } from '../../shared/pictures.ts';
 import { t } from '../../shared/words.ts';
 import { api, Refused } from '../api.ts';
-import { beginsAsHeic, openHeic } from './heic.ts';
 import type { Sync } from './sync.ts';
 
 /** Once the server has it, `url` in place of the file: the name can come back, by an undo or from a text written meanwhile. */
@@ -77,7 +77,7 @@ async function shrink(file: File, edge = LONG_EDGE): Promise<{ blob: Blob; w: nu
 /** Without what the camera wrote beside it. One that cannot be read through is taken as it is. */
 export const plain = (file: Blob): Promise<Blob> => clean(file).catch(() => file);
 
-/** What an iPhone takes, see heic.ts. Some browsers do not say what it is. */
+/** What an iPhone takes, see unheic. Some browsers do not say what it is. */
 const isHeic = ({ name, type }: Pick<File, 'name' | 'type'>): boolean => /^image\/hei[cf]/iu.test(type) || /\.(?:hei[cf]|hif)$/iu.test(name);
 export const isPicture = (file: Pick<File, 'name' | 'type'>): boolean => file.type.startsWith('image/') || isHeic(file);
 /** For a button that picks pictures. Chrome has to be asked for HEIC, and Safari would turn every other picture into it. */
