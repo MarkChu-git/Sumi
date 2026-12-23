@@ -10,7 +10,7 @@ Sumi 是一个开源 CMS：写作和管理放在一处，网站可以部署到�
 
 Sumi 是 [TuuHub Inkstone](https://github.com/TuuHub/inkstone) 的修改版，于 2026-12-23 从 [`5601683`](https://github.com/TuuHub/inkstone/commit/560168388514156dec1cd190058f10e323ca1a15) 分出，此后独立开发，不跟踪 Inkstone 的后续更新。Sumi 由独立的维护者开发，不是 TuuHub 的产品。
 
-为什么选它做底座，见[调研报告](docs/research/README.md)。Sumi 打算做成什么样，见[产品与技术规划](docs/prd.md)。
+为什么选它做底座，见[调研报告](docs/research/README.md)。Sumi 打算做成什么样，见[产品与技术规划](docs/prd.md)和[技术栈逐项对照](docs/stack.md)。
 
 ## 运行
 
