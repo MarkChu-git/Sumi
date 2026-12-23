@@ -69,7 +69,7 @@ Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on
 
 ## In the middle or at the right
 
-Select some text and press **Align** in the bar that comes up: paragraphs and headings can stand at the left, in the middle or at the right. The handle beside a block has it too, and so has `/center` on an empty line. Backspace at the start of a line brings it back to the left. In a table it is the cell that is aligned, and lists cannot be.
+Select some text and press **Aa** in the bar that comes up, then **Align**: paragraphs and headings can stand at the left, in the middle or at the right. The handle beside a block has it too, and so has `/center` on an empty line. Backspace at the start of a line brings it back to the left. In a table it is the cell that is aligned, and lists cannot be.
 
 Markdown has no way to write this, so an export says `:::center` and `:::right`. Published pages show it as you do.
 

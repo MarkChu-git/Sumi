@@ -68,7 +68,8 @@ test('lines stand in the middle, and words are found and replaced', async ({ ins
   await text.click();
   await page.keyboard.type('The rain came. The rain went.');
   await page.keyboard.press('Shift+Home');
-  await page.getByRole('button', { name: 'Align' }).click();
+  await page.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitem', { name: 'Align' }).click();
   await page.getByRole('menuitemradio', { name: 'Align centre' }).click();
   await expect(text.locator('p').first()).toHaveCSS('text-align', 'center');
   // As a heading it stays there, and so does the line after it until Backspace.

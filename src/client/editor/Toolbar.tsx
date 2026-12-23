@@ -148,8 +148,8 @@ export interface ToolbarHandle {
 export function Toolbar({ editor, handle, targets, quiet, onRemark }: { editor: Editor; quiet?: boolean; targets: Targets; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
   const [held, setHeld] = React.useState(false);
   const [mode, setMode] = React.useState<'marks' | 'link'>('marks');
-  /** Which of the menus is open. The text has no focus then, and keeps its selection. */
-  const [menu, setMenu] = React.useState<'text' | 'list' | 'align' | null>(null);
+  /** Which of the two menus is open. The text has no focus then, and keeps its selection. */
+  const [menu, setMenu] = React.useState<'text' | 'list' | null>(null);
   const [dismissed, setDismissed] = React.useState(false);
 
   const now = useEditorState({
@@ -242,24 +242,29 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark }: { editor: 
     <BarButton label={label} shortcut={shortcut} on={now[id]} onClick={() => editor.chain().focus().toggleMark(id).run()}>{face}</BarButton>
   );
 
-  const pop = (name: 'text' | 'list' | 'align', label: string, face: React.ReactNode, on: boolean, items: MenuItem[]) => (
+  const side = SIDES.find(({ align }) => align === now.align);
+  const sides: MenuItem[] = !side ? [] : [{
+    id: 'align', label: t('Align'), icon: side.icon, apart: true,
+    more: SIDES.map(({ id, label, icon, align }) => ({ id, label, icon, checked: align === now.align, run: () => { setAlign(editor, align); editor.view.focus(); } })),
+  }];
+  const turns = (name: 'text' | 'list', label: string, face: React.ReactNode, of: (typeof TEXTS)[], more: MenuItem[] = []) => (
     <Pop
       label={label}
       className="ed-bar-menu"
       open={menu === name}
       onOpen={(next) => { setMenu(next ? name : null); if (!next) editor.view.focus(); }}
-      button={(props) => <button type="button" className="ed-bar-kind" aria-label={label} aria-pressed={on} {...props}>{face}<Icon name="down" size={10} /></button>}
+      button={(props) => <button type="button" className="ed-bar-kind" aria-label={label} aria-pressed={of.flat().some(({ id }) => id === now.kind && id !== 'paragraph')} {...props}>{face}<Icon name="down" size={10} /></button>}
     >
-      {(close) => <Menu onDone={close} items={items} />}
+      {(close) => (
+        <Menu
+          onDone={close}
+          items={[...of.flatMap((part, at) => part.map((turn, row) => ({
+            id: turn.id, label: turn.label, icon: turn.icon, hint: turn.hint, checked: turn.id === now.kind, apart: at > 0 && row === 0, run: () => turnInto(editor, turn, now.kind),
+          }))), ...more]}
+        />
+      )}
     </Pop>
   );
-  const turns = (name: 'text' | 'list', label: string, face: React.ReactNode, of: (typeof TEXTS)[]) => pop(
-    name, label, face, of.flat().some(({ id }) => id === now.kind && id !== 'paragraph'),
-    of.flatMap((part, at) => part.map((turn, row) => ({
-      id: turn.id, label: turn.label, icon: turn.icon, hint: turn.hint, checked: turn.id === now.kind, apart: at > 0 && row === 0, run: () => turnInto(editor, turn, now.kind),
-    }))),
-  );
-  const side = SIDES.find(({ align }) => align === now.align);
 
   return (
     <div
@@ -279,11 +284,8 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark }: { editor: 
         <>
           {!now.caption && (
             <>
-              {turns('text', t('Text style'), <Glyph>Aa</Glyph>, [TEXTS, BOXES])}
+              {turns('text', t('Text style'), <Glyph>Aa</Glyph>, [TEXTS, BOXES], sides)}
               {turns('list', t('List'), <Icon name={now.kind === 'ordered' ? 'ordered' : now.kind === 'task' ? 'task' : 'bullet'} />, [LISTS])}
-              {side && pop('align', t('Align'), <Icon name={side.icon} />, side.align !== null, SIDES.map(({ id, label, icon, align }) => ({
-                id, label, icon, checked: align === now.align, run: () => { setAlign(editor, align); editor.view.focus(); },
-              })))}
               <i className="ed-bar-line" />
             </>
           )}
