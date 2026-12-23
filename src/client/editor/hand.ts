@@ -82,9 +82,18 @@ const typewriter = (): Plugin => {
       handleScrollToSelection: by,
       handleDOMEvents: { keydown: press, beforeinput: press, compositionupdate: press, pointerdown: () => { pressed = -Infinity; return false; } },
     },
-    view: () => ({
-      update: (view, { doc, selection }) => { if ((!doc.eq(view.state.doc) || !selection.eq(view.state.selection)) && by()) settle(view); },
-    }),
+    view: () => {
+      let frame = 0;
+      return {
+        update(view, { doc, selection }) {
+          if ((doc.eq(view.state.doc) && selection.eq(view.state.selection)) || !by()) return;
+          // In the next frame: after a letter Chromium looks whether the caret is in sight, and that ends a scroll that has begun.
+          cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(() => settle(view));
+        },
+        destroy: () => cancelAnimationFrame(frame),
+      };
+    },
   });
 };
 

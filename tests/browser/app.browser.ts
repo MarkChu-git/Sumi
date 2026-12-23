@@ -153,6 +153,25 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await expect(page.locator('.ed-insert')).toHaveCount(0);
 });
 
+test('in focus mode the line that is written stays where it is', async ({ inside: page }) => {
+  await page.goto('/settings/write');
+  await page.locator('[data-name="Focus mode"]').getByRole('button').click();
+  await page.getByRole('menuitemradio', { name: 'Sentence' }).click();
+  await page.goto('/p/demo-rain');
+  await textOf(page).focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  const line = async (words: string) => {
+    await page.keyboard.press('Enter');
+    await page.keyboard.type(words);
+    // It glides there.
+    await page.waitForTimeout(500);
+    return (await textOf(page).getByText(words).boundingBox())!.y;
+  };
+  const first = await line('The first of them.');
+  for (const words of ['Then the second.', 'And a third.']) expect(Math.abs(await line(words) - first)).toBeLessThan(4);
+  await expect(textOf(page).locator('.now')).toHaveText('And a third.');
+});
+
 test('a row is left out of the sidebar and brought back', async ({ inside: page }) => {
   await page.goto('/');
   const side = page.locator('.side');
