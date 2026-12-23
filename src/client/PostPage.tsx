@@ -37,7 +37,7 @@ import { StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
 import { NoPost } from './Trash.tsx';
 import type { Seeing } from './Waiting.tsx';
-import { useKept } from './theme.ts';
+import { useKept, useKeptAs } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
 import { frameOf, onScroll, scrollerOf } from './scroll.ts';
 import { swallowTap, usePulled } from './ui/sheet.ts';
@@ -95,6 +95,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   /** Counts how often it was asked for, so that asking again brings the caret back to it. */
   const [finding, setFinding] = React.useState(0);
   const [view, setView] = React.useState<View | null>(null);
+  const [last, setLast] = useKeptAs<View>('preview', 'page', ['page', 'phone', 'beside']);
+  /** As it was last looked at, where there is room for that. */
+  const usual = narrow || (last === 'beside' && !wide) ? 'page' : last;
   const [aside, setAside] = useWidth('aside', ASIDE);
   const [picking, setPicking] = React.useState(false);
   const title = React.useRef<HTMLTextAreaElement>(null);
@@ -170,7 +173,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       { id: 'publish', label: t('Publish'), keys: KEYS.publish, run: here.onPublish },
     ]),
     ...(note || !writes ? [] : [
-      { id: 'preview', label: t('Preview'), keys: KEYS.preview, run: () => setView(view ? null : 'page') },
+      { id: 'preview', label: t('Preview'), keys: KEYS.preview, run: () => setView(view ? null : usual) },
     ]),
     { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openPanel },
     ...(writes ? [{ id: 'speech', label: t('Speech'), run: openSpeech }] : []),
@@ -252,13 +255,13 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         )}
         {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
         {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
-        {!note && writes && (!narrow || view) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : 'page')} />}
+        {!note && writes && (!narrow || view) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
         {!narrow && here.onFind && <Button icon="search" label={t('Find and replace')} shortcut={KEYS.find} onClick={here.onFind} />}
         {!narrow && <Share post={post} />}
         {!note && publishes && <Publish post={post} reading={reading} open={publishing} seeing={seeing} onOpen={setPublishing} onIssue={showIssue} />}
         <More post={post} here={here} narrow={narrow} first={[
           { id: 'panel', label: t('Properties'), icon: 'panel', tile: true, keys: KEYS.properties, run: openPanel },
-          ...(!note && writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView('page') }] satisfies MenuItem[] : []),
+          ...(!note && writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
           ...(writes ? [{ id: 'speech', label: t('Speech'), icon: 'wave', apart: true, run: openSpeech }] satisfies MenuItem[] : []),
           ...(threads.length > 0 ? [{ id: 'comments', label: `${t('Comments@margin')} ${threads.length}`, icon: 'comment', tile: true, run: () => { if (!docked) openMargin(); } }] satisfies MenuItem[] : []),
         ]} />
@@ -267,7 +270,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {!narrow && <Button icon="panel" label={panelOpen ? t('Hide properties') : t('Show properties')} aria-pressed={panelOpen} shortcut={KEYS.properties} onClick={openPanel} />}
       </Head>
       {writes && narrow && <Changes {...changes} />}
-      {view && !narrow && <Views view={view} wide={wide} onView={setView} onOpen={() => openPreview(post, lang)} />}
+      {view && !narrow && <Views view={view} wide={wide} onView={(next) => { if (next) setLast(next); setView(next); }} onOpen={() => openPreview(post, lang)} />}
       <div className="desk" data-side={narrow ? undefined : view === 'beside' ? 'none' : side} data-beside={(besideOpen && view !== 'beside') || undefined} data-view={view ?? undefined}>
         {besideOpen && view !== 'beside' && <Original post={post} />}
         <div ref={setScroller} className="scroll spread">

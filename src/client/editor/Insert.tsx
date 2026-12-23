@@ -136,7 +136,7 @@ export function Insert({ editor, items, host, scroller, bare }: { editor: Editor
         // The caret stays where it is until something is chosen.
         button={(props) => <Button icon="plus" label={t('Insert here')} onMouseDown={(event) => event.preventDefault()} {...props} />}
       >
-        {(close) => <Menu items={items.map((item) => ({ id: item.id, label: item.label, icon: item.icon, hint: item.hint, run: () => run(item) }))} onDone={close} />}
+        {(close) => <Menu items={items.map((item) => ({ id: item.id, label: item.label, icon: item.icon, hint: item.hint, apart: item.apart, run: () => run(item) }))} onDone={close} />}
       </Pop>
       <Pop
         label={t('Block')}
