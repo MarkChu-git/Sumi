@@ -326,3 +326,15 @@ test('a paragraph set in with wide spaces stays set in', () => {
   expect(texts.toMarkdown(node)).toBe(written);
   expect(texts.inBlocks(node)).toEqual(['一', '　　第二段', '\u00a0\u00a0第三段']);
 });
+
+test('marks that nothing closes do not hold everybody up', () => {
+  for (const words of ['*a ', '_a ', '**a ', '~a ', '~~a ', '<b>a ', '<u>a ', '\\(a ', '[[a ']) {
+    const text = words.repeat(30_000 / words.length);
+    const from = performance.now();
+    const { node } = through(text);
+    expect(performance.now() - from).toBeLessThan(2500);
+    expect(node.textContent.match(/a/gu)).toHaveLength(text.match(/a/gu)!.length);
+  }
+  // And the next text is read as ever, as is what comes far into a long line.
+  expect(texts.html(through(`${'a '.repeat(3000)}*b* **c** $x^2$`).node)).toMatch(/<em>b<\/em> <strong>c<\/strong> <span class="math">/u);
+}, 30_000);

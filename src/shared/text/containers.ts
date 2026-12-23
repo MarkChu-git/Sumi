@@ -28,6 +28,8 @@ export const writeContainer = (name: string, words: string, attributes: Attribut
 
 export interface Container { raw: string; name: string; words: string; attributes: Record<string, string | true>; inside: string }
 
+const MOST_DEEP = 50;
+
 /** The container `source` begins with. One inside another is part of what it holds. */
 export function readContainer(source: string): Container | null {
   const open = source.match(OPEN);
@@ -46,7 +48,11 @@ export function readContainer(source: string): Container | null {
     else if (/^:::\s*$/u.test(line)) {
       depth -= 1;
       if (!depth) return { raw: source.slice(0, next), name: open[1]!, words: open[2]!, attributes: readAttributes(open[3] ?? ''), inside: source.slice(open[0].length, at).trim() };
-    } else if (OPEN.test(line)) depth += 1;
+    } else if (OPEN.test(line)) {
+      depth += 1;
+      // Nobody writes that. Each of them would be followed to the end of the text.
+      if (depth > MOST_DEEP) return null;
+    }
     at = next;
   }
   return null;
