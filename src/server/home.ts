@@ -79,13 +79,13 @@ export function moveIn(store: Store, origin: string): void {
     doc.destroy();
   }
   // Somebody may go back to one of these.
-  for (const { id } of db.query<{ id: number }, []>('SELECT id FROM versions').all()) {
-    const { state } = db.query<{ state: Uint8Array }, [number]>('SELECT state FROM versions WHERE id = ?').get(id)!;
-    if (!mayHold(state)) continue;
+  store.restateVersions((state) => {
+    if (!mayHold(state)) return null;
     const doc = store.docFrom(state);
-    if (move(doc)) db.query('UPDATE versions SET state = ? WHERE id = ?').run(Y.encodeStateAsUpdate(doc), id);
+    const next = move(doc) ? Y.encodeStateAsUpdate(doc) : null;
     doc.destroy();
-  }
+    return next;
+  });
   for (const { id, avatar } of db.query<{ id: string; avatar: string }, []>('SELECT id, avatar FROM people WHERE avatar IS NOT NULL').all()) {
     const next = here(avatar);
     if (next !== avatar) db.query('UPDATE people SET avatar = ? WHERE id = ?').run(next, id);

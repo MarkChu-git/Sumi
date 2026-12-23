@@ -4,6 +4,7 @@ import * as Y from 'yjs';
 import { openDatabase } from '../src/server/machine.ts';
 import { Store } from '../src/server/store.ts';
 import { MAIN } from '../src/shared/model.ts';
+import { spellsOf, timesOf } from '../src/shared/spells.ts';
 
 const MINUTE = 60_000;
 
@@ -57,4 +58,42 @@ test('after a day one in ten minutes is left, but every one where another took o
   expect(kept().filter((at) => at < 30)).toHaveLength(3);
   // Not those with a reason of their own.
   for (const id of [...turns, own]) expect(left.map((version) => version.id)).toContain(id);
+});
+
+test('a version is packed, and one from before that opens as well and is packed later', () => {
+  const { store, write, wait, put } = begin();
+  write(3);
+  const [latest] = store.versions('post-often');
+  const words = (id: number) => { const doc = store.docFrom(store.version(id)!.state); return doc.getXmlFragment('default').toString(); };
+  const size = (id: number) => store.db.query<{ n: number; packed: number | null }, [number]>('SELECT length(state) AS n, packed FROM versions WHERE id = ?').get(id)!;
+  const before = words(latest!.id);
+  expect(before).toContain('aaaaaaaaaaaa');
+  store.db.query('UPDATE versions SET state = ?, packed = NULL WHERE id = ?').run(store.version(latest!.id)!.state, latest!.id);
+  expect(words(latest!.id)).toBe(before);
+  const large = size(latest!.id).n;
+  wait(3);
+  put('b');
+  expect(size(latest!.id).packed).toBe(1);
+  expect(size(latest!.id).n).toBeLessThan(large);
+  expect(words(latest!.id)).toBe(before);
+});
+
+test('what was written in one go is one entry, by the time its words were written', () => {
+  const { store, write, wait, put } = begin();
+  write(10);
+  wait(5);
+  write(5);
+  wait(20 * 60);
+  put('b');
+  write(4, 'Agent');
+  const versions = [{ before: '', at: '2026-03-02T04:25:00Z' }, ...store.versions('post-often')];
+  const times = timesOf(versions);
+  const day = (at: string) => at.slice(0, 10);
+  const spells = spellsOf(versions, day);
+  // The agent, the letter of the next day, the morning, and the empty text it began with.
+  expect(spells.map(([head]) => versions[head + 1]?.before)).toEqual(['Agent', 'owner', 'owner', undefined]);
+  const morning = spells[2]!;
+  expect([times[morning[0]], versions[morning[0]]!.at].map((at) => at!.slice(0, 13))).toEqual(['2026-03-01T08', '2026-03-02T04']);
+  expect(morning[1] - morning[0]).toBeGreaterThan(4);
+  expect(spells.flatMap(([from, to]) => Array.from({ length: to - from + 1 }, (_, step) => from + step))).toEqual(versions.map((_, index) => index));
 });
