@@ -1,0 +1,111 @@
+// A post on pages: what it is in Typst, that Typst takes it, and the letters it is given.
+
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import init, { TypstCompilerBuilder, type TypstCompiler } from '@myriaddreamin/typst-ts-web-compiler';
+
+import { asTypst } from '#core/server/sheets/typst.ts';
+import { drawMaths } from '#core/shared/text/maths.ts';
+import '#core/shared/text/temml.ts';
+import { sfnt, together, wanted, type Letters } from '../src/client/paper/letters.ts';
+import { unzip } from '../src/client/outside/zip.ts';
+import { Place } from './fakes.ts';
+
+const root = join(import.meta.dir, '..');
+const at = new Place();
+let typst: TypstCompiler;
+beforeAll(async () => {
+  await init({ module_or_path: readFileSync(join(root, 'node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm')) });
+  const builder = new TypstCompilerBuilder();
+  builder.set_dummy_access_model();
+  for (const file of ['stix-two-math/files/stix-two-math-latin-400-normal.woff', 'inter/files/inter-latin-400-normal.woff']) await builder.add_raw_font(await sfnt(new Uint8Array(readFileSync(join(root, 'node_modules/@fontsource', file)))));
+  typst = await builder.build();
+  await at.start();
+}, 30_000);
+afterAll(() => at.stop());
+
+/** What Typst says against it. */
+function against(main: string): string[] {
+  typst.reset_shadow();
+  typst.add_source('/main.typ', main.replaceAll(/image\("[^"]+"/gu, 'image(bytes("<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'9\' height=\'9\'/>")'));
+  const { result, diagnostics } = typst.compile('/main.typ', undefined, 'pdf', 2) as { result?: Uint8Array; diagnostics?: string[] };
+  return result ? [] : diagnostics ?? ['nothing'];
+}
+const sheet = (html: string, lang = 'en') => ({ title: 'Rain: "a" #study', about: 'Ada · 1843', authors: ['Ada'], description: '', lang, cover: null, html });
+const said = (html: string, lang?: string) => asTypst(sheet(html, lang), 'sans').main.split('#v(1em)\n\n')[1]!.trim();
+
+test('words stay words, whatever they look like', () => {
+  const words = '= no title # $5 *a* _b_ `c` @d <e> [f] ~ "g" \' // h /* i */ -- ... https://a.b/c -1 1. \\ j';
+  const html = `<p>${words.replace(/&/gu, '&amp;').replace(/</gu, '&lt;')}</p>`;
+  expect(against(asTypst(sheet(html), 'sans').main)).toEqual([]);
+  expect(said(html).replace(/\\(?=.)/gu, '')).toBe(words.replace('\\ j', ' j'));
+  for (const first of ['- a', '+ a', '1. a', '/ a: b', '= a']) expect(said(`<p>${first}</p>`)).toMatch(/^\\?\d?\\/u);
+});
+
+test('what a text is made of is what Typst has for it', () => {
+  expect(said('<h2>A</h2><h3>B</h3>')).toBe('= A\n\n== B');
+  expect(said('<p>a <strong>b</strong> c<strong>d</strong>e <em>f</em></p>')).toBe('a *b* c#strong[d]e _f_');
+  expect(said('<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>')).toBe('- a\n\n  - b\n- c');
+  expect(said('<ol start="7"><li>a</li><li>b</li></ol>')).toBe('7. a\n+ b');
+  expect(said('<pre><code class="language-js">const a = "```";\n</code></pre>')).toBe('````js\nconst a = "```";\n````');
+  expect(said('<p>a<br>b</p>')).toBe('a \\\nb');
+  expect(said('<p>a[^1] b[^1]</p><p>[^1]: c</p>')).toBe('a#footnote[c] <fn1> b#footnote(<fn1>)');
+  // What comes right after code is not more of it.
+  expect(said('<p><u>a</u>(b) <u>c</u>.d <u>e</u>[f]</p>')).toBe('#underline[a];(b) #underline[c];.d #underline[e]\\[f\\]');
+  expect(said('<table><tr><th>a</th><th style="text-align:right">b</th></tr><tr><td>c</td><td style="text-align:right">d</td></tr></table>')).toContain('align: (start, right,),\n  table.header([a], [b]),\n  [c], [d],');
+});
+
+test('a formula is written as in Typst where it can be, and always taken', () => {
+  const of = (tex: string) => said(`<div class="math"><span class="math-box">${drawMaths(tex, true)}</span></div>`);
+  expect(of('\\frac{a}{b}+\\sqrt[3]{x}')).toBe('$ a/b + root(3, x) $');
+  const all = ['x \\tag{3}', '\\boxed{x}', '\\lVert v \\rVert', '\\begin{gathered}a\\\\b\\end{gathered}', '\\xrightarrow{f}', '\\color{red}x', '\\begin{cases} 1 & x>0 \\\\ 0 & \\text{otherwise, "否则"} \\end{cases}', '\\begin{array}{c|c}1&2\\end{array}', '\\left\\{ \\frac12 \\right.', '\\underbrace{a+b}_{n}', '\\overbrace{a+b}^{n}', '\\substack{a\\\\b}', '\\%\\$\\#', '\\langle a,b\\rangle', '\\not= \\ldots \\cdots', '\\operatorname*{arg\\,max}_x f(x)', '\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}', '\\ce{H2O}', '\\sum_{i=1}^n \\int_0^\\infty e^{-x^2}\\,dx', '\\hat{\\theta}\\bar x\\vec{v}\\dot x\\ddot y\\widehat{abc}\\overline{ab}', '\\mathbf{x}\\boldsymbol{\\beta}\\mathcal{L}\\mathfrak{g}\\mathscr{F}\\mathsf{a}\\mathtt{b}', 'a_1\'^2', '\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}', '\\phantom{x}y', '\\genfrac{}{}{0pt}{}{a}{b}', '\\text{a // b}', '\\stackrel{a}{\\to}', '\\alpha\\beta\\gamma\\varepsilon\\vartheta\\hbar\\ell\\Re\\partial\\nabla', 'f(x;y) \\mid z', '\\max_{x} \\limsup \\Pr', '{}_a^b X'];
+  const wrong = all.map((tex) => [tex, of(tex), against(asTypst(sheet(`<p>${drawMaths(tex, false)}</p><div class="math">${drawMaths(tex, true)}</div>`), 'serif').main)] as const).filter(([, , bad]) => bad.length);
+  expect(wrong).toEqual([]);
+});
+
+test('every kind of content in the demo is taken, and comes as a folder with its pictures', async () => {
+  const words = readFileSync(join(root, 'demo/posts/one-of-everything.md'), 'utf8').replace(/^---[\s\S]*?\n---\n/u, '').replaceAll('../media/', 'http://localhost:9/media/');
+  const { app } = at.up!;
+  app.store.apply({ id: 'change-1', model: 'post', record: 'post-all', op: 'create', at: new Date().toISOString(), set: { title: 'All', lang: 'en' } }, 'owner');
+  app.store.write('post-all', app.texts.difference(app.store.doc('post-all'), app.texts.piece(words))!, 'owner');
+  const { main, pictures } = await app.sheets.typst(app.store.get('post', 'post-all')!, 'en');
+  expect(against(main)).toEqual([]);
+  for (const part of ['#footnote[', '#ref(<tbl:', '<eq:', '#task(done: true)', '#card(', 'table.header(', '#work(', '```ts', '#quote(', 'grid(columns:']) expect(main).toContain(part);
+  expect(Object.values(pictures as Record<string, string>).some((src) => src.startsWith('data:image/svg+xml,'))).toBe(true);
+
+  const answer = await fetch(`${at.origin}/api/export/post-all?as=typst`, { headers: { cookie: at.cookie } });
+  expect(answer.headers.get('content-type')).toBe('application/zip');
+  const files = await unzip(await answer.blob());
+  const source = await files.get('main.typ')!.text();
+  for (const [, name] of source.matchAll(/image\("([^"]+)"/gu)) expect([...files.keys()]).toContain(name!);
+  // A page of the app asks here for what lies elsewhere, and only for what is in the text.
+  const near = await (await fetch(`${at.origin}/api/pages/post-all`, { headers: { cookie: at.cookie } })).json() as { pictures: Record<string, string> };
+  expect(Object.values(near.pictures).every((src) => /^(?:\/|data:)/u.test(src))).toBe(true);
+  expect((await fetch(`${at.origin}/api/pages/post-all/picture?of=${encodeURIComponent('http://localhost:9/else')}`, { headers: { cookie: at.cookie } })).status).toBe(404);
+  expect((await fetch(`${at.origin}/api/pages/post-all`)).status).toBe(401);
+}, 30_000);
+
+test('slices of a face become one, with the letters of all', async () => {
+  const file = (n: number) => new Uint8Array(readFileSync(join(root, `node_modules/@fontsource/noto-serif-sc/files/noto-serif-sc-${n}-400-normal.woff`)));
+  const both = await together([file(118), file(119)]);
+  const { get_font_info: about } = await import('@myriaddreamin/typst-ts-web-compiler');
+  const covers = (font: Uint8Array) => { const [{ coverage }] = (about(font) as { info: [{ coverage: number[] }] }).info; const all: number[] = []; let next = 0; coverage.forEach((run, index) => { if (index % 2) for (let n = 0; n < run; n += 1) all.push(next + n); next += run; }); return all; };
+  const [a, b, all] = [covers(await sfnt(file(118))), covers(await sfnt(file(119))), covers(both)];
+  expect(a.length).toBeGreaterThan(50);
+  expect(all).toEqual([...new Set([...a, ...b])].sort((one, other) => one - other));
+});
+
+test('only the letters a text has are asked for', () => {
+  const slices = (name: string): [string, number][] => [[`${name}-latin`, 0], [`${name}-han`, 1]];
+  const face = (name: string) => ({ '400': slices(name), '700': slices(`${name}-bold`), '400i': [], '700i': [] });
+  const letters: Letters = { cuts: [[0x20, 0x7E], [0x4E00, 0x9FFF]], engine: '', painter: '', faces: { Inter: { '400': [['inter', 0]] }, 'Noto Sans SC': face('sans'), 'LXGW WenKai': face('kai'), 'Geist Mono': { '400': [['mono', 0]] }, 'STIX Two Math': { '400': [['maths', 0]] } } };
+  const files = (html: string) => wanted(letters, asTypst(sheet(html), 'sans').main).fonts.flatMap((font) => font.files);
+  expect(files('<p>Rain</p>')).toEqual(['inter']);
+  expect(files('<p>雨</p>')).toEqual(['inter', 'sans-han']);
+  expect(files('<p><strong>雨</strong></p>')).toEqual(['inter', 'sans-han', 'sans-bold-han']);
+  expect(files('<p><code>a</code></p>')).toEqual(['inter', 'mono']);
+  expect(files(`<p>${drawMaths('x', false)}</p>`)).toEqual(['inter', 'maths']);
+  expect(wanted(letters, asTypst(sheet('<p>비</p>'), 'sans').main).lacks).toBe('비');
+});

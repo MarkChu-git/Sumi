@@ -438,14 +438,14 @@ export interface Operations {
   /** Everything you may read here as one zip: a Markdown file for each text, the pictures and sound beside them, and what Markdown cannot say as JSON. Gives an address to fetch it from. Whoever has that can, for an hour. */
   export_all(input?: Record<string, never>, how?: How): Promise<{ url: string; note: string }>;
 
-  /** The post or note as a file, as the owner gets it from Export: a Markdown file with its fields on top, or an address for a Word document or for pages that print themselves, to be kept as a PDF. */
+  /** The post or note as a file, as the owner gets it from Export: a Markdown file with its fields on top, or an address for a Word document, for Typst source, or for pages that print themselves, to be kept as a PDF. */
   export_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
     /** Which language of it. The post's own when left out. */
     lang?: string;
     /** markdown when left out. */
-    as?: 'markdown' | 'word' | 'pdf';
+    as?: 'markdown' | 'word' | 'pdf' | 'typst';
   }, how?: How): Promise<{ name?: string; markdown?: string; url?: string; note?: string }>;
 
   /** The AI models by the names that credits use. */

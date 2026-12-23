@@ -238,3 +238,27 @@ test('a browser that forgot begins as it was left', async ({ inside: page }) => 
   await expect(root).toHaveAttribute('data-scale', 'large');
   await expect(page.getByRole('separator', { name: 'Width' })).toHaveAttribute('aria-valuenow', '264');
 });
+
+test('a text is seen on pages while it is written, and saved as a PDF', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.locator('.views').getByRole('button', { name: 'PDF' }).click();
+  const first = page.getByRole('img', { name: /^Page 1 of \d+$/u });
+  await expect(first).toBeVisible({ timeout: 30_000 });
+  // Drawn, and again with what is written now.
+  const ink = () => first.evaluate((canvas: HTMLCanvasElement) => {
+    const small = document.createElement('canvas');
+    small.width = 80; small.height = 113;
+    const pen = small.getContext('2d')!;
+    pen.drawImage(canvas, 0, 0, 80, 113);
+    return pen.getImageData(0, 0, 80, 113).data.reduce((sum, value) => sum + 255 - value, 0);
+  });
+  await expect.poll(ink).toBeGreaterThan(1000);
+  const before = await ink();
+  await textOf(page).click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.insertText('Many more words than there were, so that the page is another one. '.repeat(4));
+  await expect.poll(ink).not.toBe(before);
+  const saved = page.waitForEvent('download');
+  await page.locator('.views').getByRole('button', { name: 'Download' }).click();
+  expect((await saved).suggestedFilename()).toMatch(/\.pdf$/u);
+});

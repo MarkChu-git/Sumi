@@ -127,12 +127,23 @@ const TAKES: Record<string, Permission | Ability> = {
 const PLACED = new Set(['under', 'move', 'back', 'defer', 'archive', 'pin', 'hide', 'show', 'copy']);
 type Here = { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void; /** Left out where the text is not in sight. */ onFind?: () => void };
 
+/** Laid out here. Where that cannot be done, or a letter would be missing, the browser prints it. */
+export async function takePdf(post: Post, lang: string): Promise<void> {
+  const hush = say(t('Making the PDF…'), { stays: true });
+  const { makePdf } = await import('./paper/paper.ts');
+  const made = await makePdf(post.id, lang).catch((error: unknown) => { console.error('pdf', error); return null; });
+  hush();
+  if (made && !made.lacks) { save(new Blob([made.pdf], { type: 'application/pdf' }), `${titleOf(post, lang).replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').trim().slice(0, 80) || 'untitled'}.pdf`); return; }
+  say(t('Print to save it as a PDF'), { action: { label: t('Print'), run: () => void window.open(`/api/export/${post.id}?as=pdf&lang=${encodeURIComponent(lang)}`, '_blank') } });
+}
+
 /** As a file, in the language that is in sight. Markdown has all of them. */
 const exportItems = (post: Post, lang = post.lang): MenuItem[] => {
   const as = (kind: string) => `/api/export/${post.id}?as=${kind}&lang=${encodeURIComponent(lang)}`;
   return [
-    { id: 'pdf', label: 'PDF', run: () => void window.open(as('pdf'), '_blank') },
+    { id: 'pdf', label: 'PDF', run: () => void takePdf(post, lang) },
     { id: 'word', label: 'Word', run: () => download(as('word')) },
+    { id: 'typst', label: 'Typst', run: () => download(as('typst')) },
     { id: 'markdown', label: 'Markdown', run: () => download(`/api/export/${post.id}`) },
   ];
 };
