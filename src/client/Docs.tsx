@@ -46,7 +46,11 @@ function load(id: string): Promise<Doc> {
 export async function ready(id: string): Promise<void> {
   takeOver(id);
   await Promise.all([here.has(id) || load(id).catch(() => undefined), copyOf(id) && bringDesk().catch(() => undefined)]);
+  if (document.querySelector('#root [data-early][aria-busy]')) early = id;
 }
+
+/** The page on which somebody pressed Edit before there was anything to hear it (public/theme.js). */
+let early: string | null = null;
 
 /** How far down somebody was in the page as it came from the server. */
 let scrolled = 0;
@@ -243,7 +247,8 @@ export function DocsPage({ doc, sideOpen, alone }: { doc: string; sideOpen: bool
 
   const changed = useHasCopy(doc);
   /** Which page is written in, and where that began. */
-  const [begun, setBegun] = React.useState<{ doc: string; spot?: Spot } | null>(null);
+  const [begun, setBegun] = React.useState<{ doc: string; spot?: Spot } | null>(() => (early === doc ? { doc } : null));
+  React.useEffect(() => { early = null; }, []);
   const turn = useTurn(doc);
   const writes = changed || begun?.doc === doc;
   const [Desk, setDesk] = React.useState(() => desk);

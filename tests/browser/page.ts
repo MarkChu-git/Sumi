@@ -4,7 +4,9 @@ import { expect, test as base, type Page } from '@playwright/test';
 
 export { expect };
 export const test = base.extend<{ inside: Page }>({
-  page: async ({ page }, use) => {
+  page: async ({ page, baseURL }, use) => {
+    // Whether others answer today says nothing about this.
+    await page.route((url) => url.origin !== baseURL, (route) => route.abort());
     const wrong: string[] = [];
     page.on('pageerror', (error) => wrong.push(error.message));
     // React says here what broke a part of the page. An address that is not there is for the test to notice.
@@ -13,12 +15,13 @@ export const test = base.extend<{ inside: Page }>({
     expect(wrong).toEqual([]);
   },
   /** In the app, with a copy of the demo of one's own. */
-  inside: async ({ page }, use) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await page.getByLabel('Your name').fill('Ada');
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toContainText('Inkstone is a writing app');
+  inside: async ({ page, baseURL }, use) => {
+    // Not through the door: its water is drawn with WebGL, which takes a machine without a graphics card half a minute for four at once.
+    const { origin } = new URL(baseURL!);
+    const made = await page.request.post('/api/demo', { headers: { origin }, data: { site: 'Rain Check', name: 'Ada', avatar: '', lang: 'en' } });
+    expect(made.status(), await made.text()).toBe(200);
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).toContainText('Inkstone is a writing app');
     await use(page);
   },
 });

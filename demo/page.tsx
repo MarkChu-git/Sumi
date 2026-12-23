@@ -35,7 +35,7 @@ export function drawDoc({ id, tongue, doc, groups, words, pathOf }: {
           <header className="head">
             <button type="button" className="button button-quiet"><Ring size={18} />{words.docs}<Icon name="down" size={12} /></button>
             <span className="head-space" />
-            <button type="button" className="button button-quiet"><Icon name="pencil" />{words.edit}</button>
+            <button type="button" className="button button-quiet" data-early=""><Icon name="pencil" />{words.edit}</button>
           </header>
           <div className="scroll">
             <div className="doc-page">

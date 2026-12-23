@@ -3,6 +3,14 @@
 import { SECTIONS } from '../../src/client/route.ts';
 import { expect, test, textOf } from './page.ts';
 
+test('somebody comes in by the door', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Your name').fill('Ada');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+});
+
 test('a post is written, kept, put out and read', async ({ inside: page }) => {
   await page.goto('/');
   await page.getByRole('main').waitFor();
