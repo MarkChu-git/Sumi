@@ -198,6 +198,8 @@ test('in focus mode the line that is written stays where it is', async ({ inside
   await page.goto('/p/demo-rain');
   await textOf(page).focus();
   await page.keyboard.press('ControlOrMeta+End');
+  // As when pictures further up are still on their way.
+  await page.evaluate(() => { let grown = 0; setInterval(() => { document.querySelector<HTMLElement>('.meta')!.style.paddingBottom = `${grown += 3}px`; }, 40); });
   const line = async (words: string) => {
     await page.keyboard.press('Enter');
     await page.keyboard.type(words);
@@ -207,7 +209,9 @@ test('in focus mode the line that is written stays where it is', async ({ inside
   };
   const first = await line('The first of them.');
   for (const words of ['Then the second.', 'And a third.']) expect(Math.abs(await line(words) - first)).toBeLessThan(4);
-  await expect(textOf(page).locator('.now')).toHaveText('And a third.');
+  // The others have stepped back.
+  await expect(textOf(page).locator('.now').first()).toContainText('And a third.');
+  await expect(textOf(page).locator('.now', { hasText: 'second' })).toHaveCount(0);
 });
 
 test('a row is left out of the sidebar and brought back', async ({ inside: page }) => {
