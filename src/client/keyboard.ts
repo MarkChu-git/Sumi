@@ -33,6 +33,8 @@ const TAP_MOST_PX = 10;
 /** Safari tells of a page pushed up on its way to where it scrolls to instead. Only what stays is meant. */
 const STEADY_MS = 700;
 const SETTLED_MS = 100;
+/** A tap is told as a press and a click only once the finger has been lifted, by some browsers a while after. */
+const CLICK_MS = 300;
 const NO_LETTERS = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit']);
 
 /** Told right before the room changes, for whatever moves with it. */
@@ -98,12 +100,17 @@ export function watchKeyboard(): void {
   let gone = 0;
   let pushed = { by: 0, since: 0 };
   let settled = 0;
+  /** A button is being pressed. Leaving the field for it may mean that no keyboard is awaited any more. */
+  let pressed = false;
+  let letting = 0;
   /** Where the page stays while a field over it is written in. */
   let stays: number | null = null;
 
   const look = () => {
     // Drawn larger with two fingers: it is seen in part because somebody wants to.
     if (seen.scale > 1.01) return;
+    // What is pressed must still be there when the click comes.
+    if (pressed) return;
     const at = document.activeElement;
     const field = takesLetters(at) ? at : null;
     if (field) flow = flows(field);
@@ -178,6 +185,19 @@ export function watchKeyboard(): void {
     if (!event.cancelable || event.touches.length > 1 || seen.scale > 1.01 || Math.abs(x - from.x) > Math.abs(down) || window.getSelection()?.isCollapsed === false) return;
     if (!from.may.some((box) => (down > 0 ? box.scrollTop > 0 : box.scrollTop + box.clientHeight < box.scrollHeight - 1))) event.preventDefault();
   };
+
+  const release = (after: number) => {
+    if (!pressed) return;
+    window.clearTimeout(letting);
+    letting = window.setTimeout(() => { pressed = false; look(); }, after);
+  };
+  document.addEventListener('pointerdown', ({ target }) => {
+    window.clearTimeout(letting);
+    pressed = target instanceof Element && target.closest('button, a') !== null;
+  }, { capture: true, passive: true });
+  document.addEventListener('pointerup', () => release(CLICK_MS), { capture: true, passive: true });
+  document.addEventListener('pointercancel', () => release(0), { capture: true, passive: true });
+  document.addEventListener('click', () => release(0), { capture: true });
 
   seen.addEventListener('resize', () => { soon(); rested(); });
   seen.addEventListener('scroll', () => { soon(); nudge(); });
