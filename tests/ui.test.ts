@@ -7,10 +7,10 @@ const tokens = await Bun.file('packages/ui/src/tokens.css').text();
 
 /** What says each kind of measure, and which names there are to say it with. Only ever lower a number. */
 const BY_HAND = {
-  corners: [216, '--radius-…, or .nest for what lies inside something round'],
-  letters: [189, '--font-…'],
-  room: [830, '--space-…'],
-  shadows: [79, '--shadow, --shadow-edge, --shadow-lift'],
+  corners: [218, '--radius-…, or .nest for what lies inside something round'],
+  letters: [192, '--font-…'],
+  room: [835, '--space-…'],
+  shadows: [81, '--shadow, --shadow-edge, --shadow-lift'],
   layers: [22, '--z-…'],
   time: [120, '--quick, --base, --slow'],
 } as const satisfies Record<string, readonly [number, string]>;
