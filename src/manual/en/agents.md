@@ -32,7 +32,7 @@ Asking to publish a post is said at that post, where you can read it first.
 
 ## Writing conventions
 
-A page can say how things are written in a space: the tone, how tags are used, what to avoid. Press **Add** beside the space under **Writing conventions**, on the same settings page, and write. An agent is given that page before it writes in the space, and again once you change it.
+A page can say how things are written in a space: the tone, how tags are used, what to avoid. Press **Add** at **Writing conventions**, on the same settings page, choose the space, and write. An agent is given that page before it writes in the space, and again once you change it.
 
 - It is a page like any other, with its history and its comments, and several spaces can share one. Any page you already have will do.
 - No agent changes its text. One that would have it otherwise leaves a suggestion there, for you to take or leave.

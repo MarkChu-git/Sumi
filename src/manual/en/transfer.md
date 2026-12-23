@@ -2,7 +2,7 @@
 
 ## Bring your posts
 
-Under **Settings, Data**, press where your posts come from and choose the file, or drop it on the page. A whole folder can be dropped too, or taken with **Choose folder**. Nothing is brought in before you confirm.
+Under **Settings, Data**, press where your posts come from and choose the file, or drop it on the page. A whole folder can be dropped too, or chosen under Markdown and HTML. Nothing is brought in before you confirm.
 
 | From | What to take |
 | --- | --- |
