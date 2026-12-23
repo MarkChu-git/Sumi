@@ -453,7 +453,6 @@ function One({ name }: { name: string }) {
         )}
         {name !== 'music' && (
           <Group name={t('Fields')} tail={!fixed && <Button icon="plus" onClick={add}>{t('Add field')}</Button>}>
-            {!block.fields.length && <p className="set-note">{t('None yet')}</p>}
             {block.fields.map((field, index) => <Field key={index} fields={block.fields} field={field} given={GIVEN[block.form]} keyName={t('Name in the text')} onChange={(fields, step) => set(changed(block, fields, step))} fixed={fixed} />)}
           </Group>
         )}

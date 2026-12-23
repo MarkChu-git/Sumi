@@ -283,15 +283,16 @@ export const Levels = ({ value, names = MAY, onChange }: { value: Level | null; 
 
 // --- Rows of settings ------------------------------------------------------------
 
-/** A card of rows under its name. `tail`: what can be done with all of them. `bare`: what is in it has an edge of its own. */
+/** A card of rows under its name, and only the name while there are none. `tail`: what can be done with all of them. `bare`: what is in it has an edge of its own. */
 export const Group = ({ name, tail, bare, children }: { name?: string; tail?: React.ReactNode; bare?: boolean; children?: React.ReactNode }) => (
   <section className="set" data-name={name}>
     {(name || tail) && <div className="set-over"><h2>{name}</h2>{tail}</div>}
     {bare ? children : <div className="set-box">{children}</div>}
   </section>
 );
-export const SetRow = ({ name, icon, children }: { name: string; icon?: IconName; children?: React.ReactNode }) => (
-  <div className="set-row" data-name={name}>{icon && <Icon name={icon} />}<span>{name}</span>{children && <div>{children}</div>}</div>
+/** `of`: the switch its name turns. */
+export const SetRow = ({ name, icon, of, children }: { name: string; icon?: IconName; of?: string; children?: React.ReactNode }) => (
+  <div className="set-row" data-name={name}>{icon && <Icon name={icon} />}<span>{of ? <label htmlFor={of}>{name}</label> : name}</span>{children && <div>{children}</div>}</div>
 );
 
 /** One of several, behind a button that says which. */
