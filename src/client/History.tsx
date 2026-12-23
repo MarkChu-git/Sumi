@@ -39,11 +39,13 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   const { sync, read } = world;
   const body = bodyId(post, lang);
   const { data, isError, isPaused } = useQuery(ask.versions(body));
-  const earlier = data?.versions;
+  // One that was put by as the text stands now is shown as that.
+  const still = data?.versions[0]?.still ? data.versions[0] : null;
+  const earlier = React.useMemo(() => data?.versions.slice(data.versions[0]?.still ? 1 : 0), [data]);
   const trouble = !earlier && (isError || isPaused);
   // As it stood when this was opened.
-  const [first] = React.useState((): VersionInfo => ({ id: NOW, title: inLang(post, 'title', lang), before: '', at: post.updatedAt, wrote: null }));
-  const versions = React.useMemo(() => (earlier || trouble ? [first, ...earlier ?? []] : null), [first, earlier, trouble]);
+  const [first] = React.useState((): VersionInfo => ({ id: NOW, title: inLang(post, 'title', lang), before: '', at: post.updatedAt, wrote: null, name: null, still: true }));
+  const versions = React.useMemo(() => (earlier || trouble ? [{ ...first, name: still?.name ?? null }, ...earlier ?? []] : null), [first, earlier, still, trouble]);
   const [picked, setPicked] = React.useState(NOW);
   /** What stood in a field, looked at in place of a text. */
   const [past, setPast] = React.useState<Past | null>(null);
@@ -54,6 +56,8 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   const [counts, setCounts] = React.useState(new Map<string, Count>());
   /** The spells of writing whose versions are all in sight, by the latest in each. */
   const [open, setOpen] = React.useState<ReadonlySet<number>>(new Set());
+  /** The one whose name is being written. */
+  const [naming, setNaming] = React.useState<number | null>(null);
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
   const texts = React.useRef(new Map<number, Promise<Text>>());
 
@@ -61,7 +65,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   const rows = React.useMemo(() => {
     if (!versions) return [];
     const times = timesOf(versions);
-    const row = (index: number, end: number) => ({ id: versions[index]!.id, at: times[index]!, by: versions[index + 1]?.before, first: !versions[index + 1], base: versions[end + 1] ?? null, began: times[end]!, past: null });
+    const row = (index: number, end: number) => ({ id: versions[index]!.id, name: versions[index]!.name, at: times[index]!, by: versions[index + 1]?.before, first: !versions[index + 1], base: versions[end + 1] ?? null, began: times[end]!, past: null });
     return spellsOf(versions, day).flatMap(([head, end]) => {
       const opened = open.has(versions[head]!.id);
       const many = end > head;
@@ -137,7 +141,7 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   }, [rows, load]);
 
   const version = versions?.find(({ id }) => id === shown?.id);
-  const beside = (data?.past ?? []).map((past) => ({ id: past.id, at: past.at, by: past.by, first: false, base: null, began: past.at, many: false, opened: false, inner: false, past }));
+  const beside = (data?.past ?? []).map((past) => ({ id: past.id, name: null, at: past.at, by: past.by, first: false, base: null, began: past.at, many: false, opened: false, inner: false, past }));
   // As it is now stays at the head of them.
   const days = Map.groupBy([...rows.slice(0, 1), ...[...rows.slice(1), ...beside].sort((a, b) => b.at.localeCompare(a.at))], ({ at }) => day(at));
   const turn = (id: number) => {
@@ -164,6 +168,15 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
     }, failed);
     onClose();
   };
+  const call = (id: number, name: string) => {
+    setNaming(null);
+    if (name.trim() === (versions?.find((version) => version.id === id)?.name ?? '')) return;
+    void api.nameVersion(id === NOW ? still?.id ?? body : id, name).then(
+      () => answers.invalidateQueries({ queryKey: ask.versions(body).queryKey }),
+      () => say(t('That did not work, try again'), { bad: true }),
+    );
+  };
+  const mayWrite = allows(world, 'write', post);
   const edits = shown?.edits ?? 0;
   const go = (by: number) => setEdit((edit + by + edits) % edits);
 
@@ -206,19 +219,25 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
           <section key={name}>
             <h3>{name}</h3>
             <ul>
-              {list.map(({ id, at, by, first, base, began, many, opened, inner, past: field }) => (
+              {list.map(({ id, name, at, by, first, base, began, many, opened, inner, past: field }) => (
                 <li key={field ? `${field.field}:${id}` : id} className={inner ? 'history-inner' : undefined}>
-                  <button type="button" aria-pressed={field ? field === past : !past && id === picked} title={ago(at)} onClick={() => { setPast(field); if (!field) setPicked(id); }}>
+                  {!field && id === naming ? <NameField name={name ?? ''} onDone={(next) => call(id, next)} onLeave={() => setNaming(null)} /> : <button type="button" aria-pressed={field ? field === past : !past && id === picked} title={ago(at)} onClick={() => { setPast(field); if (!field) setPicked(id); }}>
+                    {name && <b className="history-name">{name}</b>}
                     <time dateTime={at}>{id === NOW && !field ? t('Now') : !many || opened || clock.format(new Date(began)) === clock.format(new Date(at)) ? clock.format(new Date(at)) : `${clock.format(new Date(began))}–${clock.format(new Date(at))}`}</time>
                     {/* The first of them has nothing to be told apart from. */}
                     {(by || !first) && <span>
                       {by && isMe(world, by) ? <b>{t('Me')}</b> : by === 'server' ? <b>{t('Conversion')}</b> : by === 'merge' ? <b>{t('Merged')}</b> : by && <><ByMark by={by} /><b>{nameOf(world, by)}</b></>}
                       {field ? <span>{whatOf(field)}</span> : <Counted count={counts.get(`${id}:${base?.id}`)} />}
                     </span>}
-                  </button>
+                  </button>}
                   {many && <button type="button" className="history-open" aria-expanded={opened} aria-label={opened ? t('Collapse') : t('Expand')} onClick={() => turn(id)}><Icon name="right" /></button>}
-                  {field && field === past && differs(field) && allows(world, 'write', post) && <Button kind="plain" onClick={() => bringBack(field)}>{t('Restore')}</Button>}
-                  {!field && !past && id === picked && id !== NOW && allows(world, 'write', post) && <Button kind="plain" disabled={sync.status === 'offline'} onClick={() => restore(id)}>{t('Restore')}</Button>}
+                  {field && field === past && differs(field) && mayWrite && <Button kind="plain" onClick={() => bringBack(field)}>{t('Restore')}</Button>}
+                  {!field && !past && id === picked && id !== naming && mayWrite && (
+                    <span className="history-acts">
+                      <Button icon="pencil" label={name ? t('Rename') : t('Name this version')} disabled={sync.status === 'offline'} onClick={() => setNaming(id)} />
+                      {id !== NOW && <Button kind="plain" disabled={sync.status === 'offline'} onClick={() => restore(id)}>{t('Restore')}</Button>}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -227,6 +246,23 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
         {trouble && <p className="history-none">{t('Offline, not available')}</p>}
       </aside>
     </Dialog>
+  );
+}
+
+function NameField({ name, onDone, onLeave }: { name: string; onDone: (name: string) => void; onLeave: () => void }) {
+  const left = React.useRef(false);
+  return (
+    <input
+      className="history-naming" defaultValue={name} maxLength={80} autoFocus placeholder={t('Name this version')} aria-label={t('Name this version')}
+      onFocus={(event) => event.target.select()}
+      onBlur={(event) => { if (!left.current) onDone(event.target.value); }}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === 'Enter') event.currentTarget.blur();
+        // The history itself stays open.
+        else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); left.current = true; onLeave(); }
+      }}
+    />
   );
 }
 

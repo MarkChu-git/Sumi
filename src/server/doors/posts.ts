@@ -117,6 +117,26 @@ export const posts = (house: House) => {
       return new Response(new Uint8Array(c.get('sight').since(postOfBody(body)) ? encodeStateAsUpdate(store.docFrom(state)) : state), { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } });
     })
     .post(VERSION, writes, ago, (c) => (!people.writes(c.get('me'), store.version(Number(c.req.param('version')))!.body) ? no(403, 'may') : json({ before: agents.restore(Number(c.req.param('version')), c.get('me').id) })))
+    .put(VERSION, writes, ago, async (c) => {
+      const id = Number(c.req.param('version'));
+      const { name } = await sent<{ name: string }>(c);
+      if (typeof name !== 'string') return no(400);
+      if (!people.writes(c.get('me'), store.version(id)!.body)) return no(403, 'may');
+      store.nameVersion(id, name);
+      return done();
+    })
+    /** Names the text as it is now. */
+    .put('/versions/:body', writes, async (c) => {
+      const body = c.req.param('body');
+      const { name } = await sent<{ name: string }>(c);
+      if (!isBody(body) || typeof name !== 'string') return no(400);
+      if (!c.get('sight').post(postOfBody(body))) return no(404);
+      if (!people.writes(c.get('me'), body)) return no(403, 'may');
+      const id = store.putBy(body, c.get('me').id);
+      if (id === null) return no(404);
+      store.nameVersion(id, name);
+      return done();
+    })
     .get('/versions/:body', reads, (c) => {
       const body = c.req.param('body');
       if (!isBody(body)) return no(400);
