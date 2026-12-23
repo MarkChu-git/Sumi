@@ -5,9 +5,9 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 
-import type { Photo } from '../shared/outside.ts';
-import { atWidth } from '../shared/pictures.ts';
-import { t } from '../shared/words.ts';
+import type { Photo } from '#core/shared/outside.ts';
+import { atWidth } from '#core/shared/pictures.ts';
+import { t } from '#core/shared/words.ts';
 import { ask, NoPhotos } from './answers.ts';
 import { usedBefore } from './glimpses.ts';
 import { Icon } from './icons.tsx';
