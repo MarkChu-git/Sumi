@@ -84,6 +84,7 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   share_note: [['publish', { post: 'p', link: true, comments: false, below: true, code: true }], ['publish', { space: 's', link: true }]],
   undo_changes: [['undo', { post: 'p', by: 'me', why: 'w' }], ['undo', { why: 'w' }]],
   restore_version: [['undo', { post: 'p', to: 3 }]],
+  name_version: [['undo', { post: 'p', name: 'n', lang: 'en' }], ['undo', { to: 3, name: 'n' }]],
   restore_post: [['undo', { deleted: 'p' }]],
   delete: [['delete', { post: 'p', with_notes_under: true }]],
   add_file: [['attach', { file: 'https://a.example/b.png', shows: 's', name: 'n', type: 'image/png' }], ['attach', { data: 'AA==', type: 'image/png' }]],

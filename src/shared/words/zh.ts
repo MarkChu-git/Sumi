@@ -668,6 +668,7 @@ export const zh = {
   'Search settings': '搜索设置',
   'Insert here': '在这里插入',
   'Compare': '对比',
+  'Name this version': '给这一版起名',
   'vs previous': '对比上一版',
   'vs current': '对比当前',
   'No marks': '不标注',

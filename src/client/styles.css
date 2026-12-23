@@ -586,7 +586,14 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .history-open[aria-expanded='true'] svg { rotate: 90deg; }
 .history-list li button > span { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 18px; color: var(--ink-3); }
 .history-list li button > span > b { overflow: hidden; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
-.history-list .button { position: absolute; top: 50%; right: 10px; height: 28px; translate: 0 -50%; }
+.history-list li > .button, .history-acts { position: absolute; top: 50%; right: 10px; translate: 0 -50%; }
+.history-list .button { height: 28px; }
+.history-list .button-icon { width: 28px; }
+.history-acts { display: flex; gap: 2px; }
+.history-name { overflow-wrap: anywhere; font-weight: 550; line-height: 1.35; }
+.history-list li .history-name + time { font-weight: inherit; color: var(--ink-3); }
+.history-list li:has(.history-acts) .history-name { padding-right: 84px; }
+.history-naming { width: calc(100% - 28px); height: 36px; margin: 8px 0 8px 22px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); }
 .count-added { color: var(--added); }
 .count-removed { color: var(--danger); }
 .history-none { padding: 4px 10px; color: var(--ink-3); }

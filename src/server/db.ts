@@ -431,8 +431,8 @@ const SINCE: Record<string, Record<string, string>> = {
   // The keys that open, for a while also those before the last one.
   // And a repository, its key, and how pages in it are written.
   sites: { ring: 'TEXT', outlet: 'TEXT' },
-  // timed: put by only because time had passed, so that it may be thinned out later. wrote: when the last letter in it was written. packed: its state is deflated.
-  versions: { timed: 'INTEGER', wrote: 'TEXT', packed: 'INTEGER' },
+  // timed: put by only because time had passed, so that it may be thinned out later. wrote: when the last letter in it was written. packed: its state is deflated. rev: which state of the text here it is. name: what somebody called it, which keeps it for good.
+  versions: { timed: 'INTEGER', wrote: 'TEXT', packed: 'INTEGER', rev: 'INTEGER', name: 'TEXT' },
 };
 
 /** Makes what is not there yet. */

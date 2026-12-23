@@ -51,7 +51,8 @@ test('after a day one in ten minutes is left, but every one where another took o
   const own = store.putBy('post-often', 'owner')!;
   wait(23 * 60);
   put('b');
-  expect(kept().length).toBe(before.length + 2);
+  // The one put by by hand is from just before this letter, so it needs no other.
+  expect(kept().length).toBe(before.length + 1);
   wait(2 * 60);
   put('c');
   const left = store.versions('post-often');
@@ -96,4 +97,36 @@ test('what was written in one go is one entry, by the time its words were writte
   expect([times[morning[0]], versions[morning[0]]!.at].map((at) => at!.slice(0, 13))).toEqual(['2026-03-01T08', '2026-03-02T04']);
   expect(morning[1] - morning[0]).toBeGreaterThan(4);
   expect(spells.flatMap(([from, to]) => Array.from({ length: to - from + 1 }, (_, step) => from + step))).toEqual(versions.map((_, index) => index));
+});
+
+test('a version with a name stays, and heads what was written up to it', () => {
+  const { store, write, wait, put } = begin();
+  write(10);
+  const chosen = store.versions('post-often')[2]!;
+  store.nameVersion(chosen.id, '  Before the\n rewrite ');
+  expect(store.version(chosen.id)!.name).toBe('Before the rewrite');
+  const all = store.versions('post-often');
+  expect(spellsOf(all, (at) => at.slice(0, 10)).map(([head]) => head)).toContain(2);
+  wait(26 * 60);
+  put('b');
+  const left = store.versions('post-often');
+  expect(left.length).toBeLessThan(all.length);
+  expect(left.find(({ id }) => id === chosen.id)?.name).toBe('Before the rewrite');
+  store.nameVersion(chosen.id, '');
+  wait(3);
+  put('c');
+  expect(store.versions('post-often').some(({ id }) => id === chosen.id)).toBe(false);
+});
+
+test('the text as it is now can have a name, and whoever writes next gets no second one just like it', () => {
+  const { store, write, put } = begin();
+  write(1);
+  const id = store.putBy('post-often', 'owner')!;
+  store.nameVersion(id, 'Sent to Mei');
+  expect(store.versions('post-often')[0]).toMatchObject({ id, name: 'Sent to Mei', still: true });
+  const many = store.versions('post-often').length;
+  expect(store.putBy('post-often', 'owner')).toBe(id);
+  put('b', 'Agent');
+  expect(store.versions('post-often')).toHaveLength(many);
+  expect(store.versions('post-often')[0]).toMatchObject({ id, name: 'Sent to Mei', still: false, before: 'Agent' });
 });
