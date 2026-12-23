@@ -19,6 +19,7 @@
     "deploy": "vite build && bun run parts && bunx wrangler deploy",
     "start": "NODE_ENV=production bun build/server/main.js",
     "link": "bun build/server/link.js",
+    "operations": "bun packages/client/make.ts",
     "check": "tsc --noEmit",
     "test": "bun test",
     "test:browser": "playwright test"
