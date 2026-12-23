@@ -2210,22 +2210,32 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .head { gap: 2px; height: var(--head); padding: 0 8px; }
   .head > .button-icon { width: 44px; height: 44px; }
   .head-now { font-size: 15px; }
-  .head-lang { flex: 0 1 auto; gap: 4px; min-width: 44px; padding: 0 5px; }
-  .head-lang > span { overflow: hidden; text-overflow: ellipsis; }
-  .head .kept { min-width: 36px; }
-  .head-lang .icon { color: var(--ink-3); }
-  .around { gap: 8px; margin-inline: 4px 6px; font-size: 12px; }
-  .around-agent { font-size: 0; gap: 0; }
-  .around-people { margin-inline-end: 6px; }
+  /* A title cut after two letters says nothing. */
+  .head-now[data-shown] { container-type: inline-size; }
+  .head-now > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+  @container (max-width: 90px) { .head-now > span { visibility: hidden; } }
+  .head-post { display: grid; flex: 1; grid-template-rows: 0fr auto; align-content: center; min-width: 0; transition: grid-template-rows 220ms var(--ease); }
+  .head-post[data-named] { grid-template-rows: 20px auto; }
+  .head-post > span { min-height: 0; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transition: opacity 180ms; }
+  .head-post[data-named] > span { opacity: 1; }
+  .head-post > div { display: flex; align-items: center; gap: 0; min-width: 0; height: 18px; color: var(--ink-3); font-size: 12px; line-height: 18px; white-space: nowrap; }
+  .head-post .kept { position: relative; flex: 0 1 auto; gap: 4px; width: auto; min-width: 0; height: 18px; padding: 0; border-radius: 4px; font-weight: 450; }
+  .head-post .kept:hover { background: none; }
+  /* As large as a finger. */
+  .head-post .kept::before { content: ''; position: absolute; inset: -16px -8px; }
+  .head-post .kept > span { gap: 4px; }
+  .head-post .kept .icon { width: 13px; height: 13px; }
+  .around { gap: 5px; min-width: 0; margin: 0; overflow: hidden; font-size: 12px; }
+  .kept + .around::before { content: '·'; margin: 0 1px 0 6px; }
+  .around > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .around-one { box-shadow: 0 0 0 1px var(--one); margin: 1px; }
+  .around .mark { width: 14px; height: 14px; }
   /* Without room for all of it, only what comes before the comma. The rest is a tap away. */
   .find-in { width: calc(100% - 16px); max-width: none; margin: 8px 8px 0; }
   .find-line input { font-size: 16px; }
   .kept { flex: 0 1 auto; min-width: 0; overflow: hidden; }
   .kept > span { min-width: 0; }
   .kept-word { display: flex; flex-wrap: wrap; height: 1lh; overflow: hidden; white-space: pre; }
-  /* Of `stuck` the red line on the page tells in full. */
-  .kept:is([data-at='saved'], [data-at='saving'], [data-at='stuck']) .kept-word { display: none; }
-  .around > span:not(.around-agent, .around-people) { overflow: hidden; max-width: 5em; text-overflow: ellipsis; }
 
   .edge { display: none; }
   /* Not even the caret pulls it aside. */
@@ -2291,18 +2301,30 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .ed-put-block::before, .ed-cut-block::before { left: -11px; }
 
   /* What opens comes up from below, over the whole width, with a grip to pull it down by. */
-  .hang { --shade: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); z-index: 70; top: auto !important; bottom: var(--low); left: 0 !important; right: 0; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall)); padding: 18px 8px calc(8px + var(--foot)); overflow: hidden auto; overscroll-behavior: none; border-radius: 18px 18px 0 0; box-shadow: 0 0 0 200vmax var(--shade); animation: sheet-in 280ms var(--ease); touch-action: pan-y; }
+  .shade { position: fixed; z-index: 69; inset: 0; background: light-dark(rgb(20 19 17 / 0.16), rgb(0 0 0 / 0.45)); animation: appear 200ms; }
+  .hang { z-index: 70; top: auto !important; bottom: var(--low); left: 0 !important; right: 0; width: 100%; max-width: none; max-height: calc(0.82 * var(--tall)); padding: 18px 8px calc(8px + var(--foot)); overflow: hidden auto; overscroll-behavior: none; border-radius: 18px 18px 0 0; box-shadow: none; animation: sheet-in 280ms var(--ease); touch-action: pan-y; }
   /* One that asks something keeps more from its edges than a list of rows. */
   .hang.hang:is(.publish, .lend, .kept-told, .block-more) { width: 100%; max-height: calc(0.82 * var(--tall)); padding: 26px 18px calc(16px + var(--foot)); }
   .hang.kept-told p { padding: 0 0 10px; font-size: 15px; }
-  .hang.kept-told .row { margin-inline: -12px; width: calc(100% + 24px); }
   .publish-foot > .button { height: 42px; padding-inline: 18px; font-size: 15px; }
   .under .panel { position: relative; }
   .hang::before, .under .panel::before { content: ''; position: absolute; z-index: 3; top: 7px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--line-2); }
   .hang[data-side] { --from: 0px; }
-  @keyframes sheet-in { from { translate: 0 100%; box-shadow: 0 0 0 200vmax transparent; } }
+  @keyframes sheet-in { from { translate: 0 100%; } }
   .hang:has(> .menu) { display: flex; flex-direction: column; overflow: hidden; }
-  .hang > .menu { min-height: 0; max-width: none; max-height: none; padding: 0; }
+  .hang:has(> .menu) { padding: 20px 12px calc(12px + var(--foot)); background: light-dark(var(--ground), #1b1b1a); }
+  .hang > .menu { min-height: 0; max-width: none; max-height: none; padding: 0; border-radius: 12px; }
+  .hang > .menu::before, .hang > .menu::after { display: none; }
+  .menu-part, .menu-tiles .row { border-radius: 12px; background: light-dark(var(--page), #272726); overflow: hidden; }
+  .menu-part + .menu-part, .menu-tiles + .menu-part { margin-top: 10px; }
+  .menu-tiles { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
+  .hang .menu-tiles .row { flex-direction: column; justify-content: center; gap: 6px; min-height: 66px; padding: 8px 4px; font-size: 13px; }
+  .menu-tiles .row .icon { width: 20px; height: 20px; }
+  .hang .menu-tiles .row-label { flex: none; max-width: 100%; }
+  .hang .menu-part .row { min-height: 46px; margin: 0; padding-inline: 14px; border-radius: 0; }
+  .menu .menu-part .row::before { content: none; }
+  .menu-part .row + .row::after { content: ''; position: absolute; top: 0; right: 14px; left: 14px; border-top: 1px solid var(--line); }
+  .menu-part .row:has(> :is(.icon, .mark, .whose, .dot):first-child) + .row::after { left: 42px; }
   .hang .menu .row-label { max-width: none; }
   .hang .row { gap: 12px; min-height: 48px; padding-inline: 12px; border-radius: 10px; font-size: 15px; }
   .hang:has(> .menu-beside) { min-height: min(320px, calc(0.6 * var(--tall))); }
@@ -2343,11 +2365,19 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: 4px 12px 8px; box-shadow: none; background: var(--hover); translate: none; }
   .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
   :root:has(.agent-bar:not(.agent-open)) .notes { bottom: calc(var(--low) + max(20px, var(--foot))); }
-  .agent-bar { flex-wrap: wrap; }
   .dock { position: fixed; bottom: var(--low); }
-  .agent-said { flex: 1 0 calc(100% - 64px); margin-right: 0; }
-  .whose:has(> :nth-child(2)) + .agent-said { flex-basis: calc(100% - 116px); }
-  .agent-bar .button:first-of-type { margin-left: auto; }
+  /* One line: who, what, and the way to it. What is done about it comes once it has been seen. */
+  .agent-bar:not(.agent-open) { min-height: 48px; padding: 6px 6px 6px 12px; }
+  .agent-bar:not(.agent-open) .whose { --face: 24px; --over: 8px; }
+  .agent-bar:not(.agent-open) .whose > .mark-letter { font-size: 11px; }
+  .agent-bar .whose > :nth-child(n + 3) { display: none; }
+  .agent-bar:not(.agent-open) .agent-said { margin: 0 4px 0 6px; }
+  .agent-bar:not(.agent-open) .agent-said p { display: block; text-overflow: ellipsis; white-space: nowrap; }
+  .agent-bar:not(.agent-open) :is(.agent-said p + p, .agent-decide) { display: none; }
+  .agent-bar .button:not(.button-icon) { flex: none; padding-inline: 8px; }
+  .agent-bar:not(.agent-open) .agent-said p { font-size: 13px; }
+  .part-foot { gap: 0; }
+  .part-foot .button-icon { width: 30px; }
   .want { flex-wrap: wrap; }
   .want-text { flex: 1 0 calc(100% - 48px); padding-right: 0; }
   .want > .button:first-of-type { margin-left: auto; }

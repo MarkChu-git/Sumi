@@ -215,7 +215,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
     return (
       <>
         <Head sideOpen={false}>
-          <span className="head-now" data-shown={past || undefined} aria-hidden="true">{called}</span>
+          <span className="head-now" data-shown={past || undefined} aria-hidden="true"><span>{called}</span></span>
           <Button icon="search" label={t('Search')} onClick={openCommand} />
           {items.length > 0 && <Pop label={name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
             {(close) => <Menu items={items} onDone={close} />}

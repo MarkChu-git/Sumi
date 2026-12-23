@@ -173,6 +173,10 @@ export function fadeOut(element: HTMLElement): void {
   document.body.append(shade);
   shade.scrollTop = element.scrollTop;
   shade.querySelectorAll('*').forEach((inside, index) => { inside.scrollTop = scrolled[index]!.scrollTop; });
+  if (shade.matches('.shade')) {
+    void shade.animate({ opacity: 0 }, { duration: 200, fill: 'forwards' }).finished.finally(() => shade.remove());
+    return;
+  }
   // What came up from below goes back there.
   const sinks = isNarrow() && shade.matches('.hang:not(.menu-beside), .under');
   if (sinks && shade.matches('.under')) {
@@ -180,7 +184,7 @@ export function fadeOut(element: HTMLElement): void {
     void shade.animate({ backgroundColor: 'transparent' }, { duration: 200, fill: 'forwards' }).finished.finally(() => shade.remove());
     return;
   }
-  void shade.animate(sinks ? { translate: '0 110%', boxShadow: '0 0 0 200vmax transparent' } : { opacity: 0, scale: 0.98 }, { duration: sinks ? 200 : 90, easing: sinks ? 'cubic-bezier(0.4, 0, 0.8, 0.6)' : 'ease-out', fill: 'forwards' }).finished.finally(() => shade.remove());
+  void shade.animate(sinks ? { translate: '0 110%' } : { opacity: 0, scale: 0.98 }, { duration: sinks ? 200 : 90, easing: sinks ? 'cubic-bezier(0.4, 0, 0.8, 0.6)' : 'ease-out', fill: 'forwards' }).finished.finally(() => shade.remove());
 }
 
 /** Something that opens downwards in its place and closes the same way, with what was last in it. */
@@ -224,6 +228,13 @@ const edgeOf = (panel: HTMLElement, back: boolean) => {
 
 /** What each panel hangs on. */
 const hungOn = new WeakMap<Element, HTMLElement>();
+
+/** On a phone, what darkens the page under a sheet. Safari takes the colour of its own bars from it. */
+function Shade() {
+  const shade = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => { const element = shade.current!; return () => { if (isNarrow()) fadeOut(element); }; }, []);
+  return <div ref={shade} className="shade" />;
+}
 
 /** A panel hung on something. Closes on a click elsewhere, on Escape and when focus leaves. */
 export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, className = '', children, label }: {
@@ -287,7 +298,8 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);
   }, [anchor, close]);
-  return createPortal(
+  return createPortal(<>
+    <Shade />
     <div
       ref={panel}
       className={`hang ${className}`}
@@ -310,7 +322,7 @@ export function Hang({ anchor, onClose, placement = 'bottom-start', gap = 6, cla
       }}
     >
       {children}
-    </div>,
+    </div></>,
     homeOf(anchor),
   );
 }
@@ -353,6 +365,8 @@ export interface MenuItem {
   more?: MenuItem[];
   /** More than one of those can be checked. */
   many?: boolean;
+  /** One of the few that are used most: on a phone a button over the rest. */
+  tile?: boolean;
   run?: () => void;
 }
 
@@ -388,6 +402,45 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
   useMore(root);
   React.useEffect(() => { (root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? root.current?.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus({ preventScroll: true }); }, []);
   const open = beside && items.find((item) => item.id === beside.id);
+  // On a phone what is used most is a row of buttons, and the rest lies in parts that belong together.
+  const tiles = isNarrow() ? items.filter(({ tile }) => tile) : [];
+  const parts = !isNarrow() ? null : items.filter(({ tile }) => !tile).reduce<MenuItem[][]>((all, item) => { if (item.apart || !all.length) all.push([item]); else all.at(-1)!.push(item); return all; }, []);
+  const row = (item: MenuItem) => (
+    <button
+      key={item.id}
+      data-id={item.id}
+      type="button"
+      role={item.checked === undefined ? 'menuitem' : many ? 'menuitemcheckbox' : 'menuitemradio'}
+      aria-checked={item.checked}
+      aria-haspopup={item.more ? 'menu' : undefined}
+      aria-expanded={item.more ? beside?.id === item.id : undefined}
+      disabled={item.disabled}
+      className="row"
+      data-apart={item.apart || undefined}
+      data-danger={item.danger || undefined}
+      onPointerMove={(event) => {
+        // A finger on its way down the list means none of the rows it passes.
+        if (event.pointerType === 'touch') return;
+        const row = event.currentTarget;
+        if (beside?.id === item.id) return;
+        row.focus({ preventScroll: true });
+        if (item.more) setBeside({ id: item.id, row });
+        else if (beside) setBeside(null);
+      }}
+      onClick={(event) => {
+        if (item.more) { setBeside({ id: item.id, row: event.currentTarget }); return; }
+        onDone();
+        item.run?.();
+      }}
+    >
+      {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
+      <span className="row-label">{item.label}</span>
+      {item.hint && (isKeys(item.hint) ? <Keys of={item.hint} /> : <span className="row-hint">{item.hint}</span>)}
+      {item.keys && !item.hint && <Keys of={item.keys} />}
+      {item.checked && <Icon name="check" />}
+      {item.more && <Icon name="right" size={12} />}
+    </button>
+  );
   return (
     <>
       <div
@@ -412,40 +465,10 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
           event.preventDefault();
         }}
       >
-        {items.map((item) => (
-          <button
-            key={item.id}
-            data-id={item.id}
-            type="button"
-            role={item.checked === undefined ? 'menuitem' : many ? 'menuitemcheckbox' : 'menuitemradio'}
-            aria-checked={item.checked}
-            aria-haspopup={item.more ? 'menu' : undefined}
-            aria-expanded={item.more ? beside?.id === item.id : undefined}
-            disabled={item.disabled}
-            className="row"
-            data-apart={item.apart || undefined}
-            data-danger={item.danger || undefined}
-            onPointerMove={(event) => {
-              const row = event.currentTarget;
-              if (beside?.id === item.id) return;
-              row.focus({ preventScroll: true });
-              if (item.more) setBeside({ id: item.id, row });
-              else if (beside) setBeside(null);
-            }}
-            onClick={(event) => {
-              if (item.more) { setBeside({ id: item.id, row: event.currentTarget }); return; }
-              onDone();
-              item.run?.();
-            }}
-          >
-            {typeof item.icon === 'string' ? <Icon name={item.icon} /> : item.icon}
-            <span className="row-label">{item.label}</span>
-            {item.hint && (isKeys(item.hint) ? <Keys of={item.hint} /> : <span className="row-hint">{item.hint}</span>)}
-            {item.keys && !item.hint && <Keys of={item.keys} />}
-            {item.checked && <Icon name="check" />}
-            {item.more && <Icon name="right" size={12} />}
-          </button>
-        ))}
+        {parts ? <>
+          {tiles.length > 0 && <div className="menu-tiles">{tiles.map(row)}</div>}
+          {parts.map((part) => <div key={part[0]!.id} className="menu-part">{part.map(row)}</div>)}
+        </> : items.map(row)}
       </div>
       {beside && open?.more && <Beside key={beside.id} row={beside.row} name={open.label} items={open.more} many={open.many} onDone={onDone} onBack={() => setBeside(null)} />}
     </>
