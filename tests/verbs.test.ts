@@ -148,6 +148,9 @@ test('they are few, short, and speak of nothing an agent cannot see', async () =
   expect(JSON.stringify(tools).replaceAll('list_covers, list_excerpts, list_tags', '').match(named)).toBeNull();
   const { result: { instructions } } = await wren.mcp('initialize', { protocolVersion: '2025-11-25' });
   expect((instructions as string).match(named)).toBeNull();
+  // A small model does not find them by itself, and asks no one.
+  expect(instructions).toContain('A space can have conventions');
+  expect(JSON.stringify(tools.find(({ name }) => name === 'set_up'))).toContain('A block is a module');
   for (const guide of [guideFor, widgetGuide]) expect(guide('https://a.example').match(named)).toBeNull();
 });
 
@@ -222,7 +225,7 @@ test('an earlier text is only brought back where it belongs', async () => {
   const { versions } = await wren.use('find', { in: 'versions', words: 'Harbour' });
   expect(versions.length).toBeGreaterThan(0);
   const [{ version: one }] = versions;
-  for (const [verb, input] of [['undo', { post: 'Orchard', to: one }], ['read', { post: 'Orchard', version: one }]] as const) expect((await wren.use(verb, input)).no).toStartWith(`Version ${one} is of "Harbour".`);
+  for (const [verb, input] of [['undo', { post: 'Orchard', to: one }], ['read', { post: 'Orchard', version: one }]] as const) expect((await wren.use(verb, input)).no).toMatch(new RegExp(`^Version ${one} is of "Harbour"\\. .* those of "Orchard"(?:: \\d|, of which there are none)`, 'u'));
   expect((await wren.use('read', { post: 'Orchard' })).markdown).toBe('The orchard.');
   expect((await wren.use('undo', { post: 'Harbour', to: one })).no).toBeUndefined();
 });
@@ -275,4 +278,30 @@ test('whoever learned the operations goes on with them, as far as they may', asy
   expect((await wren.use('publish', { post: id })).no).toBeUndefined();
   expect((await wren.use('set_up', { what: 'settings', set: { name: 'No' } })).no).toBeDefined();
   expect((await wren.use('delete', { post: id })).no).toBeDefined();
+});
+
+test('a text goes by the language it is written in, and says so where it was called another', async () => {
+  const lark = await agentWith('Lark', { may: 'write' });
+  const { languages } = at.store.settings;
+  at.store.set('settings', 'settings', { languages: ['zh', 'en'] });
+  const [english, chinese] = ['The gutter filled up again, and nobody on the street had noticed it.', '檐沟又满了，整条街都没有人发现，只有猫绕着走。'];
+  const write = async (args: object) => await lark.use('write', { title: '…', ...args }) as { id: string; lang: string; issues: { message: string; lang: string; field?: string }[] };
+  const like = ({ issues }: { issues: { message: string }[] }) => issues.filter(({ message }) => message.includes('Reads like'));
+  // Left out, it is the one that can be read in the letters, or else the first.
+  expect([await write({ markdown: english }), await write({ markdown: chinese }), await write({ markdown: 'Rain.' })].map((post) => [post.lang, like(post)])).toEqual([['en', []], ['zh', []], ['zh', []]]);
+  const wrong = await write({ markdown: english, lang: 'zh' });
+  expect(like(wrong)).toMatchObject([{ message: 'Reads like English, not Chinese', lang: 'zh', field: 'lang' }]);
+  // What was only copied over is no translation. What is written for machines does not count.
+  const both = await write({ markdown: `${chinese}\n\n\`\`\`\n${english.repeat(4)}\n\`\`\`` });
+  await lark.use('write', { post: both.id, lang: 'en', title: 'Gutters', markdown: chinese });
+  expect(like(await lark.use('read', { post: both.id }) as { issues: { message: string }[] })).toMatchObject([{ message: 'English: Reads like Chinese', lang: 'en' }]);
+  // Where the original is the wrong one of two, its text is the place to go to.
+  await lark.use('write', { post: wrong.id, lang: 'en', title: 'Gutters', markdown: english });
+  const [one] = like(await lark.use('read', { post: wrong.id }) as { issues: { message: string }[] });
+  expect(one).toMatchObject({ message: 'Reads like English, not Chinese', lang: 'zh' });
+  expect(one).not.toHaveProperty('field');
+  // With one language there is nothing else it could be called.
+  at.store.set('settings', 'settings', { languages: ['zh'] });
+  expect(like(await write({ markdown: english }))).toEqual([]);
+  at.store.set('settings', 'settings', { languages });
 });

@@ -15,7 +15,7 @@ import { t } from '../../shared/words.ts';
 import { Icon } from '../icons.tsx';
 import { drawFace, offerFaces } from '../../shared/face/draw.ts';
 import { drawnAt, drawnIn, lookOf } from '../../shared/face/address.ts';
-import { keepFace, pictureUrl, whyNotSent } from '../sync/files.ts';
+import { isPicture, keepFace, PICTURES, pictureUrl, whyNotSent } from '../sync/files.ts';
 import { say } from '../ui/ui.tsx';
 
 const RADIUS = 96;
@@ -48,7 +48,7 @@ export function FacePicker({ look, size = 46, files = true, onChange }: { look: 
   const [busy, setBusy] = React.useState(false);
   const input = React.useRef<HTMLInputElement>(null);
   const take = (file: File | undefined) => {
-    if (!files || busy || !file?.type.startsWith('image/')) return;
+    if (!files || busy || !file || !isPicture(file)) return;
     setBusy(true);
     keepFace(file).then(onChange, (error: unknown) => say(whyNotSent(error), { bad: true })).finally(() => setBusy(false));
   };
@@ -156,7 +156,7 @@ export function FacePicker({ look, size = 46, files = true, onChange }: { look: 
         aria-expanded={out === 'yes'} onKeyDown={out === 'yes' ? onKeyDown : undefined} {...pointer}>
         <Portrait key={look} look={look} size={size} />
       </button>
-      {files && <input ref={input} type="file" accept="image/*" hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />}
+      {files && <input ref={input} type="file" accept={PICTURES} hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />}
       {out !== 'no' && createPortal(
         <div
           ref={fan} popover="manual" role="group" className="face-fan" aria-label={t('Choose a face')} data-out={(out === 'yes') || undefined} data-left={side < 0 || undefined}

@@ -23,9 +23,31 @@ docker compose up -d
 
 Cloudflare 上是 `git pull`、`bun install`、`bun run deploy`。更新前先备份。
 
+**设置 › 数据**的最下面写着现在的版本，有新版本时也会显示在那里。打开这一页时，服务器会去 GitHub 看一眼[已发布的版本](https://github.com/TuuHub/inkstone/releases)，一天最多一次，不会带上你的任何内容。设置 `UPDATES=off` 就不再查看。想用邮件收到通知，在 GitHub 上依次选 **Watch › Custom › Releases**。
+
 ## 换网址
 
-改掉 `.env` 里的 `ORIGIN`，运行 `docker compose up -d`；Cloudflare 上改 `wrangler.jsonc`，再部署一次。文章里的图片会自动换成新地址。通行密钥只对旧网址有效，要[用链接登录](account.md#登录不了)，再加一个新的。
+改掉 `.env` 里的 `ORIGIN`，运行 `docker compose up -d`；Cloudflare 上改 `wrangler.jsonc`，再部署一次。图片、头像和文章之间的链接会自动换成新地址。通行密钥只对旧网址有效，要[用链接登录](account.md#登录不了)，再加一个新的。
+
+## 换服务器
+
+有云盘的话，[从云盘恢复](backups.md#换一台服务器)。没有的话，把整个文件夹带过去。在旧服务器上：
+
+```sh
+docker compose stop
+docker compose cp inkstone:/data inkstone-data
+```
+
+把 `inkstone-data`、`compose.yaml` 和 `.env` 放到新服务器的同一个文件夹里，在那里运行：
+
+```sh
+docker compose create
+docker compose cp inkstone-data/. inkstone:/data
+docker compose run --rm --user root inkstone chown -R bun:bun /data
+docker compose up -d
+```
+
+第三行让 Inkstone 能写入复制过来的文件。大家照原来的方式登录。旧服务器不要再开，新服务器正常后删掉 `inkstone-data`。
 
 ## 在外面设置
 
@@ -36,6 +58,7 @@ Cloudflare 上是 `git pull`、`bun install`、`bun run deploy`。更新前先�
 | `UNSPLASH_ACCESS_KEY` | 搜索 Unsplash 的图片 |
 | `ASK_URL`、`ASK_KEY`、`ASK_MODEL` | 在写作帮助里回答问题的模型，兼容 OpenAI 聊天接口的服务都行 |
 | `SPEECH_INSIDE` | 允许[朗读](speech.md)访问的内网地址，用逗号分隔，比如 `http://kokoro:8880/v1` |
+| `UPDATES` | 设为 `off`，不再查看有没有[新版本](#更新) |
 | `S3_ENDPOINT`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` | 一开始就用[存储桶](storage.md)。需要时再加 `S3_REGION`、`S3_PREFIX`、`S3_PUBLIC_URL` |
 
 用 Docker 时，`compose.yaml` 里还没有的变量，要自己加到 `environment` 下面；已经有的，把值写进 `.env` 就行。

@@ -9,6 +9,7 @@ import type { Part } from '../../shared/crop.ts';
 import { cutThere, measuresAt, measuresIn } from '../../shared/pictures.ts';
 import { t } from '../../shared/words.ts';
 import { api, Refused } from '../api.ts';
+import { beginsAsHeic, openHeic } from './heic.ts';
 import type { Sync } from './sync.ts';
 
 /** Once the server has it, `url` in place of the file: the name can come back, by an undo or from a text written meanwhile. */
@@ -50,6 +51,7 @@ async function store<T>(mode: IDBTransactionMode, work: (files: IDBObjectStore) 
 /** What the browser can show, no larger than a page needs. */
 async function shrink(file: File, edge = LONG_EDGE): Promise<{ blob: Blob; w: number; h: number }> {
   const bitmap = await createImageBitmap(file).catch(async () => {
+    if (await beginsAsHeic(file)) return openHeic(file).catch(() => { throw said(whyNot(file, t('This picture'))); });
     // An SVG has no pixels until it is drawn.
     const image = new Image();
     image.src = URL.createObjectURL(file);
@@ -70,8 +72,11 @@ async function shrink(file: File, edge = LONG_EDGE): Promise<{ blob: Blob; w: nu
   return blob && (!known || scale < 1 || blob.size < file.size) ? { blob, w, h } : { blob: file, w: width, h: height };
 }
 
-/** What an iPhone takes, and few programs but Apple's own open. Some browsers do not say what it is. */
-export const isHeic = ({ name, type }: Pick<File, 'name' | 'type'>): boolean => /^image\/hei[cf]/iu.test(type) || /\.hei[cf]$/iu.test(name);
+/** What an iPhone takes, see heic.ts. Some browsers do not say what it is. */
+const isHeic = ({ name, type }: Pick<File, 'name' | 'type'>): boolean => /^image\/hei[cf]/iu.test(type) || /\.(?:hei[cf]|hif)$/iu.test(name);
+export const isPicture = (file: Pick<File, 'name' | 'type'>): boolean => file.type.startsWith('image/') || isHeic(file);
+/** For a button that picks pictures. Chrome has to be asked for HEIC, and Safari would turn every other picture into it. */
+export const PICTURES = 'GestureEvent' in window ? 'image/*' : 'image/*,.heic,.heif,.hif';
 /** Why it could not be taken in. */
 export const whyNot = ({ name, type }: File, called: string): string => (isHeic({ name, type })
   ? t('{name} is HEIC, which this browser does not open. Use JPEG', { name: name || called }) : t('{name} will not open', { name: name || called }));
@@ -198,7 +203,7 @@ const said = (message: string) => Object.assign(new Error(message), { name: 'Sai
 
 const NOT_HERE = t('A demo takes no files');
 /** Said when a picture could not be sent at once. */
-export const whyNotSent = (error: unknown): string => (error instanceof Refused && error.data.error === 'demo' ? NOT_HERE : t('Upload failed, try again'));
+export const whyNotSent = (error: unknown): string => (error instanceof Refused && error.data.error === 'demo' ? NOT_HERE : error instanceof Error && error.name === 'Said' ? error.message : t('Upload failed, try again'));
 
 let sync: Sync | null = null;
 let sending = false;

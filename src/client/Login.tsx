@@ -104,8 +104,9 @@ function Field({ label, hint, wrong, type, ...rest }: { label: string; hint?: st
         />
         {secret && <Button icon={shown ? 'hidden' : 'eye'} label={t('Show the password')} aria-pressed={shown} onClick={() => setShown(!shown)} />}
       </div>
-      <Mistake id={`${id}-wrong`}>{wrong}</Mistake>
-      {hint && <p id={`${id}-hint`}>{hint}</p>}
+      {/* What was asked for and is not so yet stands there already. */}
+      <Mistake id={`${id}-wrong`}>{wrong === hint ? null : wrong}</Mistake>
+      {hint && <p id={`${id}-hint`} data-wrong={wrong === hint || undefined} role={wrong === hint ? 'alert' : undefined}>{hint}</p>}
     </div>
   );
 }
@@ -241,7 +242,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     if (step === 'you' && me.demo) return void attempt(async () => {
       setWent('making');
       try {
-        await Promise.all([patiently(() => api.makeDemo({ site, name, avatar }), MAKING_MOST_MS), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
+        await Promise.all([patiently(() => api.makeDemo({ site, name, avatar, lang: tongue }), MAKING_MOST_MS), new Promise((resolve) => { window.setTimeout(resolve, MAKING_MS); })]);
       } catch (error) {
         setWent('you');
         throw error;
@@ -295,7 +296,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" key={step}>
         {step === 'site' && (
           <>
-            <header><Title of={t('What is your site called?')} /><p>{me.demo ? t('This is a demo, so put in anything. Only you will see it') : t('Readers see this. You can change it later')}</p></header>
+            <header><Title of={t('What is your site called?')} /><p>{me.demo ? t('Inkstone is a writing app that runs on your own server. This is a demo, so put in anything, only you will see it') : t('Readers see this. You can change it later')}</p></header>
             <Field label={t('Site name')} wrong={at('site')} name="site" maxLength={80} autoComplete="off" {...NO_SECRET} autoCapitalize="on" value={site} onChange={typing(setSite)} />
             <footer>{main(t('Continue'))}</footer>
           </>

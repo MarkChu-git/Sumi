@@ -9,6 +9,7 @@ import type { Maker, Reading as Spoken, SpeechSettings } from '../shared/speech.
 import type { LinkFace } from '../shared/text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { WidgetWish } from '../shared/text/widget-guide.ts';
+import type { Version } from '../shared/version.ts';
 import type { Room } from './Reach.tsx';
 import type { Made } from './widgets.ts';
 
@@ -40,8 +41,8 @@ export interface Me {
   name: string;
   logo: string;
   logoInk: boolean;
-  /** Every visitor has a library of their own here, and it goes when they have been away for so many hours. */
-  demo?: { hours: number };
+  /** Every visitor has a library of their own here, and it goes when they have been away for so many hours. `first` is the post they begin in. */
+  demo?: { hours: number; first?: string; /** The only one it reaches, to try with. */ site: string };
 }
 
 export interface Library extends Me {
@@ -74,7 +75,7 @@ export interface Listener { id: string; name: string; address: string; chat: boo
 /** One that is somewhere already: what it calls itself, what it is built with, and the feed of its posts. */
 /** What is wrong with the file a site describes itself in: which part of it, or none for all. */
 export interface SaysWrong { name: string; why: string }
-export interface SiteFace { address: string; name: string; icon: string; generator: string; feed: string | null; heard: { says: Says; name: string } | { wrong: SaysWrong } | null }
+export interface SiteFace { address: string; name: string; icon: string; generator: string; feed: string | null; next: string | null; heard: { says: Says; name: string } | { wrong: SaysWrong } | null }
 /** The repository of a site that is built from files, and how a page in it is written. */
 export interface Outlet { address: string; branch: string; generator: Generator; place: string; front: string }
 export type Generator = 'hugo' | 'hexo' | 'other';
@@ -186,7 +187,7 @@ export const api = {
   dropPassword: () => ask('DELETE', 'account/password'),
   logout: () => post('logout'),
   /** A copy of the demo for this visitor alone. */
-  makeDemo: (said: { site: string; name: string; avatar: string }) => post('demo', said),
+  makeDemo: (said: { site: string; name: string; avatar: string; lang: string }) => post('demo', said),
   dropDemo: () => ask('DELETE', 'demo'),
   passkeyOptions: () => post<never>('passkey/options'),
   addPasskey: (answer: unknown) => post('passkey/register', answer),
@@ -219,6 +220,8 @@ export const api = {
   sites: () => get<{ sites: SiteLinks[] }>('sites').then(({ sites }) => sites),
   /** What a site that is not here yet says of itself. Null where nobody answers. */
   lookAt: (address: string, signal?: AbortSignal) => ask<SiteFace>('POST', 'sites/look', { address }, signal).catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; throw error; }),
+  /** The next page of its feed. */
+  feedAt: (address: string, signal?: AbortSignal) => ask<{ feed: string | null; next: string | null }>('POST', 'sites/feed', { address }, signal),
   /** Asks a site what it says of itself, by its address or where it said so before. */
   hearSite: (space: string, address?: string) => post<{ says: Says | null; wrong: SaysWrong | null }>(`sites/${space}/says`, { address }),
   forgetSite: (space: string) => ask('DELETE', `sites/${space}/says`),
@@ -257,6 +260,7 @@ export const api = {
   read: (body: string, how: { only?: number[]; again?: boolean }) => post<Spoken>(`speech/of/${encodeURIComponent(body)}`, how),
   readOut: (body: string) => post<{ ok: boolean }>(`speech/out/${encodeURIComponent(body)}`),
 
+  runs: () => get<Version | null>('version'),
   storage: () => get<Storage>('storage'),
   connectBucket: (form: BucketForm) => ask<Storage>('PUT', 'storage', form),
   leaveBucket: () => ask<Storage>('DELETE', 'storage'),
@@ -300,9 +304,11 @@ export const api = {
   draft: (id: string, lang: string) => post<{ url: string }>(`posts/${id}/draft`, { lang }).then(({ url }) => url),
   adopt: (id: string) => post<{ ok: boolean }>(`posts/${id}/adopt`),
   dismiss: (id: string) => post(`posts/${id}/dismiss`),
-  /** What each agent did that nobody has looked at yet. `by`: only what this one did. */
   /** The posts that lead to it. */
   linked: (id: string) => get<{ from: string[] }>(`posts/${id}/links`).then(({ from }) => from),
+  /** Who can say something beside it, and so can be asked there. */
+  beside: (id: string) => get<{ people: string[] }>(`posts/${id}/beside`).then(({ people }) => people),
+  /** What each agent did that nobody has looked at yet. `by`: only what this one did. */
   parts: (id: string) => get<{ parts: Part[] }>(`posts/${id}/parts`).then(({ parts }) => parts),
   keep: (id: string, by?: string, why?: string) => post(`posts/${id}/keep`, { by, why }),
   /** `last`: the page is about to close. */

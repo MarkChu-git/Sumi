@@ -12,13 +12,14 @@ import { ask, NoPhotos } from './answers.ts';
 import { usedBefore } from './glimpses.ts';
 import { Icon } from './icons.tsx';
 import { useGlimpses, useWorld } from './library.tsx';
+import { isPicture, PICTURES } from './sync/files.ts';
 import { Button, composing, Dialog, say, useLatest } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
 import { Img } from './ui/Img.tsx';
 
 const TYPED_MS = 600;
 const ADDRESS = /^https?:\/\/[^\s/]+\/\S+$/iu;
-const pictures = (list: FileList | undefined | null) => [...(list ?? [])].filter((file) => file.type.startsWith('image/'));
+const pictures = (list: FileList | undefined | null) => [...(list ?? [])].filter((file) => isPicture(file));
 
 /** About two rows of those used before, until all are asked for. */
 const FEW = 8;
@@ -147,7 +148,7 @@ export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = f
             )}
         </div>
         {over && <p className="pictures-drop">{t('Drop to add')}</p>}
-        <input ref={files} type="file" accept="image/*" multiple={many} hidden onChange={(event) => { const picked = pictures(event.target.files); event.target.value = ''; take(picked); }} />
+        <input ref={files} type="file" accept={PICTURES} multiple={many} hidden onChange={(event) => { const picked = pictures(event.target.files); event.target.value = ''; take(picked); }} />
       </div>
     </Dialog>
   );

@@ -12,6 +12,8 @@ Text copied from Word, Google Docs or a web page keeps its titles, lists, tables
 
 A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
 
+Photos from an iPhone (HEIC) are turned into WebP as you add them, by the browser itself. Where the computer has no decoder for them, as on some with Linux, you are asked for a JPEG.
+
 The panel for pictures begins with those your posts already show, the last used first. Type to find one by what it shows or by the title of its post.
 
 Pictures in a gallery can each have a caption: point at one and press the **T**. The caption under the gallery is for all of them.
@@ -102,7 +104,7 @@ Did somebody go on writing in it without knowing? Then it comes back by itself, 
 
 ## Comment in the margin
 
-Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. Readers see none of this.
+Select some words and press `⌘⌥M`. You can put a comment to a connected agent, which answers or suggests a change. You accept or reject each change. You can also put it to somebody who writes with you, and it stands under **For you** for them. Readers see none of this.
 
 ## Look over what agents changed
 

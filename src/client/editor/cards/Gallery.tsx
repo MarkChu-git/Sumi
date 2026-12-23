@@ -8,7 +8,7 @@ import { t } from '../../../shared/words.ts';
 import { canCrop, Crop } from '../../Crop.tsx';
 import { Pictures } from '../../Pictures.tsx';
 import { Button } from '../../ui/ui.tsx';
-import { whyNot } from '../../sync/files.ts';
+import { isPicture, whyNot } from '../../sync/files.ts';
 import { api } from '../../api.ts';
 import { Alt, Ask, Caption, Numbered, State, Tools, useCard, useFile, Widths } from './parts.tsx';
 import { Img } from '../../ui/Img.tsx';
@@ -150,7 +150,7 @@ function GalleryView(props: NodeViewProps) {
         onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false); }}
         onDrop={(event) => {
           setOver(false);
-          const files = [...event.dataTransfer.files].filter((file) => file.type.startsWith('image/'));
+          const files = [...event.dataTransfer.files].filter((file) => isPicture(file));
           if (!live || !files.length) return;
           event.preventDefault();
           event.stopPropagation();
