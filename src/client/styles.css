@@ -2318,6 +2318,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .menu-part, .menu-tiles .row { border-radius: 12px; background: light-dark(var(--page), #272726); overflow: hidden; }
   .menu-part + .menu-part, .menu-tiles + .menu-part { margin-top: 10px; }
   .menu { outline: none; }
+  .segments button { padding-inline: 6px; }
+  /* An address is too long to stand beside its name: it gets a line of its own. */
+  .set-row:has(.line input[placeholder*='/']) { flex-wrap: wrap; row-gap: 0; padding-block: 10px 6px; }
+  .set-row:has(.line input[placeholder*='/']) > div { flex: 1 0 100%; padding-left: 30px; }
+  .set-row:has(> div > .line input[placeholder*='/']) .line { flex: 1 1 auto; width: 100%; }
+  .set-row:has(> div > .line input[placeholder*='/']) .line input { margin: 0 -6px; width: calc(100% + 12px); text-align: start; text-overflow: ellipsis; }
   .menu-tiles { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
   .hang .menu-tiles .row { flex-direction: column; justify-content: center; gap: 6px; min-height: 66px; padding: 8px 4px; font-size: 13px; }
   .menu-tiles .row .icon { width: 20px; height: 20px; }
