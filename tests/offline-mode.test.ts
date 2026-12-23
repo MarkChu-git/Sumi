@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { nameOf, picturesOf } from '../src/client/sync/offline.ts';
+import { nameOf, picturesInLine, picturesOf } from '../src/client/sync/offline.ts';
 
 const found = (said: unknown) => [...picturesOf(said)].sort();
 
@@ -14,6 +14,14 @@ test('finds our pictures wherever a text or a record speaks of them, and leaves 
 
 test('takes the address of another site only where a picture is meant', () => {
   expect(found({ shareImage: 'https://pics.example/a.jpg', url: 'https://site.example/', link: 'https://site.example/b.jpg', src: 'http://old.example/c.jpg' })).toEqual(['https://pics.example/a.jpg']);
+});
+
+test('finds the picture of a block that is written as a line, and not where it only leads', () => {
+  const found = new Set<string>();
+  picturesInLine('[!card title=Test picture=https://pics.example/photo link=https://site.example/] and /media/a.png', ['picture'], found);
+  picturesInLine('[!card picture="https://pics.example/b?x=1"]', ['picture'], found);
+  picturesInLine('say picture=https://pics.example/no', ['picture'], found);
+  expect([...found].sort()).toEqual(['/media/a.png', 'https://pics.example/b?x=1', 'https://pics.example/photo']);
 });
 
 test('a photo of Unsplash is kept once for all its sizes, but not for all its cuts', () => {

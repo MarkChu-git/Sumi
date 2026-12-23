@@ -7,6 +7,16 @@ test('with offline mode everything is there without a network', async ({ inside:
   await page.goto('/settings/write');
   await page.getByRole('switch', { name: 'Offline mode' }).click();
   await expect(page.getByText('Ready to use offline')).toBeVisible({ timeout: 60_000 });
+
+  // Another face, put on only now: no text changes with it.
+  const kept = () => page.evaluate(async () => (await (await caches.open('offline')).keys()).map(({ url }) => new URL(url).pathname));
+  expect(await kept()).not.toContain('/face/77.svg');
+  await page.goto('/settings/account');
+  await page.evaluate(async () => {
+    const { person } = await (await fetch('/api/me')).json() as { person: { name: string; email: string } };
+    await fetch('/api/account', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: person.name, email: person.email, avatar: '/face/77.svg' }) });
+  });
+  await expect.poll(kept).toContain('/face/77.svg');
   await context.setOffline(true);
 
   // A post nobody has opened here, with its pictures.

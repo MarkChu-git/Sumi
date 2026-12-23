@@ -88,10 +88,18 @@ export function picturesOf(said: unknown, found = new Set<string>()): Set<string
   return found;
 }
 
-function picturesInText(doc: Y.Doc): string[] {
+/** What a block that is written as a line of text shows: `[!card picture=https://…]`, by the fields that are for pictures. */
+export function picturesInLine(line: string, fields: string[], found: Set<string>): void {
+  picturesOf(line, found);
+  if (!line.includes('[!')) return;
+  for (const [, field, address] of line.matchAll(/([a-z][a-z0-9-]*)="?(https:\/\/[^\s"\]]+)/gu)) if (fields.includes(field!)) found.add(address!);
+}
+
+function picturesInText(doc: Y.Doc, fields: string[]): string[] {
   const found = new Set<string>();
   const visit = (parent: Y.XmlFragment | Y.XmlElement) => {
     for (const child of parent.toArray()) {
+      if (child instanceof Y.XmlText) picturesInLine((child.toDelta() as { insert: unknown }[]).map(({ insert }) => (typeof insert === 'string' ? insert : '')).join(''), fields, found);
       if (!(child instanceof Y.XmlElement)) continue;
       const { src, ...rest } = child.getAttributes() as Record<string, unknown>;
       picturesOf(NOT_SEEN.has(child.nodeName) ? rest : { src, ...rest }, found);
@@ -104,7 +112,8 @@ function picturesInText(doc: Y.Doc): string[] {
 }
 
 const NOTE = 'pictures';
-type Read = Record<string, { rev: number | null; pictures: string[] }>;
+/** `fields`: which ones of the library's own blocks were for pictures then. */
+type Read = Record<string, { rev: number | null; fields: string; pictures: string[] }>;
 let read: Read | null = null;
 
 /** Every picture of the library. A text is only read again once it has changed. */
@@ -112,10 +121,12 @@ async function allPictures(sync: Sync): Promise<string[]> {
   const before = read ?? await sync.noted<Read>(NOTE) ?? {};
   const next: Read = {};
   let news = false;
+  const fields = [...new Set(sync.blocks.flatMap((block) => block.fields.filter(({ type }) => type === 'picture').map(({ key }) => key)))].sort();
+  const by = fields.join();
   for (const [body, rev] of sync.copies()) {
     const known = before[body];
-    if (known && rev !== null && known.rev === rev) { next[body] = known; continue; }
-    next[body] = { rev, pictures: await sync.glance(body, picturesInText) };
+    if (known && rev !== null && known.rev === rev && known.fields === by) { next[body] = known; continue; }
+    next[body] = { rev, fields: by, pictures: await sync.glance(body, (doc) => picturesInText(doc, fields)) };
     news = true;
   }
   read = next;
@@ -232,11 +243,13 @@ async function run(): Promise<void> {
 export function startOffline(with_: Sync): void {
   sync = with_;
   if (!import.meta.env.PROD || !canKeep()) return;
-  let was = sync.lacks;
+  // A line that is there again, and what else has pictures: covers, faces, the marks of sites.
+  const seen = () => [with_.lacks, with_.posts, with_.spaces, with_.settings, with_.blocks, with_.you];
+  let was = seen();
   sync.subscribe(() => {
-    const { lacks } = with_;
-    if (lacks !== was && lacks !== null) soon();
-    was = lacks;
+    const now = seen();
+    if (now[0] !== null && now.some((one, at) => one !== was[at])) soon();
+    was = now;
   });
   sync.onTurn(() => soon());
   whenLoaded(() => soon());
