@@ -2621,6 +2621,23 @@
     "smart_punctuation": {
      "type": "boolean"
     },
+    "outline": {
+     "type": "string",
+     "enum": [
+      "left",
+      "off",
+      "right"
+     ]
+    },
+    "formatting_bar": {
+     "type": "boolean"
+    },
+    "line_buttons": {
+     "type": "boolean"
+    },
+    "help_buttons": {
+     "type": "boolean"
+    },
     "author": {
      "type": [
       "string",
@@ -2646,6 +2663,10 @@
     "length",
     "spelling",
     "smart_punctuation",
+    "outline",
+    "formatting_bar",
+    "line_buttons",
+    "help_buttons",
     "author"
    ]
   },

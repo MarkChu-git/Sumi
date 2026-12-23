@@ -70,6 +70,7 @@ export function Look() {
           <Choose<Tongue | 'system'> label={t('Interface language')} value={chosenTongue() ?? 'system'} options={[['system', t('System')], ...TONGUES]} onChange={(next) => chooseTongue(next === 'system' ? null : next)} />
         </Row>
         <Row name={t('Open at start')} icon="home"><Choose label={t('Open at start')} value={prefs.opens} options={OPENS} onChange={(opens) => prefer({ opens })} /></Row>
+        <SwitchRow name={t('Help buttons')} icon="help" on={prefs.asks} onChange={(asks) => prefer({ asks })} />
       </Group>
       <Group name={t('Post list')}>
         <Listed prefs={prefs} />

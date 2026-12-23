@@ -3,12 +3,19 @@ import { TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 import { t } from '#core/shared/words.ts';
+import { prefer, usePrefs } from '../prefs.ts';
 import { frameOf, onScroll } from '../scroll.ts';
+import { openMenu } from '../ui/Over.tsx';
 
 interface Heading { pos: number; level: number; text: string }
 
 /** Short strokes at the edge, one per heading, close together. The names lie over them once the pointer or the keyboard is there. */
-export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLElement | null }) {
+export function Outline(props: { editor: Editor; scroller: HTMLElement | null }) {
+  const { outline } = usePrefs();
+  return outline === 'off' ? null : <Headings {...props} side={outline} />;
+}
+
+function Headings({ editor, scroller, side }: { editor: Editor; scroller: HTMLElement | null; side: 'left' | 'right' }) {
   const headings = useEditorState({
     editor,
     selector: ({ editor: ed }): Heading[] => {
@@ -54,7 +61,16 @@ export function Outline({ editor, scroller }: { editor: Editor; scroller: HTMLEl
   if (headings.length < 2) return null;
   const top = Math.min(...headings.map((heading) => heading.level));
   return (
-    <nav className="outline" aria-label={t('Outline')}>
+    <nav
+      className="outline"
+      data-side={side}
+      aria-label={t('Outline')}
+      onContextMenu={(event) => openMenu(event, [
+        { id: 'left', label: t('Left'), checked: side === 'left', run: () => prefer({ outline: 'left' }) },
+        { id: 'right', label: t('Right'), checked: side === 'right', run: () => prefer({ outline: 'right' }) },
+        { id: 'off', label: t('Off'), run: () => prefer({ outline: 'off' }) },
+      ], t('Outline'))}
+    >
       <div className="outline-in" onPointerEnter={show} onFocus={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) show(); }}>
       <div className="outline-marks" aria-hidden="true">
         {headings.map((heading, index) => <i key={`${index}-${heading.level}`} style={{ '--depth': Math.min(2, heading.level - top) } as React.CSSProperties} data-on={index === active || undefined} />)}

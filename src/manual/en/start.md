@@ -28,7 +28,7 @@ The arrow in front of a name shows the titles in it, right in the sidebar. What 
 - `?` shows all shortcuts.
 - Writing and publishing need no mouse. The first `Tab` on a page offers **Skip to content**, and `Esc` closes a panel and goes back to its button.
 - A right click on a post, a space or a tag shows what can be done with it.
-- The question mark beside a page's title opens the help for that page.
+- The question mark beside a page's title opens the help for that page. **Settings, Appearance, Help buttons** takes these marks away.
 - Any page here can be changed: press **Edit**, or a word in it. What you write stays in this browser.
 - The mark in the browser's tab tells how it goes: ink in the stone while a post is going live, a yellow dot when something came up while you were elsewhere, grey without a network, a red dot when saving fails.
 

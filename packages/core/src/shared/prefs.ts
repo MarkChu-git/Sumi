@@ -32,6 +32,14 @@ export interface Prefs {
   spell: boolean;
   /** Curly quotes, dashes and ellipses for the straight ones typed. */
   quotes: boolean;
+  // What comes up around the text by itself.
+  outline: 'left' | 'right' | 'off';
+  /** Over words that are selected. */
+  bar: boolean;
+  /** The + and the handle beside a line. */
+  handles: boolean;
+  /** The question marks that open the manual. */
+  asks: boolean;
   /** Who a new post is by. Null for whoever comes first. */
   author: string | null;
 }
@@ -40,7 +48,8 @@ export const NEW_PREFS: Prefs = {
   accent: null, opens: 'last',
   dense: false, covers: true, openings: true, tags: true,
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
-  focus: 'off', typewriter: false, count: true, spell: true, quotes: true, author: null,
+  focus: 'off', typewriter: false, count: true, spell: true, quotes: true,
+  outline: 'left', bar: true, handles: true, asks: true, author: null,
 };
 
 export const SIZES = { least: 14, most: 22, step: 1 };
@@ -59,6 +68,7 @@ export const PREFS: Record<keyof Prefs, Check> = {
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
   focus: one('off', 'sentence', 'paragraph'), typewriter: yes, count: yes, spell: yes, quotes: yes,
+  outline: one('left', 'right', 'off'), bar: yes, handles: yes, asks: yes,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };
 

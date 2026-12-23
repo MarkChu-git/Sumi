@@ -967,6 +967,14 @@ export interface Operations {
     spelling?: boolean;
     /** Straight quotes, -- and ... become what they stand for as they are typed. */
     smart_punctuation?: boolean;
+    /** Where the headings of the text come up beside it, or off. */
+    outline?: 'left' | 'right' | 'off';
+    /** Comes up over selected words. The shortcuts work without it. */
+    formatting_bar?: boolean;
+    /** The + and the handle beside a line. / inserts without them. */
+    line_buttons?: boolean;
+    /** The question marks that open the manual. */
+    help_buttons?: boolean;
     /** The id of who a new post is by, or null for the first of them. */
     author?: string | null;
   }, how?: How): Promise<{
@@ -987,6 +995,10 @@ export interface Operations {
     length: boolean;
     spelling: boolean;
     smart_punctuation: boolean;
+    outline: 'left' | 'off' | 'right';
+    formatting_bar: boolean;
+    line_buttons: boolean;
+    help_buttons: boolean;
     author: string | null;
   }>;
 

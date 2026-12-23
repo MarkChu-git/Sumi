@@ -109,6 +109,10 @@ const LIKES = {
   length: ['count', flag('How long the text is, over it.')],
   spelling: ['spell', flag('Marks words the browser does not know.')],
   smart_punctuation: ['quotes', flag('Straight quotes, -- and ... become what they stand for as they are typed.')],
+  outline: ['outline', string('Where the headings of the text come up beside it, or off.', { enum: ['left', 'right', 'off'] })],
+  formatting_bar: ['bar', flag('Comes up over selected words. The shortcuts work without it.')],
+  line_buttons: ['handles', flag('The + and the handle beside a line. / inserts without them.')],
+  help_buttons: ['asks', flag('The question marks that open the manual.')],
   author: ['author', orNone('The id of who a new post is by, or null for the first of them.')],
 } satisfies Named<Prefs>;
 /** Fields by the names an agent knows them by. */

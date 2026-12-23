@@ -1859,9 +1859,11 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 
 /* --- Outline ---------------------------------------------------------------------------------------- */
 
-.outline { position: absolute; top: 0; bottom: 0; left: calc((100cqi - min(100cqi, 816px)) / -2 - 48px); display: none; width: 0; pointer-events: none; }
-@container page (min-width: 900px) { .outline { display: block; } }
-.outline-in { position: sticky; top: 50dvh; display: grid; align-items: center; width: max-content; translate: 0 -50%; }
+/* As far from the edge of the page as the column leaves it, on either side. */
+.outline { --off: calc((100cqi - min(100cqi, var(--text) * var(--measure) + 112px)) / -2 - 48px); position: absolute; top: 0; bottom: 0; left: var(--off); display: none; width: 0; pointer-events: none; }
+.outline[data-side='right'] { right: var(--off); left: auto; justify-content: flex-end; }
+@container page (min-width: 900px) { .outline { display: flex; align-items: flex-start; } }
+.outline-in { position: sticky; top: 50dvh; display: grid; flex: none; align-items: center; width: max-content; translate: 0 -50%; }
 .outline-in > * { grid-area: 1 / 1; }
 .outline-marks { display: flex; justify-self: start; pointer-events: auto; flex-direction: column; max-height: 46dvh; padding: 8px 14px 8px 18px; transition: opacity var(--quick); }
 .outline-marks i { flex: 0 1 9px; min-height: 3px; display: flex; align-items: center; }
@@ -1871,7 +1873,11 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .outline button { display: block; width: 100%; padding: 3px 10px 3px calc(10px + var(--depth) * 12px); border-radius: 6px; font-size: 12px; line-height: 18px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .outline [aria-current] { color: var(--ink); font-weight: 550; }
 .outline button:hover { background: var(--hover); color: var(--ink); }
-.outline-in:is(:hover, :focus-within) ul { opacity: 1; translate: 0; pointer-events: auto; }
+.outline[data-side='right'] :is(.outline-marks, ul) { justify-self: end; }
+.outline[data-side='right'] .outline-marks { padding: 8px 18px 8px 14px; }
+.outline[data-side='right'] .outline-marks i { justify-content: flex-end; }
+.outline[data-side='right'] ul { translate: 6px 0; }
+.outline .outline-in:is(:hover, :focus-within) ul { opacity: 1; translate: 0; pointer-events: auto; }
 .outline-in:is(:hover, :focus-within) .outline-marks { opacity: 0; }
 
 /* --- Properties ---------------------------------------------------------------------------------------- */

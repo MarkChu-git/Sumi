@@ -82,7 +82,7 @@ const PAPER = 'Formulas are TeX: $x$, or $$ on lines of their own. [@key] cites 
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
-const CONVENTIONS = string('Where the space has conventions: the one that read, or find in spaces, gave you with them, to say that you have read them.');
+const CONVENTIONS = string('Where the space has conventions: the one that read, or find in spaces, gave with them, to say you have read them.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -97,7 +97,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'find',
       leads: Object.values(PLACES).map(({ name }) => name),
-      description: () => 'Lists or searches one kind of thing. Posts and notes come the last changed first, with their fields. Comments are what is said in the margin, with suggestions still waiting, not what readers write.',
+      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are what is said in the margin, with suggestions still waiting, not what readers write.',
       properties: {
         in: [string('What to look through. posts, notes among them, when left out.', { enum: places })],
         words: [string('What to look for. In posts: words in the title, slug or text. In photos: what one should show, best in English. In songs: title or artist. In works, to cite one: its DOI, arXiv number or address.')],
@@ -130,7 +130,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         lang: [...LANG],
         version: [{ type: 'integer', description: 'With post: an earlier text of it, by its number from find in versions.' }, 'read_version'],
         as: [string('preview: an address that shows the post as readers will see it, good for twelve hours. file: a Markdown file with the fields on top, or without a post everything here as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
-        setup: [string('Instead of a post: how one of these is set up, and with can_set what set_up takes for it.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
+        setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes for it.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
         widget: [string('Instead: the code of a widget, by the address the text has for it.'), 'read_widget'],
         guide: [string('Instead: how to write a block, for set_up, or a widget, for attach. Read it before the first one.', { enum: ['block', 'widget'] }), 'how_to_make_a_block', 'how_to_make_a_widget'],
@@ -191,7 +191,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'comment',
       leads: ['add_comment', 'suggest_edits', 'resolve_comment', 'answer_suggestion'],
-      description: () => 'Says something in the margin and changes nothing: for a review, a proofread, an opinion. With instead, a note becomes a suggestion, to be taken or left. Also answers a comment and closes it. Readers never see any of it.',
+      description: () => 'Says something in the margin and changes nothing, for a review or an opinion. With instead, a note becomes a suggestion, to be taken or left. Also answers a comment and closes it. Readers never see any of it.',
       properties: {
         post: [POST],
         lang: [...LANG],
@@ -316,7 +316,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'set_up',
       leads: [...Object.values(SETUP).map(({ set }) => set), 'redraw_blocks'],
-      description: () => `Changes how all of this is set up, and leaves what you do not name. Only when the owner asked for it. Where one of these names is not plain, read with setup says what it means and how it stands. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
+      description: () => `Changes how all of this is set up, and leaves what you do not name. Only when the owner asked for it. Where a name is not plain, read with setup says what it means and how it stands. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
       properties: {
         what: [string('A block is a module: a thing with fields that stands in texts.', { enum: setups })],
         name: [string('Which space, tag or site. Left out, a space or tag is made new, and a site is the first.'), 'save_space', 'save_tag', 'connect_site'],

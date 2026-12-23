@@ -124,6 +124,7 @@ function NewPosts() {
 // --- The page ------------------------------------------------------------------------------
 
 const WIDTHS: [Prefs['width'], string][] = [['narrow', t('Narrow')], ['regular', t('Regular')], ['wide', t('Wide@width')]];
+const OUTLINE: [Prefs['outline'], string][] = [['left', t('Left')], ['right', t('Right')], ['off', t('Off')]];
 const FOCUS: [Prefs['focus'], string][] = [['off', t('Off')], ['sentence', t('Sentence')], ['paragraph', t('Paragraph')]];
 
 export function Write() {
@@ -148,9 +149,14 @@ export function Write() {
       <Group name={t('Editing')}>
         <Row name={t('Focus mode')} icon="focus"><Tabs label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
         <SwitchRow name={t('Typewriter scrolling')} icon="keyboard" on={prefs.typewriter} onChange={(typewriter) => prefer({ typewriter })} />
-        <SwitchRow name={t('Word count')} icon="hash" on={prefs.count} onChange={(count) => prefer({ count })} />
         <SwitchRow name={t('Spell check')} icon="spell" on={prefs.spell} onChange={(spell) => prefer({ spell })} />
         <SwitchRow name={t('Smart punctuation')} icon="marks" on={prefs.quotes} onChange={(quotes) => prefer({ quotes })} />
+      </Group>
+      <Group name={t('Interface')}>
+        <Row name={t('Outline')} icon="bullet"><Tabs label={t('Outline')} value={prefs.outline} options={OUTLINE} onChange={(outline) => prefer({ outline })} /></Row>
+        <SwitchRow name={t('Formatting bar')} icon="letter" on={prefs.bar} onChange={(bar) => prefer({ bar })} />
+        <SwitchRow name={t('Line buttons')} icon="plus" on={prefs.handles} onChange={(handles) => prefer({ handles })} />
+        <SwitchRow name={t('Word count')} icon="hash" on={prefs.count} onChange={(count) => prefer({ count })} />
       </Group>
       <NewPosts />
     </>
