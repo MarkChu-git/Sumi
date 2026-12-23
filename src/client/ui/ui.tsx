@@ -613,7 +613,7 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
 
 // --- A line at the bottom that says what just happened -----------------------------
 
-interface Note { id: number; text: string; bad?: boolean; icon?: IconName; action?: { label: string; run: () => void; /** Out of date once ⌘Z was pressed. */ steps?: boolean }; /** Once it is gone, however it went. */ onGone?: () => void; /** It is on its way out. */ leaving?: boolean }
+interface Note { id: number; text: string; bad?: boolean; icon?: IconName; action?: { label: string; run: () => void; /** Out of date once ⌘Z was pressed. */ steps?: boolean }; /** Until whoever said it takes it away. */ stays?: boolean; /** Once it is gone, however it went. */ onGone?: () => void; /** It is on its way out. */ leaving?: boolean }
 let notes: Note[] = [];
 let count = 0;
 const noteListeners = new Set<() => void>();
@@ -623,7 +623,7 @@ const setNotes = (next: Note[]) => {
 };
 
 const timers = new Map<number, number>();
-const lasting = (note: Note) => (note.bad || note.action ? 8000 : 3000);
+const lasting = (note: Note) => (note.stays ? 600_000 : note.bad || note.action ? 8000 : 3000);
 
 /** Off the screen, and only once. */
 function hush(id: number): void {

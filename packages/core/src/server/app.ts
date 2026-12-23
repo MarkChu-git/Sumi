@@ -76,7 +76,8 @@ export type App = ReturnType<typeof createApp>;
 
 /** `site`: where the styles and letters of previews come from. They run no scripts. */
 const appPolicy = (site: string, cards: string) => [
-  "default-src 'self'", `img-src 'self' https: data: blob: ${cards}`, "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
+  // Typst, which lays out pages, is WebAssembly.
+  "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", `img-src 'self' https: data: blob: ${cards}`, "media-src 'self' https: blob:", "connect-src 'self' ws: wss: https:",
   `style-src 'self' 'unsafe-inline' ${site}`, `font-src 'self' data: ${site}`, `frame-src 'self' https: blob: data: ${site}`,
   "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');
@@ -354,7 +355,7 @@ function build(config: Config, { db, ground, pages, times, reach, backups }: Und
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, events, speech, notices, oauth, backups, remarks, updates, lines, leave, hear, whoIs } = house;
+  const { store, texts, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, events, speech, notices, oauth, backups, remarks, updates, lines, leave, hear, whoIs } = house;
   const { fetch: open, routes } = doors(house);
 
   async function fetch<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
@@ -365,7 +366,7 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, links, releases, auth, people, agents, files, drafts, exports, speech, notices, outlets, oauth, backups, remarks, updates, lines, leave, hear, fetch, routes,
+    config, store, texts, links, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, outlets, oauth, backups, remarks, updates, lines, leave, hear, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); store.sweep(); void files.mend().catch((error: unknown) => console.error('files', error)); releases.resume(); notices.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */

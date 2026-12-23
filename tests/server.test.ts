@@ -428,7 +428,7 @@ test('the site shows a block the way it would go out, or says what is wrong', as
   expect((await fetch(`${origin}/api/piece`, { method: 'POST', body: '{}' })).status).toBe(401);
   const policy = (await fetch(`${origin}/`)).headers.get('content-security-policy')!;
   expect(policy).toContain(`style-src 'self' 'unsafe-inline' http://localhost:${site.port};`);
-  expect(policy).not.toContain('script-src');
+  expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval';");
 });
 
 test('an agent is told of the blocks only this site has', () => {
