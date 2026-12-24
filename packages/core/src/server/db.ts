@@ -147,6 +147,9 @@ CREATE TABLE IF NOT EXISTS notices (
   said TEXT NOT NULL
 ) STRICT;
 
+/* Signs what a browser shows that was told the code of a link. Left out of every copy. */
+CREATE TABLE IF NOT EXISTS link_key (key TEXT NOT NULL) STRICT;
+
 /* The pages a site built from files was given, each by the post it shows. */
 CREATE TABLE IF NOT EXISTS filed (
   space TEXT NOT NULL,
@@ -348,6 +351,8 @@ CREATE TABLE IF NOT EXISTS wants (
   input TEXT NOT NULL,
   /* The one it is about, if it is about one. */
   post TEXT,
+  /* What the names in it stood for when it was asked for, by id. */
+  meant TEXT,
   at INTEGER NOT NULL,
   /* waits, doing, done, failed or no */
   state TEXT NOT NULL DEFAULT 'waits',
@@ -419,6 +424,7 @@ const SINCE: Record<string, Record<string, string>> = {
   passkeys: { device: "TEXT NOT NULL DEFAULT ''", person: "TEXT NOT NULL DEFAULT 'owner'" },
   people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT', places: 'TEXT', agents: 'INTEGER NOT NULL DEFAULT 0', met: 'INTEGER NOT NULL DEFAULT 1' },
   agents: { spaces: 'TEXT', without: 'TEXT', asks: 'TEXT' },
+  wants: { meant: 'TEXT' },
   // What it was for, in the agent's words.
   agent_edits: { why: "TEXT NOT NULL DEFAULT ''" },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
@@ -444,6 +450,7 @@ export function prepare<Of extends Database>(db: Of): Of {
     const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
+  db.exec('INSERT INTO link_key (key) SELECT lower(hex(randomblob(32))) WHERE NOT EXISTS (SELECT 1 FROM link_key)');
   // Whatever was out before addresses were kept.
   db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
   return db;
