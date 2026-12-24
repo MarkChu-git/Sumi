@@ -6,9 +6,9 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { Drive, keyFrom, makeKey, troubleIn, type DriveInput } from '#core/server/drive.ts';
-import { Live } from '#core/server/live.ts';
-import { readConfig } from '#core/server/machine.ts';
+import { copyDatabase, Drive, keyFrom, makeKey, troubleIn, type DriveInput } from '#core/server/drive.ts';
+import { carryOver, Live } from '#core/server/live.ts';
+import { openDatabase, readConfig } from '#core/server/machine.ts';
 import { WebDav } from './webdav.ts';
 
 setDefaultTimeout(90_000);
@@ -55,6 +55,22 @@ class House {
 }
 const at = (drive: WebDav, more: Any = {}): DriveInput => ({ kind: 'webdav', address: drive.address, user: 'one', password: 'right', ...more });
 const noise = (n: number) => crypto.getRandomValues(new Uint8Array(65_536)).reduce((all, byte, i) => { for (let j = i; j < n; j += 65_536) all[j] = byte ^ (j >> 16); return all; }, new Uint8Array(n));
+
+// Whoever has a copy could else make what says that the code of a link was put in.
+test('the key that signs for the codes of links is in no copy, and stays when the library goes back to one', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'inkstone-key-'));
+  const [here, copy] = [join(folder, 'here.db'), join(folder, 'copy.db')];
+  const keys = (file: string) => { const db = openDatabase(file); try { return db.query('SELECT key FROM link_key').all(); } finally { db.close(); } };
+  const db = openDatabase(here);
+  const [key] = db.query<{ key: string }, []>('SELECT key FROM link_key').all();
+  copyDatabase(db, copy);
+  db.close();
+  expect(key!.key).toHaveLength(64);
+  expect(readFileSync(copy).includes(key!.key)).toBe(false);
+  carryOver(here, copy);
+  expect(keys(copy)).toEqual([key]);
+  rmSync(folder, { recursive: true });
+});
 
 test('a recovery key can be typed as it is read', () => {
   const key = makeKey();
