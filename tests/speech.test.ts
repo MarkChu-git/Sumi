@@ -102,6 +102,7 @@ test('a key goes in and never comes out', async () => {
   // Nor is it in the copies that are put somewhere else.
   const copy = new Backups(at.up!.db as never, path(at.folder, 'backups')).run()!;
   expect(new sqlite.Database(copy, { readonly: true }).query('SELECT * FROM speech_keys').all()).toEqual([]);
+  expect(new sqlite.Database(copy, { readonly: true }).query('SELECT * FROM link_key').all()).toEqual([]);
   expect((await Bun.file(copy).bytes().then((bytes) => Buffer.from(bytes))).includes(KEY)).toBe(false);
   expect((await ask<SpeechSettings>('GET', 'speech')).data.keys.gemini).toBe(true);
 });
